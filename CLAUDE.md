@@ -213,7 +213,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - Prepared code is placed by the server word for word; the model only writes around it. Whether to plant
   is decided in `services/planted-flaws.ts`: plain rules, seeded, at most one per part. Never move that
   into a prompt.
-- `finishedParts` comes from running the visible tests; `servedFlaw` never goes to the client.
+- `finishedParts` comes from running the visible tests. Record a served flaw in `onFlawServed`, which runs
+  before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
   recordings. OpenRouter is for that eval only, never production.

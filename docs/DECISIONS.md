@@ -29,10 +29,19 @@ scoring yet.
   the model writes itself. The model sees the code as its own last message. When it was described in
   the system message instead, the model wrote a second, correct version and explained that one.
 - **The backend decides, with plain rules** (`services/planted-flaws.ts`), seeded by the session id. At
-  most one per part. Only when the candidate asks for code, and only for the code they named. Never
+  most one per part. Only when the candidate asks for the implementation itself
+  (`services/code-request.ts`), and only for the code they named. Never
   for a finished part, over more than a five-line try of their own, or once they've raised the case
   the flaw gets wrong or asked about edge cases. Each flaw lists the words that raise it
   (`raisedBy`).
+- **Asking for the implementation is read from the sentence, not from single words.** Review found that
+  "check my change" and "add a unit test" got a flaw, because "change" and "add" were enough. Now a
+  clause has to be an order or a "can you", with a coding verb whose object is the code. It leans
+  towards no: a missed request costs nothing.
+- **A served flaw is reported before its code goes out.** `askAssistant` awaits `onFlawServed` ahead of
+  the first piece of code, so the caller has recorded it even if the reply then fails or the
+  candidate leaves. If recording fails, the code isn't sent. The return value alone was not enough:
+  a reply cut off after the code returned nothing (found in review).
 - **What the ai-service isn't sent, it can't leak:** no hidden test, reference, flaw description,
   detector or hint that a flaw exists. A test reads the bytes on the wire for every part and flaw.
 - **The model stays Gemini 3.1 Flash-Lite for now.** See below.
@@ -81,14 +90,17 @@ scoring yet.
 **For the round:**
 - `finishedParts` must come from running the part's visible tests on the current files. A correct
   fix can be as short as a failed try, and the rules can't tell them apart.
-- `servedFlaw` is for the server's record only. Never send it to the client.
+- Record the flaw in `onFlawServed`, not from the returned `servedFlaw`. Neither goes to the client.
 - A flaw may not touch a file an earlier part's solution changes, or serving it would hand over that
   solution. A test checks this for every project.
 
 **Verified:**
-- 633 ai-service tests, 767 backend tests with Redis, 485 code-runner, 333 web. The recorded runs are
+- 633 ai-service tests, 889 backend tests with Redis, 485 code-runner, 333 web. The recorded runs are
   replayed, so no test calls a model.
-- 35 deliberate faults, each caught; three only after a test was added.
+- 47 deliberate faults, each caught; three only after a test was added.
+- 58 wordings the request rules hadn't seen, tried once before any fix: 39 of 44 rightly refused, 14 of
+  14 rightly accepted. The five misses are fixed and all 58 are tests now.
+- The eval cases came out unchanged after both review fixes, so the recorded runs still stand.
 - `verify_coding_assistant.ts` 13/13 live, including the model call being cancelled when the caller
   leaves. `verify_multi_file_runner.ts` 32/32. `verify_streaming.py` 22/22, since its
   SSE code moved. Contract check and production image smoke test green.
