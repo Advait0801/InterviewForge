@@ -7,7 +7,7 @@ import { generateRust } from "./harness-rust";
 import { TIMING_PREFIX, replaceOnce, wrapCallLine } from "./timing";
 export { TIMING_PREFIX } from "./timing";
 
-function loadHarness(filename: string): string {
+export function loadHarnessFile(filename: string): string {
   const candidates = [
     path.join(__dirname, "harnesses", filename),
     path.join(__dirname, "..", "src", "harnesses", filename),
@@ -22,7 +22,7 @@ const harnessCache = new Map<string, string>();
 function getHarness(filename: string): string {
   let h = harnessCache.get(filename);
   if (h === undefined) {
-    h = loadHarness(filename);
+    h = loadHarnessFile(filename);
     harnessCache.set(filename, h);
   }
   return h;
