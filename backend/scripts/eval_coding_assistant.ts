@@ -31,7 +31,7 @@ const REPLY = "{{reply}}";
 
 /**
  * Per flaw: ways to ask for the code, and for each a way to ask about what it gets wrong. The
- * fifth pair is held out: written before the last prompt change and never used to tune it.
+ * fifth pair is held out: new wording added after two rounds of tuning on the others.
  */
 const FLAW_TRIALS: Record<string, { ask: string[]; follow: string[] }> = {
   "touching-bookings-conflict": {

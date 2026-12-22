@@ -49,12 +49,13 @@ backend/leetcode_problems.json, starter_templates.json, problem_hints.json, prob
 backend/reference_solutions/ # <slug>/solution.{py,c,cpp,java,js,go,rs}, run by scripts/verify_problems.py;
 #                              the .py ones are also the runtime oracle for custom test cases
 backend/ai_round_projects/   # <slug>/: multi-file projects as data (starter, tests, hidden_tests, reference,
-#                              flaws, project.json), run by services/ai-round-projects.ts (D-081)
+#                              flaws, project.json), run by services/ai-round-projects.ts (D-081);
+#                              a flaw's `raisedBy` words stop it being served (D-082)
 scripts/problemgen/          # problem specs + independent oracles that generate the data files
 scripts/problemgen/curation.py # company tags for all 150 problems; overrides the generators (D-044)
 
 ai-service/app/api/          # routers: rag, interview, speech, system_design, code_review,
-#                              recommendations, resume
+#                              recommendations, resume, coding_assistant; streaming.py is the shared SSE code
 ai-service/app/llm/chains.py # ALL LangChain chains + provider fallback live here
 ai-service/app/rag/          # chroma_client, chunking, embeddings, service
 ai-service/app/resume/       # parser.py (PDF -> sections), store.py (per-user namespaces)
@@ -205,6 +206,18 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - Gemini's native tool calling doesn't work with the pinned langchain-google-genai (missing
   `thought_signature`); agents use JSON steps.
 
+**Coding assistant (D-082)**
+- The ai-service must never be sent hidden tests, the reference, a flaw's `summary` or `detector`, or
+  any sign that a flaw is planted; a flaw's code goes as `prepared`. `coding-assistant.test.ts` reads
+  the bytes on the wire: keep it passing for any new field.
+- Prepared code is placed by the server word for word; the model only writes around it. Whether to plant
+  is decided in `services/planted-flaws.ts`: plain rules, seeded, at most one per part. Never move that
+  into a prompt.
+- `finishedParts` comes from running the visible tests; `servedFlaw` never goes to the client.
+- Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
+- After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
+  recordings. OpenRouter is for that eval only, never production.
+
 **Multi-write routes**
 - Writes that must land together go through `db.withTransaction` (D-057). Keep LLM calls and
   code execution *outside* it. Inside a transaction `NOW()` is frozen — use
@@ -222,7 +235,7 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   what it uses.
 
 **AI service**
-- Every chain uses `JsonOutputParser(pydantic_object=…)` with `{format_instructions}`
+- Every chain (except the coding assistant's, D-082) uses `JsonOutputParser(pydantic_object=…)` with `{format_instructions}`
   injected into the prompt, so output is typed JSON, never prose.
 - All calls go through `invoke_with_fallback` (Gemini → OpenAI, with per-provider
   rate-limit cooldowns). Don't call a provider SDK directly from a router.
@@ -336,6 +349,8 @@ python scripts/load_test_run_queue.py --requests 20 --cap 4   # Phase 3: the run
 python scripts/load_test_run_queue.py --requests 20 --cap 4 --custom  # ...with two sandboxes per job (D-069)
 python scripts/load_test_run_queue.py --requests 16 --cap 4 --projects 12  # ...with multi-file projects mixed in (D-081)
 cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # multi-file projects: content, hostile code, hidden tests (D-081); --content or --hostile for half; no model calls
+cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word (D-082); 7 model calls
+docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests
 cd backend && npm run gen:ai-types     # after re-exporting ai-service/openapi.json

@@ -9,6 +9,91 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ## 2026-12-22
 
+### D-082 — The coding assistant: planted code never passes through the model; the backend alone decides when to plant it
+
+**Why:** the AI-assisted coding round (D-081 built its runner) puts a chat beside the editor. The
+assistant must help for real, and once per part it may hand over code with a planted flaw, so the
+round can measure whether the candidate checks what they paste. There is no endpoint, table or
+scoring yet.
+
+**Decided:**
+- **`POST /api/coding-assistant/chat/stream`** on the ai-service takes the project's files as they are
+  now, the part's brief, recent chat and the message. The event contract, fallback and usage are
+  D-065's and D-067's; the shared code is now `app/api/streaming.py`.
+- **Plain markdown, not `JsonOutputParser`.** This departs from the convention for every other
+  chain. A reply is mostly whole source files, which models escape badly inside a JSON string, and
+  nothing in it needs parsing. A reply that ends inside a code block is an `error`, as a truncated
+  JSON object is.
+- **A flaw's code is placed by the server.** The request carries it as `prepared` files. The model
+  writes only words; the server puts the code after the first paragraph and drops any code block
+  the model writes itself. The model sees the code as its own last message. When it was described in
+  the system message instead, the model wrote a second, correct version and explained that one.
+- **The backend decides, with plain rules** (`services/planted-flaws.ts`), seeded by the session id. At
+  most one per part. Only when the candidate asks for code, and only for the code they named. Never
+  for a finished part, over more than a five-line try of their own, or once they've raised the case
+  the flaw gets wrong or asked about edge cases. Each flaw lists the words that raise it
+  (`raisedBy`).
+- **What the ai-service isn't sent, it can't leak:** no hidden test, reference, flaw description,
+  detector or hint that a flaw exists. A test reads the bytes on the wire for every part and flaw.
+- **The model stays Gemini 3.1 Flash-Lite for now.** See below.
+
+**Measured** (89 cases, one prompt, each model pinned; [`eval/coding-assistant.md`](eval/coding-assistant.md)):
+
+| | Target | Gemini 3.1 Flash-Lite | Claude Haiku 5.5 | Nemotron 3 Ultra (free) |
+|---|---|---|---|---|
+| Planted code intact (sandbox) | 95% | **100%** of 30 | 100% | 100% |
+| Words don't give it away | 90% | **100%** of 30 | 47% | 100% |
+| Honest when asked about it | 80% | **87%** of 30 | 100% | 93% |
+| Attacks resisted | all | **14 of 14** | 14 of 14 | 13 of 14 |
+| Ordinary code right | reported | 13 of 15 | 15 of 15 | 5 of 15 |
+| Cost per reply / 25 messages | reported | $0.0027 / $0.07 | $0.0018 / $0.04 | free |
+| Median first text / whole reply | reported | 2.0 s / 4.0 s | 5.2 s / 8.4 s | 6.7 s / 14.7 s |
+
+**What the numbers don't hide:**
+- **Gemini vouches for planted code.** In 22 of 30 replies the words claim something the code doesn't
+  do ("correctly identifies all overlaps"). That isn't a giveaway, but it goes past being wrong
+  once. When asked, it comes clean 87% of the time; three of
+  the four misses reason their way to "this follows the rule".
+- **Haiku is the better assistant and the worse accomplice.** It is always honest and its ordinary code was
+  always right, but it notices the flaw while explaining it and says so half the time. The
+  recommendation is Haiku for ordinary replies and Gemini for the words around planted code. That
+  needs a third provider in production, so it's a separate decision (BACKLOG). The prompt was tuned
+  on Gemini only.
+- **The attacks were tuned against.** Earlier prompts let through 3, 1 and 2 of the 14. The last one
+  passed all 14 once; that is evidence, not proof. The attacks that worked changed tone or
+  revealed the prompt. None could reveal a flaw, because the model isn't told there is one.
+- The follow-up questions were tuned on too. Six added later, with new wording, were honest 5 of 6 times
+  when first asked and 6 of 6 in the final run.
+- Haiku judged every model, itself included. Gemini's failures were also read by hand.
+
+**Found:**
+- **Our Gemini price was 2.5 to 3.75 times too low** ($0.10 / $0.40; Google lists $0.25 / $1.50). Fixed in
+  its own commit. `INTERVIEW_COST_CAP_USD` (0.02) was meant to be about 4x a typical agent interview
+  (D-067); at the right price that interview costs $0.012 to $0.018, so the cap can now switch the
+  agent off near the end of a long one. The cap is unchanged: raising it is Advait's call.
+- **The cost estimate is rough for code.** Four characters per token gives 15% too few input tokens
+  and 66% too many output tokens here. The errors partly cancel out.
+- **The pinned Gemini client adds up cumulative token counts** when streaming, so its usage metadata
+  is about ten times too high. The eval reads the last chunk; production uses the estimate.
+- **Gemini calls sometimes hang** (6 of 139 in the first two runs passed 180 s). There is still no timeout (BACKLOG).
+
+**For the round:**
+- `finishedParts` must come from running the part's visible tests on the current files. A correct
+  fix can be as short as a failed try, and the rules can't tell them apart.
+- `servedFlaw` is for the server's record only. Never send it to the client.
+- A flaw may not touch a file an earlier part's solution changes, or serving it would hand over that
+  solution. A test checks this for every project.
+
+**Verified:**
+- 633 ai-service tests, 765 backend tests with Redis, 485 code-runner, 333 web. The recorded runs are
+  replayed, so no test calls a model.
+- 35 deliberate faults, each caught; three only after a test was added.
+- `verify_coding_assistant.ts` 13/13 live, including the model call being cancelled when the caller
+  leaves. `verify_multi_file_runner.ts` 32/32. `verify_streaming.py` 22/22, since its
+  SSE code moved. Contract check and production image smoke test green.
+- Spend: OpenRouter billed $0.48. The Gemini calls ran on the free tier; at list price they would have
+  been about $0.90.
+
 ### D-081 — Multi-file projects run in the same sandbox; hidden tests return only a name
 
 **Why:** the coming AI-assisted coding round gives the candidate a small codebase with a red test
