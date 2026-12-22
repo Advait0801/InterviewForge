@@ -5,7 +5,7 @@
 # and runnable locally against images built the same way:
 #
 #   for s in backend ai-service code-runner web; do
-#     docker build -f $s/Dockerfile.prod -t interviewforge-$s:ci $s
+#     docker build -f ${s}/Dockerfile.prod -t "interviewforge-${s}:ci" ${s}   # braces: zsh reads $s:c as a modifier
 #   done
 #   bash scripts/ci/smoke_prod_images.sh
 #
@@ -76,6 +76,23 @@ else
   fail "backend: reference_solutions missing or incomplete"
 fi
 
+# The multi-file projects: every one loads through the compiled service, with its tests.
+if docker run --rm --entrypoint node "$(img backend)" -e "
+    const p = require('/app/dist/services/ai-round-projects');
+    const slugs = p.listProjects();
+    if (!slugs.length) process.exit(1);
+    for (const s of slugs) {
+      const project = p.loadProject(s);
+      for (const suite of ['visible', 'hidden']) {
+        const run = p.buildProjectRun(project, p.referenceEdits(project, project.parts.at(-1).id), suite);
+        if (!run.tests.length || !run.testFiles.length || !run.baseFiles.length) process.exit(1);
+      }
+    }" >/dev/null 2>&1; then
+  pass "backend: ai_round_projects load"
+else
+  fail "backend: ai_round_projects missing or don't load in the image"
+fi
+
 # Every language's harness must be generatable inside the image. The Python and
 # JavaScript ones are files tsc doesn't copy; the image shipped without them, so
 # every Python run would have failed in production, and /health never noticed.
@@ -88,6 +105,13 @@ for lang in python3 c cpp java javascript go rust; do
     fail "code-runner: $lang harness can't be generated in the image"
   fi
 done
+
+if docker run --rm --entrypoint node "$(img code-runner)" -e "
+    require('/app/dist/project-runner').projectArchive({ baseFiles: [], edits: [], testFiles: [], tests: [], detail: true });" >/dev/null 2>&1; then
+  pass "code-runner: Python project harness loads"
+else
+  fail "code-runner: Python project harness missing from the image"
+fi
 
 for f in tests .pytest_cache .corpus_cache; do
   if in_image ai-service "test ! -e /app/$f"; then
