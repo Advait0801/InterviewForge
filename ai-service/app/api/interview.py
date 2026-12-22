@@ -1,10 +1,8 @@
 import json
-import logging
 import re
 from typing import Any, Callable, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core import config
@@ -51,22 +49,7 @@ from app.api.schemas import (
     StructuredEvaluationOutput,
     documented,
 )
-
-logger = logging.getLogger(__name__)
-
-
-class EventStreamResponse(StreamingResponse):
-    """A server-sent-event stream. As a `response_class` it also makes the OpenAPI spec
-    document the route's 200 under `text/event-stream`."""
-
-    media_type = "text/event-stream"
-
-    # FastAPI reads the documented status from this signature's default.
-    def __init__(self, content, status_code: int = 200, **kwargs):
-        super().__init__(content, status_code=status_code, **kwargs)
-        # No proxy buffering or caching: each event must reach the client when sent.
-        self.headers["Cache-Control"] = "no-cache"
-        self.headers["X-Accel-Buffering"] = "no"
+from app.api.streaming import EventStreamResponse, IncompleteOutput, llm_error, stream_reply
 
 router = APIRouter(prefix="/api/interview", tags=["interview"])
 
@@ -210,99 +193,39 @@ def _safe_company_style(company: str) -> str:
     return get_company_style(company)
 
 
-def _llm_error(exc: Exception) -> HTTPException:
-    text = str(exc)
-    lowered = text.lower()
-
-    if "429" in lowered or "quota" in lowered or "rate limit" in lowered or "resourceexhausted" in lowered:
-        return HTTPException(status_code=429, detail=f"LLM rate limited: {text}")
-
-    return HTTPException(status_code=503, detail=f"LLM unavailable: {text}")
-
-
 def _raise_llm_http_error(exc: Exception) -> None:
-    raise _llm_error(exc)
-
-
-def _sse(event: dict) -> bytes:
-    """One server-sent event. The `event:` field repeats `type`, so a client can use
-    either an EventSource-style listener or the JSON discriminator."""
-    return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode()
+    raise llm_error(exc)
 
 
 async def _stream_question(chain, payload: dict, output_model, finalize: Callable[[dict], dict]):
-    """Run a question chain as a stream of `delta` events closed by `done` or `error`.
-
-    The first partial output is awaited *before* the response starts, so a provider that
-    fails up front (and the fallback to the next one) behaves exactly as on the JSON
-    endpoint: a real 429/503, not a 200 carrying an error event.
+    """Stream a question chain (see `stream_reply` for the event contract).
 
     Only the `question` field streams. The model writes JSON, and LangChain's parser
     yields a growing partial object; each delta is what the question gained since the
     last one. A partial that isn't an extension of what was already sent (possible
     mid-escape) is skipped -- text can't be taken back -- and the `done` copy is
     authoritative.
-
-    Backpressure is end to end: uvicorn's `send` waits while the socket is full, so the
-    next partial isn't pulled from the provider until the client reads. On disconnect
-    Starlette cancels this generator; the cancellation reaches the provider's stream and
-    generation stops (`llm_stream_cancelled` is logged).
     """
-    stream = astream_with_fallback(chain, payload).__aiter__()
-    try:
-        first = await stream.__anext__()
-    except StopAsyncIteration:
-        raise HTTPException(status_code=503, detail="LLM unavailable: empty response")
-    except Exception as exc:
-        await stream.aclose()
-        _raise_llm_http_error(exc)
+    sent, last = "", None
 
-    async def events():
-        sent = ""
-        last = first
-        outcome = "cancelled"  # stays so only if the client left mid-stream
-        try:
-            partial = first
-            while True:
-                last = partial
-                text = partial.get("question") if isinstance(partial, dict) else None
-                if isinstance(text, str) and len(text) > len(sent) and text.startswith(sent):
-                    yield _sse({"type": "delta", "text": text[len(sent):]})
-                    sent = text
-                try:
-                    partial = await stream.__anext__()
-                except StopAsyncIteration:
-                    break
-            outcome = "finished"
-        except Exception as exc:
-            outcome = "failed"
-            from app.core.observability import current_usage
+    def read(partial: object) -> str:
+        nonlocal sent, last
+        last = partial
+        text = partial.get("question") if isinstance(partial, dict) else None
+        if not isinstance(text, str) or len(text) <= len(sent) or not text.startswith(sent):
+            return ""
+        new, sent = text[len(sent):], text
+        return new
 
-            error = _llm_error(exc)
-            yield _sse({"type": "error", "status": error.status_code, "detail": error.detail, "usage": current_usage()})
-            return
-        finally:
-            if outcome == "cancelled":
-                logger.info(json.dumps({"event": "llm_stream_cancelled", "sent_chars": len(sent)}))
-            await stream.aclose()
-
-        # Truncated or malformed model output: the JSON endpoint fails to parse it too.
-        # Not passed on, because the backend records the question as given.
+    def finish() -> dict:
+        # The JSON endpoint fails to parse truncated or malformed output too.
         try:
             output_model.model_validate(last)
         except Exception as exc:
-            from app.core.observability import current_usage
+            raise IncompleteOutput(exc.__class__.__name__)
+        return finalize(last)
 
-            detail = f"LLM unavailable: incomplete output ({exc.__class__.__name__})"
-            yield _sse({"type": "error", "status": 503, "detail": detail, "usage": current_usage()})
-            return
-        from app.core.observability import current_usage
-
-        # Everything this request spent, retrieval's rerank included; the header can't carry
-        # it because it left before generation ran (D-067).
-        yield _sse({"type": "done", "result": finalize(last), "usage": current_usage()})
-
-    return EventStreamResponse(events())
+    return await stream_reply(astream_with_fallback(chain, payload), read=read, finish=finish)
 
 
 @router.post("/generate-question")

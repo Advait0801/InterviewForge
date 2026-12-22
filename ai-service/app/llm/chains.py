@@ -3,7 +3,7 @@ import time
 from typing import AsyncIterator, Callable, Dict, List, Optional, TypeVar
 
 from pydantic import BaseModel, Field
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
 from langchain_core.language_models.chat_models import BaseChatModel
 from app.core import config
@@ -149,7 +149,9 @@ async def astream_with_fallback(
                 last: object = None
                 try:
                     async for partial in chain.astream(payload):
-                        last = partial
+                        # A JSON parser yields the whole object so far; a text parser yields
+                        # only the new piece, so those are added up for the cost estimate.
+                        last = (last or "") + partial if isinstance(partial, str) else partial
                         yielded = True
                         yield partial
                 finally:
@@ -633,6 +635,19 @@ def agent_step_chain(provider: Optional[str] = None):
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
     return prompt | _get_llm(provider) | parser
+
+
+def coding_assistant_chain(provider: Optional[str] = None):
+    """
+    Inputs: system (the whole system message), messages (("human" | "ai", text) pairs)
+    Output: markdown text, not JSON: replies are mostly whole source files, which don't
+    survive a JSON string reliably, and nothing in them needs parsing (D-082)
+
+    Both inputs are variables, so braces in anyone's code are never read as a template, and
+    the cost estimate, which counts the payload, sees the whole prompt.
+    """
+    prompt = ChatPromptTemplate.from_messages([("system", "{system}"), MessagesPlaceholder("messages")])
+    return prompt | _get_llm(provider) | StrOutputParser()
 
 
 class InterviewReportOutput(BaseModel):

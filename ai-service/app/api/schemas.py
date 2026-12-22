@@ -148,8 +148,9 @@ class ChallengeResponse(BaseModel):
 
 
 class StreamDelta(BaseModel):
-    """More of the question's text, in order. Concatenated, the deltas are a prefix of
-    the final `question`; the `done` event's copy is authoritative."""
+    """More of the text being generated (a question, or an assistant's reply), in order.
+    Concatenated, the deltas are a prefix of the final text; the `done` event's copy is
+    authoritative."""
 
     type: Literal["delta"]
     text: str
@@ -199,6 +200,24 @@ class FollowupStreamEvent(RootModel):
     root: Annotated[Union[StreamDelta, FollowupStreamDone, StreamError], Field(discriminator="type")]
 
 
+class CodingAssistantReply(BaseModel):
+    """The whole reply, as markdown. Exactly the deltas joined together."""
+
+    reply: str
+
+
+class CodingAssistantStreamDone(BaseModel):
+    type: Literal["done"]
+    result: CodingAssistantReply
+    usage: LLMUsage
+
+
+class CodingAssistantStreamEvent(RootModel):
+    """The `data` of one `text/event-stream` event; the SSE `event:` field repeats `type`."""
+
+    root: Annotated[Union[StreamDelta, CodingAssistantStreamDone, StreamError], Field(discriminator="type")]
+
+
 def documented(model: type[BaseModel]) -> Dict[int, Dict[str, type[BaseModel]]]:
     """`responses=` value documenting a 200 body without enforcing it."""
     return {200: {"model": model}}
@@ -208,6 +227,9 @@ __all__ = [
     "AgentTurnResponse",
     "ChallengeResponse",
     "CodeReviewOutput",
+    "CodingAssistantReply",
+    "CodingAssistantStreamDone",
+    "CodingAssistantStreamEvent",
     "FollowupStreamDone",
     "FollowupStreamEvent",
     "HintResponse",
