@@ -6,8 +6,11 @@ import {
   CodeRunnerUnreachableError,
   measureComplexity,
   runCode,
+  runProject,
   type ComplexityMeasurement,
   type ComplexityRequest,
+  type ProjectRunRequest,
+  type ProjectRunResult,
   type RunRequest,
   type RunResult,
 } from "./code-runner.client";
@@ -55,9 +58,11 @@ const FAILED = "code_runner_failed";
 
 type Runner = (request: RunRequest) => Promise<RunResult>;
 type Measurer = (request: ComplexityRequest) => Promise<ComplexityMeasurement>;
-/** Job names: a Run or Submit, or a complexity measurement (Phase 12). Both hold one sandbox. */
+type ProjectRunner = (request: ProjectRunRequest) => Promise<ProjectRunResult>;
+/** Job names: a Run or Submit, a complexity measurement, or a multi-file project. Each holds one sandbox. */
 const RUN_JOB = "run";
 const COMPLEXITY_JOB = "complexity";
+const PROJECT_JOB = "project";
 
 type State = { queue: Queue; events: QueueEvents; worker: Worker; connections: Redis[]; waitTimeoutMs: number };
 let state: State | null = null;
@@ -66,6 +71,7 @@ export async function startRunQueue(
   options: {
     runner?: Runner;
     measurer?: Measurer;
+    projectRunner?: ProjectRunner;
     concurrency?: number;
     url?: string;
     queueName?: string;
@@ -77,6 +83,7 @@ export async function startRunQueue(
   if (!url) throw new Error("REDIS_URL is not set");
   const runner = options.runner ?? runCode;
   const measurer = options.measurer ?? measureComplexity;
+  const projectRunner = options.projectRunner ?? runProject;
   const concurrency = options.concurrency ?? RUN_CONCURRENCY;
   const name = options.queueName ?? QUEUE_NAME;
 
@@ -84,11 +91,15 @@ export async function startRunQueue(
   const connections = [createConnection(bull, url), createConnection(bull, url), createConnection(bull, url)];
   const queue = new Queue(name, { connection: connections[0] });
   const events = new QueueEvents(name, { connection: connections[1] });
-  const worker = new Worker<RunRequest | ComplexityRequest, RunResult | ComplexityMeasurement>(
+  const worker = new Worker<
+    RunRequest | ComplexityRequest | ProjectRunRequest,
+    RunResult | ComplexityMeasurement | ProjectRunResult
+  >(
     name,
-    async (job: Job<RunRequest | ComplexityRequest>) => {
+    async (job: Job<RunRequest | ComplexityRequest | ProjectRunRequest>) => {
       try {
         if (job.name === COMPLEXITY_JOB) return await measurer(job.data as ComplexityRequest);
+        if (job.name === PROJECT_JOB) return await projectRunner(job.data as ProjectRunRequest);
         return await runner(job.data as RunRequest);
       } catch (err) {
         if (err instanceof CodeRunnerUnreachableError) throw new Error(UNREACHABLE);
@@ -131,6 +142,11 @@ export async function runQueued(request: RunRequest): Promise<RunResult> {
 /** A complexity measurement, through the same queue and cap as Run and Submit. */
 export async function measureQueued(request: ComplexityRequest): Promise<ComplexityMeasurement> {
   return enqueue<ComplexityRequest, ComplexityMeasurement>(COMPLEXITY_JOB, request, measureComplexity);
+}
+
+/** A multi-file project's tests, through the same queue and cap. */
+export async function runProjectQueued(request: ProjectRunRequest): Promise<ProjectRunResult> {
+  return enqueue<ProjectRunRequest, ProjectRunResult>(PROJECT_JOB, request, runProject);
 }
 
 async function enqueue<Req, Res>(name: string, request: Req, direct: (r: Req) => Promise<Res>): Promise<Res> {

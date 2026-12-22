@@ -12,6 +12,9 @@ Run mode records no submissions. Needs the dev stack and the python sandbox imag
 `--custom` adds custom inputs to every Run (Group C, Phase 7). Such a job runs two
 sandboxes, the reference solution and then the user's code, so this checks they never
 overlap: the peak, counted across every sandbox image, must still not exceed the cap.
+
+`--projects N` runs N multi-file projects at the same time (backend/scripts/
+verify_multi_file_runner.ts --burst), half visible and half hidden: they share the cap.
 """
 import argparse
 import json
@@ -54,6 +57,7 @@ def main():
     ap.add_argument("--sleep", type=float, default=1.5, help="seconds each run sleeps")
     ap.add_argument("--no-assert", action="store_true", help="report only (for a baseline run)")
     ap.add_argument("--custom", action="store_true", help="add custom inputs to every run (two sandboxes per job)")
+    ap.add_argument("--projects", type=int, default=0, help="also run this many multi-file projects at once")
     args = ap.parse_args()
 
     stamp = str(int(time.time()))
@@ -89,8 +93,15 @@ def main():
     time.sleep(0.3)
     start = time.time()
     threads = [threading.Thread(target=fire, args=(i,)) for i in range(args.requests)]
+    projects = None
+    if args.projects:
+        projects = subprocess.Popen(
+            ["npx", "ts-node", "scripts/verify_multi_file_runner.ts", "--burst", str(args.projects)],
+            cwd=ROOT / "backend", stdout=subprocess.PIPE, text=True,
+        )
     [t.start() for t in threads]
     [t.join() for t in threads]
+    project_report = json.loads(projects.communicate(timeout=300)[0].strip().splitlines()[-1]) if projects else None
     wall = time.time() - start
     time.sleep(0.5)
     stop.set()
@@ -104,6 +115,7 @@ def main():
     report = {
         "requests": args.requests,
         "custom_inputs": args.custom,
+        "projects": project_report,
         "statuses": statuses,
         "all_passed": all(r["passed"] for r in results if r["status"] == 200),
         "peak_live_sandboxes": peak,
@@ -118,6 +130,7 @@ def main():
     if args.no_assert:
         return 0
     ok = peak <= args.cap and statuses.get(200, 0) == args.requests and report["all_passed"]
+    ok = ok and (project_report is None or project_report["passed"] == args.projects)
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1
 

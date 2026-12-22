@@ -19,6 +19,8 @@ COPY --from=builder /app/starter_templates.json ./
 COPY --from=builder /app/scripts ./scripts
 # Read at runtime: the oracle for custom test cases (services/reference-solutions.ts).
 COPY --from=builder /app/reference_solutions ./reference_solutions
+# Read at runtime: the multi-file projects (services/ai-round-projects.ts).
+COPY --from=builder /app/ai_round_projects ./ai_round_projects
 # Read at runtime: served at /api/openapi.json (D-062).
 COPY --from=builder /app/openapi ./openapi
 EXPOSE 4000

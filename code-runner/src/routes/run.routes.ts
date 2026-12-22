@@ -3,6 +3,8 @@ import { runCode } from "../runner";
 import { PROBLEM_META } from "../problem-meta";
 import { validateInput } from "../validate-input";
 import { complexitySupported, measureComplexity, supportedSlugs } from "../complexity";
+import { validateProjectRequest, type ProjectRunRequest } from "../project-request";
+import { runProject } from "../project-runner";
 import { SUPPORTED_LANGUAGES, type SupportedLanguage, type TestCase } from "../types";
 
 const router = Router();
@@ -89,6 +91,18 @@ router.post("/complexity", async (req, res) => {
   } catch (err) {
     console.error("Complexity error", err);
     return res.status(500).json({ error: "Measurement failed" });
+  }
+});
+
+/** Run a multi-file project's tests in one sandbox. */
+router.post("/project", async (req, res) => {
+  const invalid = validateProjectRequest(req.body);
+  if (invalid) return res.status(400).json({ error: invalid });
+  try {
+    return res.json(await runProject(req.body as ProjectRunRequest));
+  } catch (err) {
+    console.error("Project run error", err);
+    return res.status(500).json({ error: "Execution failed" });
   }
 });
 

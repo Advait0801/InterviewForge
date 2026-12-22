@@ -7,6 +7,81 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ---
 
+## 2026-12-22
+
+### D-081 — Multi-file projects run in the same sandbox; hidden tests return only a name
+
+**Why:** the coming AI-assisted coding round gives the candidate a small codebase with a red test
+suite. The runner could only run one file against input/output cases. This adds the runner, a queue
+job and one project. There is no endpoint, scoring or chat yet.
+
+**Decided:**
+- **`POST /project` on code-runner** takes our files, the candidate's edits, the project's allowlist,
+  the test files and the test ids, and returns a result per test. Python only, with `unittest`, so
+  the existing image works unchanged.
+- **Same container, same queue.** It uses `buildContainerConfig` as it is (a test compares the
+  config with every other run's), one container per run, removed in a `finally`. A project run is a
+  third job type on the D-063 queue, under the same global cap.
+- **An edit can only replace an editable file.** The backend checks (a 400), and the runner checks
+  again on its own: a strict relative-path pattern, not a test file even if the allowlist names it,
+  and in the allowlist. Tests are written last as well.
+- **The project lives in `/opt`, not `/home/runner`.** The sandbox user owns its home directory, so
+  code there can't overwrite a root-owned test file but can rename the whole directory and put
+  another in its place. Under `/opt` it can do neither.
+- **A visible run never contains the hidden tests.** The project's code runs beside the test files
+  and can read them, and a visible run returns its tracebacks and output. So the two suites are
+  separate runs, and a hidden run returns `{ name, passed }` per test and nothing else: no output, no
+  error, no timing. Names come from the request, not from what the process printed. The harness
+  leaves detail out, and the parser drops it again.
+- **Results are written as tests finish,** so a killed run keeps the ones it had. Each test gets 3 s
+  (including its imports), so one endless loop fails alone. The run gets 15 s. A result that never
+  arrived is a fail, so exiting early with status 0 passes nothing.
+- **Projects are data:** `backend/ai_round_projects/<slug>/` holds the starter, visible and hidden
+  tests, a reference per part, and planted flaws. A flaw is a plausible wrong version that passes the
+  visible tests and fails one named hidden test, its detector.
+
+**Known limit: the candidate's code shares a process with the tests.** Code that sets out to cheat can
+patch `unittest`, change the clock the speed tests read, or write its own result line, and so forge
+a pass. In a hidden run it can also signal about one bit per test through pass/fail. That is
+accepted for practice, where the only person fooled is the one cheating. Don't describe hidden-test
+results as tamper-proof, and don't use them where someone gains by forging them, without first
+moving the tests into a separate process.
+
+**First project, `room-booking`:** 270 lines, three parts (fix a double booking, add repeating
+bookings, make a report fast), 28 visible and 15 hidden tests, six flaws, two per part. The speed
+tests measure CPU time, not wall time, so a busy host doesn't fail them: the starter took 2.6 s on
+the visible one against a limit of 1 s.
+
+**Verified:**
+- `backend/scripts/verify_multi_file_runner.ts`, live, 32/32. The starter fails exactly the 20
+  intended tests; the reference turns the parts green in order, then all 43 pass; each flaw passes
+  the visible tests and fails its detector and no other test, both as it would be served and in the
+  finished project. Sixteen bad paths are refused by the backend and by the runner alone. Running code
+  can't write, delete, move or chmod the tests or the harness. A fork bomb (stopped at 127
+  processes), network, DNS, the stack's services, the Docker socket, a loop that catches the limit, 1 GB
+  of memory, output floods and early exits are contained. Code that reads and prints the hidden tests gets
+  nothing back.
+- **The checks were tested by breaking what they check:** 20 deliberate faults (a check removed, the
+  network on, hidden detail returned, a harmless flaw, a fixed starter, a queue bypass...), each caught.
+  One wasn't at first: with the project back under `/home/runner` the live tamper check still passed,
+  because its paths were hard-coded and "no such file" read as "blocked". It now takes its paths from the
+  running process and counts only permission refusals.
+- **Load** (`load_test_run_queue.py --requests 16 --cap 4 --projects 12`): peak 4 live sandboxes, all 28
+  runs correct. With project runs bypassing the queue, the peak is 16 and the test fails.
+- **Regression:** `verify_problems.py` 1,050/1,050, `verify_coding_engine.py` 20/20 and
+  `verify_complexity.py` 94/94 (its container code is now shared). 2,113 tests: backend 709,
+  code-runner 485, web 333, ai-service 586. Contract check green. The backend and code-runner
+  production images were rebuilt and the smoke test passes, with a new check for each. No model calls.
+
+**Found: why a `docker build` kept leaving a stale `:ci` tag (D-080).** In zsh, `$s:ci` applies the
+`:c` modifier, so the documented loop tagged `interviewforge-backendi:latest` and left `:ci` alone.
+bash, and so CI, isn't affected. The loop in `smoke_prod_images.sh` now uses `${s}`.
+
+**Not bounded, as for every run already:** how much a flood writes to Docker's log on disk in its 15 s
+(no `LogConfig` limit is set). Only what is read back is capped, at 4 MB.
+
+---
+
 ## 2026-10-12
 
 ### D-080 — Phase 14: both end-to-end rounds again, three fixes, the roadmap done

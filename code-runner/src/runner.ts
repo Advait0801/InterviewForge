@@ -391,10 +391,24 @@ export async function runTimedSandbox(
     { name: "input.txt", content: inputContent },
   ]);
 
+  return runSandbox(sandboxConfigFor(language), { tar: tarBuffer, path: "/home/runner" }, timeoutMs);
+}
+
+/**
+ * One container from a prepared archive: start it, wait up to `timeoutMs`, return what it
+ * printed (kept on a timeout too) and always remove it. `maxLogBytes` bounds how much of the
+ * log is read into this process.
+ */
+export async function runSandbox(
+  config: ReturnType<typeof buildContainerConfig>,
+  archive: { tar: Buffer; path: string },
+  timeoutMs: number,
+  maxLogBytes?: number
+): Promise<TimedSandboxResult> {
   let container: Docker.Container | null = null;
   try {
-    container = await docker.createContainer(sandboxConfigFor(language));
-    await container.putArchive(tarBuffer, { path: "/home/runner" });
+    container = await docker.createContainer(config);
+    await container.putArchive(archive.tar, { path: archive.path });
     const startTime = Date.now();
     await container.start();
     let timer: NodeJS.Timeout | undefined;
@@ -413,7 +427,7 @@ export async function runTimedSandbox(
         /* already stopped */
       }
     }
-    const output = await readContainerLogs(container);
+    const output = await readContainerLogs(container, maxLogBytes);
     return { output, timedOut: outcome.timedOut, statusCode: outcome.statusCode, elapsedMs };
   } finally {
     if (container) {
@@ -480,7 +494,8 @@ function buildLinePerArgInput(testCases: TestCase[], meta: ProblemMeta): string 
   return blocks.join("\n") + "\n";
 }
 
-async function readContainerLogs(container: Docker.Container): Promise<string> {
+async function readContainerLogs(container: Docker.Container, maxBytes?: number): Promise<string> {
+  if (maxBytes !== undefined) return demuxDockerLogs(await readLogStream(container, maxBytes));
   const logBuffer = (await container.logs({
     stdout: true,
     stderr: true,
@@ -490,6 +505,19 @@ async function readContainerLogs(container: Docker.Container): Promise<string> {
   if (typeof logBuffer === "string") return logBuffer;
 
   return demuxDockerLogs(logBuffer);
+}
+
+/** The log's first `maxBytes`, streamed, so a flood is never held in memory whole. */
+async function readLogStream(container: Docker.Container, maxBytes: number): Promise<Buffer> {
+  const stream = (await container.logs({ stdout: true, stderr: true, follow: true })) as NodeJS.ReadableStream;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    chunks.push(chunk as Buffer);
+    size += (chunk as Buffer).length;
+    if (size >= maxBytes) break; // leaving the loop destroys the stream
+  }
+  return Buffer.concat(chunks).subarray(0, maxBytes);
 }
 
 /**
@@ -520,9 +548,9 @@ function demuxDockerLogs(buf: Buffer): string {
 
 /**
  * Create a minimal tar archive buffer from a list of files.
- * Suitable for container.putArchive().
+ * Suitable for container.putArchive(). A name ending in "/" is a directory.
  */
-function createTarBuffer(
+export function createTarBuffer(
   files: Array<{ name: string; content: string }>
 ): Buffer {
   const blocks: Buffer[] = [];
@@ -534,8 +562,10 @@ function createTarBuffer(
     // Name (0..100)
     header.write(file.name, 0, Math.min(file.name.length, 100), "utf-8");
 
-    // Mode (100..108): 0644
-    writeOctal(header, 100, 8, 0o644);
+    const isDir = file.name.endsWith("/");
+
+    // Mode (100..108): 0644, or 0755 for a directory
+    writeOctal(header, 100, 8, isDir ? 0o755 : 0o644);
 
     // UID (108..116): 0
     writeOctal(header, 108, 8, 0);
@@ -552,8 +582,8 @@ function createTarBuffer(
     // Checksum placeholder — spaces (148..156)
     header.fill(0x20, 148, 156);
 
-    // Type flag (156): '0' = regular file
-    header[156] = 0x30;
+    // Type flag (156): '0' = regular file, '5' = directory
+    header[156] = isDir ? 0x35 : 0x30;
 
     // Magic (257..265): "ustar\0" + version "00"
     header.write("ustar\0", 257, 6, "utf-8");

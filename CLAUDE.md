@@ -48,6 +48,8 @@ backend/sql_migrations/      # 001_init.sql … 021_peer_sessions.sql (raw SQL, 
 backend/leetcode_problems.json, starter_templates.json, problem_hints.json, problem_editorials.json
 backend/reference_solutions/ # <slug>/solution.{py,c,cpp,java,js,go,rs}, run by scripts/verify_problems.py;
 #                              the .py ones are also the runtime oracle for custom test cases
+backend/ai_round_projects/   # <slug>/: multi-file projects as data (starter, tests, hidden_tests, reference,
+#                              flaws, project.json), run by services/ai-round-projects.ts (D-081)
 scripts/problemgen/          # problem specs + independent oracles that generate the data files
 scripts/problemgen/curation.py # company tags for all 150 problems; overrides the generators (D-044)
 
@@ -61,6 +63,7 @@ ai-service/app/interview/    # company_profiles.py, orchestrator.py (retrieval q
 ai-service/seed_data/documents.json  # the RAG corpus
 
 code-runner/src/runner.ts    # container lifecycle, tar packing, output comparison
+code-runner/src/project-*.ts # multi-file project runs: request checks, archive, report (D-081)
 code-runner/src/harness-gen.ts # per-language test harness generation
 docker/sandboxes/            # python / c / cpp / java / javascript / go / rust sandbox images
 ```
@@ -278,6 +281,12 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   the live sandboxes past `CODE_RUN_CONCURRENCY` (D-069).
 - JavaScript/Go/Rust starter code is generated from `meta` by
   `scripts/problemgen/language_templates.py` (`--check` for drift); don't hand-edit those keys.
+- **Multi-file projects (D-081)** run under `/opt`, never `/home/runner`: the sandbox user owns its
+  home and could move the project aside. Hidden tests are never in a visible run's container (the
+  project's code can read them there), and a hidden run returns only name and pass/fail; keep both.
+  User code shares a process with the tests, so never call a hidden pass tamper-proof.
+- A project's `project.json` lists every test; a planted flaw must pass all visible tests and fail
+  exactly its `detector`. After any change to a project, run `verify_multi_file_runner.ts --content`.
 - Harness files (`src/harnesses/*.py|.js`) aren't compiled by tsc; `Dockerfile.prod` copies them
   into `dist/harnesses`, and the smoke test generates every language's harness in the image.
 - The dev code-runner's file watcher can stop reloading on the bind mount. Before a live
@@ -325,6 +334,8 @@ bash scripts/ci/smoke_prod_images.sh  # prod image contents + boot; build tags f
 bash scripts/ci/check_api_contract.sh # generated API types match their specs
 python scripts/load_test_run_queue.py --requests 20 --cap 4   # Phase 3: the run cap holds (D-063)
 python scripts/load_test_run_queue.py --requests 20 --cap 4 --custom  # ...with two sandboxes per job (D-069)
+python scripts/load_test_run_queue.py --requests 16 --cap 4 --projects 12  # ...with multi-file projects mixed in (D-081)
+cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # multi-file projects: content, hostile code, hidden tests (D-081); --content or --hostile for half; no model calls
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests
 cd backend && npm run gen:ai-types     # after re-exporting ai-service/openapi.json

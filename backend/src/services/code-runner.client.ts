@@ -84,6 +84,32 @@ export async function measureComplexity(request: ComplexityRequest): Promise<Com
   return post<ComplexityMeasurement>("/complexity", request);
 }
 
+export type ProjectFile = { path: string; content: string };
+
+/** A multi-file project and the tests to run in it (code-runner/src/project-request.ts). */
+export type ProjectRunRequest = {
+  language: "python3";
+  baseFiles: ProjectFile[];
+  /** The candidate's files; the runner refuses any path that isn't in `editable`. */
+  edits: ProjectFile[];
+  editable: string[];
+  testFiles: ProjectFile[];
+  tests: string[];
+  /** False for hidden tests: each result is then only a name and pass/fail. */
+  detail: boolean;
+};
+
+export type ProjectRunResult = {
+  passed: boolean;
+  stopped: "done" | "time_limit" | "crashed";
+  tests: Array<{ name: string; passed: boolean; error?: string; output?: string }>;
+};
+
+/** One sandbox for the whole project. Queue it (run-queue.ts), don't call it directly. */
+export async function runProject(request: ProjectRunRequest): Promise<ProjectRunResult> {
+  return post<ProjectRunResult>("/project", request);
+}
+
 const SUPPORTED_TTL_MS = 5 * 60 * 1000;
 let supported: { slugs: Set<string>; at: number } | null = null;
 
