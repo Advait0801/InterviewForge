@@ -22,8 +22,6 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
   2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. Needs a
   third provider in the fallback chain.
-- **Review `INTERVIEW_COST_CAP_USD`** *(S)* — 0.02 was about 4x a typical agent interview under the old,
-  wrong Gemini price; it's now 1.1 to 1.6x (D-082). About 0.06 restores the margin.
 
 ## Found while verifying UI B (D-068)
 

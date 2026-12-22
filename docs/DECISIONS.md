@@ -69,8 +69,9 @@ scoring yet.
 **Found:**
 - **Our Gemini price was 2.5 to 3.75 times too low** ($0.10 / $0.40; Google lists $0.25 / $1.50). Fixed in
   its own commit. `INTERVIEW_COST_CAP_USD` (0.02) was meant to be about 4x a typical agent interview
-  (D-067); at the right price that interview costs $0.012 to $0.018, so the cap can now switch the
-  agent off near the end of a long one. The cap is unchanged: raising it is Advait's call.
+  (D-067); at the right price that interview costs $0.012 to $0.018, so the old cap could
+  have switched the agent off near the end of a long one. Advait raised it to **0.06**, 3 to 5x a
+  typical interview. Real spending per interview doesn't change; only the estimate was wrong.
 - **The cost estimate is rough for code.** Four characters per token gives 15% too few input tokens
   and 66% too many output tokens here. The errors partly cancel out.
 - **The pinned Gemini client adds up cumulative token counts** when streaming, so its usage metadata
@@ -85,7 +86,7 @@ scoring yet.
   solution. A test checks this for every project.
 
 **Verified:**
-- 633 ai-service tests, 765 backend tests with Redis, 485 code-runner, 333 web. The recorded runs are
+- 633 ai-service tests, 767 backend tests with Redis, 485 code-runner, 333 web. The recorded runs are
   replayed, so no test calls a model.
 - 35 deliberate faults, each caught; three only after a test was added.
 - `verify_coding_assistant.ts` 13/13 live, including the model call being cancelled when the caller

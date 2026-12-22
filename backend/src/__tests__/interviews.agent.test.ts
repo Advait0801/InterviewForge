@@ -310,6 +310,18 @@ describe("agent moves", () => {
     expect(r.body.agent.rationale).toContain("cost cap reached");
   });
 
+  it.each([
+    [0.04, 1],
+    [0.06, 0],
+  ])("by default the cap is $0.06, 3 to 5x a typical agent interview: at $%d the agent is asked %d times", async (spent, asked) => {
+    turn({ llm_cost_usd: spent });
+    ai.generateNextQuestion.mockResolvedValue(QUESTION);
+
+    await answer();
+
+    expect(ai.agentTurn).toHaveBeenCalledTimes(asked);
+  });
+
   it("spend earlier in the same turn counts toward the cap", async () => {
     process.env.INTERVIEW_COST_CAP_USD = "0.01";
     turn({ llm_cost_usd: 0.008 });

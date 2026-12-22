@@ -120,7 +120,7 @@ export type Mode = (typeof MODES)[number];
 export const MAX_STAGE_QUESTIONS = 3;
 const defaultMode = (): Mode => (process.env.INTERVIEW_MODE === "agent" ? "agent" : "fixed");
 /** Estimated model spend per interview past which the agent is no longer consulted. */
-const costCapUsd = () => Number(process.env.INTERVIEW_COST_CAP_USD ?? 0.02);
+const costCapUsd = () => Number(process.env.INTERVIEW_COST_CAP_USD ?? 0.06);
 
 export function isMode(value: unknown): value is Mode {
   return typeof value === "string" && (MODES as readonly string[]).includes(value);
