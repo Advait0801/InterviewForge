@@ -368,6 +368,28 @@
         "title": "ChallengeResponse",
         "type": "object"
       },
+      "ChatTurn": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatTurn",
+        "type": "object"
+      },
       "CodeReviewOutput": {
         "properties": {
           "issues": {
@@ -466,6 +488,124 @@
         ],
         "title": "CodeReviewRequest",
         "type": "object"
+      },
+      "CodingAssistantReply": {
+        "description": "The whole reply, as markdown. Exactly the deltas joined together.",
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "CodingAssistantReply",
+        "type": "object"
+      },
+      "CodingAssistantRequest": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFile"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Files",
+            "type": "array"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "maxItems": 20,
+            "title": "History",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "part_brief": {
+            "maxLength": 4000,
+            "title": "Part Brief",
+            "type": "string"
+          },
+          "part_title": {
+            "maxLength": 200,
+            "title": "Part Title",
+            "type": "string"
+          },
+          "prepared": {
+            "default": [],
+            "description": "Files to put in the reply word for word; the model writes the text around them.",
+            "items": {
+              "$ref": "#/components/schemas/SourceFile"
+            },
+            "maxItems": 5,
+            "title": "Prepared",
+            "type": "array"
+          }
+        },
+        "required": [
+          "part_title",
+          "part_brief",
+          "files",
+          "message"
+        ],
+        "title": "CodingAssistantRequest",
+        "type": "object"
+      },
+      "CodingAssistantStreamDone": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/CodingAssistantReply"
+          },
+          "type": {
+            "const": "done",
+            "enum": [
+              "done"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/LLMUsage"
+          }
+        },
+        "required": [
+          "type",
+          "result",
+          "usage"
+        ],
+        "title": "CodingAssistantStreamDone",
+        "type": "object"
+      },
+      "CodingAssistantStreamEvent": {
+        "description": "The `data` of one `text/event-stream` event; the SSE `event:` field repeats `type`.",
+        "discriminator": {
+          "mapping": {
+            "delta": "#/components/schemas/StreamDelta",
+            "done": "#/components/schemas/CodingAssistantStreamDone",
+            "error": "#/components/schemas/StreamError"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StreamDelta"
+          },
+          {
+            "$ref": "#/components/schemas/CodingAssistantStreamDone"
+          },
+          {
+            "$ref": "#/components/schemas/StreamError"
+          }
+        ],
+        "title": "CodingAssistantStreamEvent"
       },
       "EvaluateAnswerRequest": {
         "properties": {
@@ -1739,8 +1879,26 @@
         "title": "RubricSectionScore",
         "type": "object"
       },
+      "SourceFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "SourceFile",
+        "type": "object"
+      },
       "StreamDelta": {
-        "description": "More of the question's text, in order. Concatenated, the deltas are a prefix of\nthe final `question`; the `done` event's copy is authoritative.",
+        "description": "More of the text being generated (a question, or an assistant's reply), in order.\nConcatenated, the deltas are a prefix of the final text; the `done` event's copy is\nauthoritative.",
         "properties": {
           "text": {
             "title": "Text",
@@ -2202,6 +2360,48 @@
         "summary": "Review Code",
         "tags": [
           "code-review"
+        ]
+      }
+    },
+    "/api/coding-assistant/chat/stream": {
+      "post": {
+        "description": "One reply to the candidate, streamed; the event contract is the interview streams' (D-065).",
+        "operationId": "chat_stream_api_coding_assistant_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodingAssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingAssistantStreamEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream",
+        "tags": [
+          "coding-assistant"
         ]
       }
     },

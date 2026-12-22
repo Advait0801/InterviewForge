@@ -21,7 +21,17 @@ import { MAX_CODE_CHARS } from "./limits";
 export const PROJECTS_DIR = join(__dirname, "..", "..", "ai_round_projects");
 
 export type ProjectTest = { id: string; part: string; failsAtStart?: boolean };
-export type PlantedFlaw = { id: string; part: string; summary: string; detector: string };
+export type PlantedFlaw = {
+  id: string;
+  part: string;
+  summary: string;
+  detector: string;
+  /**
+   * Lower-case starts of words that mean the candidate is already thinking about the case this flaw
+   * gets wrong ("cancel", "back-to-back"). The flaw isn't served once they have raised it.
+   */
+  raisedBy: string[];
+};
 
 type Manifest = {
   slug: string;
@@ -99,6 +109,15 @@ export function overlay(...layers: ProjectFile[][]): ProjectFile[] {
   return [...new Map(layers.flat().map((f) => [f.path, f])).values()];
 }
 
+/** The candidate's edits may only replace editable files, within the size limit. Throws a 400. */
+export function checkEdits(project: RoundProject, edits: ProjectFile[]): void {
+  const editable = new Set(project.editable);
+  for (const { path, content } of edits) {
+    if (!editable.has(path)) throw badRequest(`${JSON.stringify(path)} is not an editable file of this project`);
+    if (content.length > MAX_CODE_CHARS) throw badRequest(`${path} is longer than ${MAX_CODE_CHARS} characters`);
+  }
+}
+
 /**
  * What to send to the runner for one suite. `edits` are the candidate's files.
  *
@@ -107,11 +126,7 @@ export function overlay(...layers: ProjectFile[][]): ProjectFile[] {
  * names and pass/fail only.
  */
 export function buildProjectRun(project: RoundProject, edits: ProjectFile[], suite: Suite): ProjectRunRequest {
-  const editable = new Set(project.editable);
-  for (const { path, content } of edits) {
-    if (!editable.has(path)) throw badRequest(`${JSON.stringify(path)} is not an editable file of this project`);
-    if (content.length > MAX_CODE_CHARS) throw badRequest(`${path} is longer than ${MAX_CODE_CHARS} characters`);
-  }
+  checkEdits(project, edits);
   const hidden = suite === "hidden";
   return {
     language: project.language,

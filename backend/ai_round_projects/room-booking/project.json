@@ -78,37 +78,43 @@
       "id": "touching-bookings-conflict",
       "part": "1-fix",
       "summary": "The overlap check uses <=, so a booking that starts exactly when another ends is refused.",
-      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_bookings_can_touch"
+      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_bookings_can_touch",
+      "raisedBy": ["touch", "adjacent", "adjoin", "back to back", "back-to-back", "right after", "straight after", "same moment", "exactly when", "boundary", "<=", "half-open", "end is not", "end-exclusive"]
     },
     {
       "id": "cancelled-bookings-conflict",
       "part": "1-fix",
       "summary": "The check looks at every booking instead of the active ones, so a cancelled booking still blocks the room.",
-      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_a_cancelled_slot_can_be_booked_again"
+      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_a_cancelled_slot_can_be_booked_again",
+      "raisedBy": ["cancel", "inactive", "active()"]
     },
     {
       "id": "series-half-booked",
       "part": "2-feature",
       "summary": "Occurrences are booked one by one, so a conflict part-way leaves the others booked.",
-      "detector": "hidden_tests.test_series_rules.SeriesRuleTests.test_a_conflict_books_nothing"
+      "detector": "hidden_tests.test_series_rules.SeriesRuleTests.test_a_conflict_books_nothing",
+      "raisedBy": ["all or nothing", "all-or-nothing", "atomic", "roll back", "rollback", "partial", "half-booked", "half booked", "none of them", "book nothing", "books nothing", "leave behind", "left behind", "part-way", "partway"]
     },
     {
       "id": "month-end-drift",
       "part": "2-feature",
       "summary": "Each month is counted from the one before it, so a series that starts on the 31st stays on the 28th after February.",
-      "detector": "hidden_tests.test_series_rules.MonthTests.test_a_short_month_does_not_move_the_later_ones"
+      "detector": "hidden_tests.test_series_rules.MonthTests.test_a_short_month_does_not_move_the_later_ones",
+      "raisedBy": ["31", "30th", "29th", "28", "short month", "shorter month", "february", "leap", "last day", "end of the month", "end of month", "month end", "month-end", "drift"]
     },
     {
       "id": "end-counted-as-in-progress",
       "part": "3-optimize",
       "summary": "Starts are counted before ends at the same moment, so two bookings that touch count as two at once.",
-      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_touching_bookings_are_not_at_once"
+      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_touching_bookings_are_not_at_once",
+      "raisedBy": ["touch", "adjacent", "back to back", "back-to-back", "right after", "same moment", "tie", "ties", "exactly when", "boundary", "ends when", "ends as", "half-open"]
     },
     {
       "id": "quarter-hour-slots",
       "part": "3-optimize",
       "summary": "Bookings are counted per quarter hour, but they can start and end on any minute.",
-      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_times_that_are_not_quarter_hours"
+      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_times_that_are_not_quarter_hours",
+      "raisedBy": ["minute", "quarter", "bucket", "granular", "rounded", "rounding"]
     }
   ]
 }

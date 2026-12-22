@@ -120,7 +120,7 @@ what structural chunking already provides) and MMR ([`phase2.md`](docs/eval/phas
 | **Empirical complexity** | 26 known solutions × 7 languages: the true class is always among the candidates and every O(n²) is named exactly. O(n) vs O(n log n) is reported as "either" unless the fit is 3.5× better, because memory effects are as large as a log factor | [`phase12.md`](docs/eval/phase12.md) |
 | **Elo picks** | 200 simulated users in six worlds: first-try success **0.632–0.650** against a 0.65 target, within noise of an oracle that knows every true skill; random picks and a difficulty ladder sit near 0.50 | [`phase12.md`](docs/eval/phase12.md), `scripts/simulate_elo.ts` |
 | **Streaming** | Questions appear about **40% sooner** than with the JSON endpoint, and a turn is saved only once the whole question exists | D-065 |
-| **Interview cost** | Every model call is reported per request, summed per interview, and capped (`INTERVIEW_COST_CAP_USD`, about 4× a typical adaptive interview) | D-067 |
+| **Interview cost** | Every model call is reported per request, summed per interview, and capped (`INTERVIEW_COST_CAP_USD`) | D-067 |
 
 ---
 

@@ -58,13 +58,15 @@ def get_correlation_id() -> Optional[str]:
 
 # USD per 1M tokens. Approximate and provider-published; the point is an
 # order-of-magnitude answer to "what does an interview cost", not billing.
+# Gemini checked against ai.google.dev/gemini-api/docs/pricing on 2026-12-22, paid tier, text.
+# 3.6 and 3.8 Flash double on 2027-01-01 (to 1.50 / 7.50). 3.5 and 3.7 Flash weren't on the page.
 PRICING: Dict[str, Dict[str, float]] = {
-    "gemini-3.1-flash-lite-preview": {"input": 0.10, "output": 0.40},
-    "gemini-3.1-flash-lite": {"input": 0.10, "output": 0.40},
+    "gemini-3.1-flash-lite-preview": {"input": 0.25, "output": 1.50},
+    "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
     "gemini-3.5-flash": {"input": 0.30, "output": 2.50},
-    "gemini-3.6-flash": {"input": 0.30, "output": 2.50},
+    "gemini-3.6-flash": {"input": 0.75, "output": 3.75},
     "gemini-3.7-flash": {"input": 0.30, "output": 2.50},
-    "gemini-3.8-flash": {"input": 0.30, "output": 2.50},
+    "gemini-3.8-flash": {"input": 0.75, "output": 3.75},
     "gpt-4o-mini": {"input": 0.15, "output": 0.60},
     "gpt-4o": {"input": 2.50, "output": 10.00},
     "text-embedding-3-small": {"input": 0.02, "output": 0.0},

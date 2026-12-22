@@ -18,6 +18,11 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   and contexts often contain the same chunk twice (found in D-066). Dedupe chunks by id and widen
   the live-fetch trigger for companies with thin coverage.
 
+- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — always honest and always
+  right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
+  2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. Needs a
+  third provider in the fallback chain.
+
 ## Found while verifying UI B (D-068)
 
 - **All 10 companies on the interview page** *(S, web)* — the backend supports 10; the page offers
@@ -26,7 +31,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   the session is intact server-side (`GET /interviews` lists it). Matters more now that leaving
   mid-answer discards the turn.
 - **Per-call model timeout with fallback** *(S)* — provider clients have no request timeout; one
-  grading call took 42 s and an eval run once hung for 15 minutes. Bound each call and fall back
+  grading call took 42 s, an eval run once hung for 15 minutes, and 6 of 139 assistant replies passed
+  180 s (D-082). Bound each call and fall back
   to the next provider when slow.
 - **Charge aborted calls** *(S)* — when the client leaves while an answer is being graded, the
   ai-service finishes the call but its spend never reaches the session's counters (D-067).

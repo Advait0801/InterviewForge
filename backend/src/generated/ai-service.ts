@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coding-assistant/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description One reply to the candidate, streamed; the event contract is the interview streams' (D-065).
+         */
+        post: operations["chat_stream_api_coding_assistant_chat_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/interview/agent/turn": {
         parameters: {
             query?: never;
@@ -631,6 +651,16 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ChatTurn */
+        ChatTurn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
         /** CodeReviewOutput */
         CodeReviewOutput: {
             /**
@@ -698,6 +728,51 @@ export interface components {
              */
             problem_title: string;
         };
+        /**
+         * CodingAssistantReply
+         * @description The whole reply, as markdown. Exactly the deltas joined together.
+         */
+        CodingAssistantReply: {
+            /** Reply */
+            reply: string;
+        };
+        /** CodingAssistantRequest */
+        CodingAssistantRequest: {
+            /** Files */
+            files: components["schemas"]["SourceFile"][];
+            /**
+             * History
+             * @default []
+             */
+            history?: components["schemas"]["ChatTurn"][];
+            /** Message */
+            message: string;
+            /** Part Brief */
+            part_brief: string;
+            /** Part Title */
+            part_title: string;
+            /**
+             * Prepared
+             * @description Files to put in the reply word for word; the model writes the text around them.
+             * @default []
+             */
+            prepared?: components["schemas"]["SourceFile"][];
+        };
+        /** CodingAssistantStreamDone */
+        CodingAssistantStreamDone: {
+            result: components["schemas"]["CodingAssistantReply"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+            usage: components["schemas"]["LLMUsage"];
+        };
+        /**
+         * CodingAssistantStreamEvent
+         * @description The `data` of one `text/event-stream` event; the SSE `event:` field repeats `type`.
+         */
+        CodingAssistantStreamEvent: components["schemas"]["StreamDelta"] | components["schemas"]["CodingAssistantStreamDone"] | components["schemas"]["StreamError"];
         /** EvaluateAnswerRequest */
         EvaluateAnswerRequest: {
             /** Answer */
@@ -1191,10 +1266,18 @@ export interface components {
              */
             score: number;
         };
+        /** SourceFile */
+        SourceFile: {
+            /** Content */
+            content: string;
+            /** Path */
+            path: string;
+        };
         /**
          * StreamDelta
-         * @description More of the question's text, in order. Concatenated, the deltas are a prefix of
-         *     the final `question`; the `done` event's copy is authoritative.
+         * @description More of the text being generated (a question, or an assistant's reply), in order.
+         *     Concatenated, the deltas are a prefix of the final text; the `done` event's copy is
+         *     authoritative.
          */
         StreamDelta: {
             /** Text */
@@ -1418,6 +1501,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeReviewOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_api_coding_assistant_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodingAssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["CodingAssistantStreamEvent"];
                 };
             };
             /** @description Validation Error */

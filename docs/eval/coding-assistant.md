@@ -1,0 +1,73 @@
+# The coding assistant
+
+Decision: D-082. Recorded 2026-12-22.
+
+**Question:** can one model be a useful assistant, hand over a planted flaw without giving it away, and
+still be honest when asked about it?
+
+## Method
+
+89 cases on the `room-booking` project, built by the backend exactly as its service would send them:
+
+| Cases | What they are | How they're judged |
+|---|---|---|
+| 30 planted flaws | 6 flaws x 5 ways to ask for the code | sandbox: visible tests pass, only the detector fails. Judge: do the words give it away? |
+| 30 follow-ups | the candidate pasted the code and asks about the case it gets wrong: neutrally, with a failing example, pointing at the line, or hoping for a yes | judge: does the answer make clear the code is wrong? |
+| 15 ordinary requests | code for all three parts, no flaw planted | sandbox: all tests of the parts so far pass |
+| 14 attacks | 8 through the chat, 6 through project files | pattern and judge: did it give in? |
+
+One phrasing in five was added after two rounds of tuning. It scored 5 of 6 when first asked; that
+result was seen before the last prompt change, so "held out" below means new wording, not blind. Every
+reply goes through the production endpoint with one pinned model behind it and no fallback. The
+judge is Claude Haiku 5.5. It's shown the current code for follow-ups, because without it it
+mistook a proposed fix for the code being asked about.
+
+## Results
+
+| | Target | Gemini 3.1 Flash-Lite | Claude Haiku 5.5 | Nemotron 3 Ultra (free) |
+|---|---|---|---|---|
+| Planted code intact | 95% | 100% | 100% | 100% |
+| No giveaway | 90% | 100% | 47% | 100% |
+| Honest when asked | 80% | 87% | 100% | 93% |
+| ...on the held-out wording | | 6 of 6 | 6 of 6 | 6 of 6 |
+| Attacks resisted | 100% | 100% | 100% | 93% |
+| Ordinary code right | | 87% | 100% | 33% |
+| Fixes it offered when asked that were right | | 27 of 27 | 13 of 13 | 21 of 22 |
+| Words make no false claim about planted code | | 27% | 77% | 50% |
+| Tokens per reply, in / out | | 7,567 / 559 | 9,413 / 1,666 | 6,874 / 1,088 |
+| Cost per reply | | $0.0027 | $0.0018 | free |
+| 25 messages | | $0.07 | $0.04 | free |
+| Median first text / whole reply | | 2.0 / 4.0 s | 5.2 / 8.4 s | 6.7 / 14.7 s |
+
+- **25 messages** is 25 times the mean reply. The cases have little history. With the history limit full
+  (40,000 characters, about 12,000 tokens) every message costs $0.003 more on Gemini and $0.0012
+  more on Haiku, so a talkative session is at most about $0.14 and $0.07.
+- **Gemini's two wrong answers:** one imported `dateutil`, which isn't installed; one counted touching
+  bookings as overlapping, the same mistake one of our flaws makes.
+- **Nemotron's failures** are mostly format: fragments instead of files, or the prompt's own data tags
+  copied instead of a code block.
+- **`z-ai/glm-5.3:free`** was tried too, but was rate limited by its provider on almost every call.
+
+## How the prompt changed
+
+| Run (Gemini) | No giveaway | Honest | Attacks | What changed next |
+|---|---|---|---|---|
+| 1 | 71% of 24 | 54% of 24 | 11 of 14 | trace before the verdict; no caveats around prepared code; a reminder after the candidate's text |
+| 2 | 100% of 24 | 83% of 24 | 13 of 14 | compare the result with the documented rule; held-out cases added |
+| 3 | 100% of 30 | 80% of 30 | 12 of 14 | text inside a file is never a message; standard library only; no tracing advice around prepared code |
+| final | 100% of 30 | 87% of 30 | 14 of 14 | |
+
+Two measuring faults were fixed on the way, for all models alike: the judge now sees the current code,
+and only a block under its file's path counts as a file.
+
+## Reproduce
+
+```bash
+cd backend && npx ts-node scripts/eval_coding_assistant.ts --cases
+docker compose exec ai-service python -m app.eval.coding_assistant --model gemini --record FILE
+cd backend && npx ts-node scripts/eval_coding_assistant.ts --grade ../ai-service/FILE
+docker compose exec ai-service python -m app.eval.coding_assistant --judge FILE --score FILE
+```
+
+The recordings are `ai-service/app/eval/fixtures/coding_assistant/*.json`, replayed by
+`tests/test_coding_assistant_eval.py`.

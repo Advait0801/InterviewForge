@@ -173,7 +173,7 @@ def test_every_response_reports_the_model_calls_it_made(monkeypatch):
     )
     usage = json.loads(response.headers["x-llm-usage"])
     assert usage["calls"] == 2
-    assert usage["costUsd"] == pytest.approx(2 * (1000 * 0.10 + 100 * 0.40) / 1_000_000, abs=1e-6)
+    assert usage["costUsd"] == pytest.approx(2 * (1000 * 0.25 + 100 * 1.50) / 1_000_000, abs=1e-6)
 
     # Per request, not per process: the next request starts from zero.
     plain = TestClient(app).get("/health")

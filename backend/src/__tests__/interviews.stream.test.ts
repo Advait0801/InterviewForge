@@ -35,7 +35,7 @@ vi.mock("../services/ai.service", async (importOriginal) => ({
 
 import {
   AIServiceError,
-  type QuestionStreamOptions,
+  type TextStreamOptions,
   type StructuredEvaluation,
   type StructuredQuestion,
 } from "../services/ai.service";
@@ -66,7 +66,7 @@ const EVAL = (shouldAskFollowup: boolean): StructuredEvaluation => ({
 
 /** A fake ai-service stream: the question in word-sized deltas, then the full result. */
 function streams<T extends { question: string }>(result: T) {
-  return async (_params: unknown, options: QuestionStreamOptions) => {
+  return async (_params: unknown, options: TextStreamOptions) => {
     for (const piece of result.question.match(/\S+\s*/g) ?? []) await options.onDelta(piece);
     return result;
   };
@@ -290,7 +290,7 @@ describe("POST /api/interviews/:id/answer/stream", () => {
     db.handlers.push(latestQuestion);
     turnWrites();
     ai.evaluateAnswer.mockResolvedValue(EVAL(false));
-    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: QuestionStreamOptions) => {
+    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: TextStreamOptions) => {
       await options.onDelta("Tell me ");
       throw new AIServiceError(503, "LLM unavailable: boom", { detail: "LLM unavailable: boom" });
     });
@@ -336,7 +336,7 @@ describe("disconnect and backpressure", () => {
     turnWrites();
     ai.evaluateAnswer.mockResolvedValue(EVAL(false));
     let upstreamAborted = false;
-    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: QuestionStreamOptions) => {
+    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: TextStreamOptions) => {
       await options.onDelta("Tell me ");
       // The model keeps going until the signal says the client is gone.
       await new Promise<void>((resolve) => options.signal.addEventListener("abort", () => resolve()));
@@ -364,7 +364,7 @@ describe("disconnect and backpressure", () => {
     const DELTAS = 400;
     const piece = "x".repeat(32 * 1024) + " ";
     let emitted = 0;
-    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: QuestionStreamOptions) => {
+    ai.streamNextQuestion.mockImplementation(async (_p: unknown, options: TextStreamOptions) => {
       for (let i = 0; i < DELTAS; i++) {
         await options.onDelta(piece); // resolves only once the socket has taken it
         emitted++;
