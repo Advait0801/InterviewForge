@@ -1,7 +1,7 @@
 import { Queue } from "bullmq";
 import { afterEach, describe, expect, it } from "vitest";
 import { CodeRunnerFailedError, CodeRunnerUnreachableError, type RunRequest } from "../services/code-runner.client";
-import { RunQueueBusyError, measureQueued, runQueued, startRunQueue, stopRunQueue } from "../services/run-queue";
+import { RunQueueBusyError, measureQueued, runProjectQueued, runQueued, startRunQueue, stopRunQueue } from "../services/run-queue";
 
 /**
  * Against a real Redis (D-063). Set REDIS_TEST_URL to run, e.g.
@@ -57,6 +57,35 @@ describe.skipIf(!url)("run queue (Redis)", () => {
     ]);
     expect(results.slice(4)).toEqual(Array(4).fill({ points: [{ n: 3, ns: [1] }], stopped: "done", elapsedMs: 1 }));
     expect(peak).toBe(2);
+  });
+
+  it("project runs share the cap with everything else, reach their own runner and leave nothing behind", async () => {
+    const name = queueName();
+    let inFlight = 0;
+    let peak = 0;
+    const busy = async () => {
+      peak = Math.max(peak, ++inFlight);
+      await sleep(60);
+      inFlight--;
+    };
+    await startRunQueue({
+      url,
+      queueName: name,
+      concurrency: 2,
+      runner: async () => (await busy(), { passed: true, results: [] }),
+      projectRunner: async (req) => (await busy(), { passed: true, stopped: "done" as const, tests: req.tests.map((t) => ({ name: t, passed: true })) }),
+    });
+    const project = { language: "python3" as const, baseFiles: [], edits: [], editable: [], testFiles: [], tests: ["t.a.T.test_x"], detail: false };
+    const results = await Promise.all([
+      ...Array.from({ length: 4 }, () => runQueued(request)),
+      ...Array.from({ length: 4 }, () => runProjectQueued(project)),
+    ]);
+    expect(results.slice(4)).toEqual(Array(4).fill({ passed: true, stopped: "done", tests: [{ name: "t.a.T.test_x", passed: true }] }));
+    expect(peak).toBe(2);
+    const probe = new Queue(name, { connection: { url } });
+    const counts = await probe.getJobCounts("completed", "failed", "waiting", "active");
+    await probe.close();
+    expect(Object.values(counts).every((n) => n === 0)).toBe(true);
   });
 
   it("leaves no job (code, hidden test cases) behind in Redis", async () => {

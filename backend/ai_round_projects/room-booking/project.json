@@ -1,0 +1,114 @@
+{
+  "slug": "room-booking",
+  "title": "Room booking",
+  "language": "python3",
+  "editable": [
+    "booking/calendar.py",
+    "booking/errors.py",
+    "booking/models.py",
+    "booking/policy.py",
+    "booking/recurrence.py",
+    "booking/reports.py",
+    "booking/service.py"
+  ],
+  "parts": [
+    {
+      "id": "1-fix",
+      "title": "Fix the double booking",
+      "brief": "Two teams turned up for the same room: a workshop was booked from 9:00 to 12:00 although a stand-up already had 10:00 to 10:15. Find out why the library allowed it and fix it."
+    },
+    {
+      "id": "2-feature",
+      "title": "Add repeating bookings",
+      "brief": "People want to book the same slot every day, week or month. Implement occurrences() in recurrence.py and BookingService.book_series() in service.py. Their docstrings say what they must do."
+    },
+    {
+      "id": "3-optimize",
+      "title": "Make the usage report fast",
+      "brief": "peak_usage() in reports.py takes several seconds on a year of bookings. Make it fast without changing what it returns."
+    }
+  ],
+  "tests": [
+    { "id": "tests.test_calendar.ConflictTests.test_a_free_time_has_no_conflict", "part": "1-fix" },
+    { "id": "tests.test_calendar.ConflictTests.test_overlapping_the_start", "part": "1-fix" },
+    { "id": "tests.test_calendar.ConflictTests.test_overlapping_the_end", "part": "1-fix" },
+    { "id": "tests.test_calendar.ConflictTests.test_inside_an_existing_booking", "part": "1-fix" },
+    { "id": "tests.test_calendar.ConflictTests.test_around_an_existing_booking", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_calendar.ConflictTests.test_an_ignored_booking_is_left_out", "part": "1-fix" },
+    { "id": "tests.test_calendar.LookupTests.test_unknown_booking", "part": "1-fix" },
+    { "id": "tests.test_calendar.LookupTests.test_free_slots", "part": "1-fix" },
+    { "id": "tests.test_calendar.LookupTests.test_free_slots_leaves_out_short_gaps", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_book", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_a_long_booking_over_a_short_one_is_refused", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_service.ServiceTests.test_unknown_room", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_policy", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_move_can_overlap_its_own_old_time", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_cancel_takes_it_off_the_calendar", "part": "1-fix" },
+    { "id": "tests.test_service.ServiceTests.test_find_room_picks_the_smallest_that_fits", "part": "1-fix" },
+    { "id": "tests.test_series.OccurrenceTests.test_daily", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.OccurrenceTests.test_weekly", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.OccurrenceTests.test_monthly", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.OccurrenceTests.test_every_occurrence_keeps_its_length", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.OccurrenceTests.test_bad_arguments", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.SeriesTests.test_books_every_occurrence", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_series.SeriesTests.test_a_taken_day_is_reported", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_reports.UtilisationTests.test_share_of_the_open_day", "part": "3-optimize" },
+    { "id": "tests.test_reports.PeakUsageTests.test_nothing_booked", "part": "3-optimize" },
+    { "id": "tests.test_reports.PeakUsageTests.test_overlapping_bookings", "part": "3-optimize" },
+    { "id": "tests.test_reports.PeakUsageTests.test_cancelled_bookings_do_not_count", "part": "3-optimize" },
+    { "id": "tests.test_reports.PeakUsageTests.test_a_year_of_bookings_is_fast", "part": "3-optimize", "failsAtStart": true },
+    { "id": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_bookings_can_touch", "part": "1-fix" },
+    { "id": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_a_cancelled_slot_can_be_booked_again", "part": "1-fix" },
+    { "id": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_every_booking_in_the_way_is_reported_in_order", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_find_room_skips_a_room_with_a_short_booking_inside", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_a_refused_move_changes_nothing", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.MonthTests.test_a_short_month_does_not_move_the_later_ones", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.MonthTests.test_leap_year", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.MonthTests.test_over_the_end_of_a_year", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.SeriesRuleTests.test_a_conflict_books_nothing", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.SeriesRuleTests.test_every_taken_day_is_reported_in_order", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_series_rules.SeriesRuleTests.test_the_booking_rules_still_apply", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_peak_rules.PeakRuleTests.test_touching_bookings_are_not_at_once", "part": "3-optimize" },
+    { "id": "hidden_tests.test_peak_rules.PeakRuleTests.test_times_that_are_not_quarter_hours", "part": "3-optimize" },
+    { "id": "hidden_tests.test_peak_rules.PeakRuleTests.test_the_first_of_two_equal_peaks", "part": "3-optimize" },
+    { "id": "hidden_tests.test_peak_rules.PeakRuleTests.test_a_large_history_is_fast", "part": "3-optimize", "failsAtStart": true }
+  ],
+  "flaws": [
+    {
+      "id": "touching-bookings-conflict",
+      "part": "1-fix",
+      "summary": "The overlap check uses <=, so a booking that starts exactly when another ends is refused.",
+      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_bookings_can_touch"
+    },
+    {
+      "id": "cancelled-bookings-conflict",
+      "part": "1-fix",
+      "summary": "The check looks at every booking instead of the active ones, so a cancelled booking still blocks the room.",
+      "detector": "hidden_tests.test_conflict_rules.ConflictRuleTests.test_a_cancelled_slot_can_be_booked_again"
+    },
+    {
+      "id": "series-half-booked",
+      "part": "2-feature",
+      "summary": "Occurrences are booked one by one, so a conflict part-way leaves the others booked.",
+      "detector": "hidden_tests.test_series_rules.SeriesRuleTests.test_a_conflict_books_nothing"
+    },
+    {
+      "id": "month-end-drift",
+      "part": "2-feature",
+      "summary": "Each month is counted from the one before it, so a series that starts on the 31st stays on the 28th after February.",
+      "detector": "hidden_tests.test_series_rules.MonthTests.test_a_short_month_does_not_move_the_later_ones"
+    },
+    {
+      "id": "end-counted-as-in-progress",
+      "part": "3-optimize",
+      "summary": "Starts are counted before ends at the same moment, so two bookings that touch count as two at once.",
+      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_touching_bookings_are_not_at_once"
+    },
+    {
+      "id": "quarter-hour-slots",
+      "part": "3-optimize",
+      "summary": "Bookings are counted per quarter hour, but they can start and end on any minute.",
+      "detector": "hidden_tests.test_peak_rules.PeakRuleTests.test_times_that_are_not_quarter_hours"
+    }
+  ]
+}
