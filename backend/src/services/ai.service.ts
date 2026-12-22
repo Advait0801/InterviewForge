@@ -148,13 +148,16 @@ async function sendJson<T>(
   return response.json() as Promise<T>;
 }
 
-/** How a streamed question reaches its caller. `onDelta` is awaited before more is read. */
-export type QuestionStreamOptions = {
+/** How streamed text reaches its caller. `onDelta` is awaited before more is read. */
+export type TextStreamOptions = {
   signal: AbortSignal;
   onDelta: (text: string) => Promise<void>;
 };
 
-type StreamEvent = Schemas["NextQuestionStreamEvent"] | Schemas["FollowupStreamEvent"];
+type StreamEvent =
+  | Schemas["NextQuestionStreamEvent"]
+  | Schemas["FollowupStreamEvent"]
+  | Schemas["CodingAssistantStreamEvent"];
 
 /**
  * POST to one of the ai-service's `/stream` endpoints (D-065) and resolve with the `done`
@@ -165,7 +168,7 @@ type StreamEvent = Schemas["NextQuestionStreamEvent"] | Schemas["FollowupStreamE
  * Each delta is awaited before the next chunk is read, so a slow browser holds the read here
  * and the backpressure reaches the model (see `readEvents`).
  */
-async function streamQuestion<T>(path: string, payload: unknown, options: QuestionStreamOptions): Promise<T> {
+async function streamText<T>(path: string, payload: unknown, options: TextStreamOptions): Promise<T> {
   const startedAt = Date.now();
   let firstDeltaMs: number | null = null;
   let outcome = "aborted";
@@ -190,7 +193,7 @@ async function streamQuestion<T>(path: string, payload: unknown, options: Questi
       }
     }
     outcome = "truncated";
-    throw new AIServiceError(503, "AI service stream ended before the question was complete");
+    throw new AIServiceError(503, "AI service stream ended before it was complete");
   } catch (err) {
     if (options.signal.aborted) throw options.signal.reason;
     if (outcome === "aborted") outcome = "failed";
@@ -252,9 +255,9 @@ export async function generateNextQuestion(params: NextQuestionParams): Promise<
 /** `generateNextQuestion`, with the question's text passed to `onDelta` as it's generated. */
 export async function streamNextQuestion(
   params: NextQuestionParams,
-  options: QuestionStreamOptions
+  options: TextStreamOptions
 ): Promise<StructuredQuestion> {
-  return streamQuestion<StructuredQuestion>("/api/interview/next-question/stream", nextQuestionBody(params), options);
+  return streamText<StructuredQuestion>("/api/interview/next-question/stream", nextQuestionBody(params), options);
 }
 
 export async function ingestResume(params: {
@@ -318,8 +321,27 @@ export async function generateFollowup(params: FollowupParams): Promise<Structur
 }
 
 /** `generateFollowup`, with the question's text passed to `onDelta` as it's generated. */
-export async function streamFollowup(params: FollowupParams, options: QuestionStreamOptions): Promise<StructuredFollowup> {
-  return streamQuestion<StructuredFollowup>("/api/interview/generate-followup/stream", followupBody(params), options);
+export async function streamFollowup(params: FollowupParams, options: TextStreamOptions): Promise<StructuredFollowup> {
+  return streamText<StructuredFollowup>("/api/interview/generate-followup/stream", followupBody(params), options);
+}
+
+export type AssistantRequest = Required<Schemas["CodingAssistantRequest"]>;
+
+/**
+ * One reply from the coding round's chat assistant (D-082). Every field of the body is named
+ * here, so nothing else a caller holds about the round can be sent along.
+ */
+export async function streamAssistantReply(params: AssistantRequest, options: TextStreamOptions): Promise<string> {
+  const body: AssistantRequest = {
+    part_title: params.part_title,
+    part_brief: params.part_brief,
+    files: params.files.map(({ path, content }) => ({ path, content })),
+    history: params.history.map(({ role, content }) => ({ role, content })),
+    message: params.message,
+    prepared: params.prepared.map(({ path, content }) => ({ path, content })),
+  };
+  const { reply } = await streamText<Schemas["CodingAssistantReply"]>("/api/coding-assistant/chat/stream", body, options);
+  return reply;
 }
 
 /** One rung of the hint ladder (D-066). Whether a hint is allowed is the caller's call. */

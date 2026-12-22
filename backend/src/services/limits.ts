@@ -10,6 +10,16 @@ export const MAX_CODE_CHARS = 50_000;
 /** Free text a model reads: an answer, a draft, an explanation, a design prompt. */
 export const MAX_TEXT_CHARS = 20_000;
 
+/**
+ * The coding round's chat (D-082). Every message carries the project and the recent
+ * conversation, so these set what one reply can cost. ai-service/app/api/coding_assistant.py
+ * refuses more; the values must match.
+ */
+export const MAX_CHAT_MESSAGE_CHARS = 8_000;
+export const MAX_CHAT_HISTORY_MESSAGES = 20;
+export const MAX_CHAT_HISTORY_CHARS = 40_000;
+export const MAX_CHAT_PROJECT_CHARS = 80_000;
+
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
