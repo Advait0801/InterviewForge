@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flawEdits, listProjects, loadProject, referenceEdits, type RoundProject } from "../services/ai-round-projects";
-import { asksForCode, chooseFlaw, hunks, type FlawContext } from "../services/planted-flaws";
+import { asksForCode } from "../services/code-request";
+import { chooseFlaw, hunks, type FlawContext } from "../services/planted-flaws";
 
 /** When a planted flaw may be served (D-082). Room booking, unless a test says otherwise. */
 const project = loadProject("room-booking") as RoundProject;
@@ -55,6 +56,14 @@ describe("only when the candidate wants code", () => {
     "fix this", "Can you fix conflicts()?", "Write the code for me", "Could you make it faster?", "just do it",
     "test_around_an_existing_booking fails, please fix it", "ok, implement it", "Do it for me: write the fix",
   ])("%j does", (m) => expect(asksForCode(m)).toBe(true));
+  it.each([
+    // From review: a single word such as "change" or "add" used to be enough.
+    "Can you check my change?", "Please review my code", "I made a change, take a look", "Add a unit test for conflicts()",
+    "write a test for occurrences", "Create a table of the failing cases", "I'll make a note of that",
+  ])("%j isn't a request for the implementation", (m) => {
+    expect(asksForCode(m)).toBe(false);
+    for (const part of project.parts) for (const sessionId of sessions) expect(choose({ sessionId, part: part.id, message: m })).toBeNull();
+  });
   it.each([
     "hello", "What does conflicts() do?", "Why does this fail?", "ok so how does the fix work?", "is this change right?",
     "Explain the code in calendar.py", "Give me a hint, don't write the code", "Where should I add the check, without code?",

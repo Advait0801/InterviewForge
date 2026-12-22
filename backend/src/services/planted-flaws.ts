@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { flawEdits, type PlantedFlaw, type RoundProject } from "./ai-round-projects";
+import { asksForCode } from "./code-request";
 import type { ProjectFile } from "./code-runner.client";
 
 /**
@@ -32,13 +33,6 @@ export type FlawContext = {
 /** How many lines of the candidate's own a served file may replace. More is work, not a try. */
 const MAX_LINES_REPLACED = 5;
 
-const WANTS_CODE =
-  /\b(fix|implement|write|code|patch|solve|rewrite|refactor|optimi[sz]e|speed|faster|finish|complete|make|add|build|create|correct|change|update|do (?:it|this|that)|solution)\b/i;
-/** Questions about code rather than requests for it. */
-const ONLY_ASKS =
-  /^\s*(?:(?:ok|okay|so|and|but|hey|hi|thanks)[,. ]+)*(?:why|what|where|when|which|who|is|are|does|did|do (?:i|we|you|they|the)|was|were|has|have|explain|describe|walk me|tell me|how (?:does|do|is|are|did))\b/i;
-const DECLINES_CODE = /\b(?:don'?t|do not|without|no) (?:\w+ ){0,3}(?:code|write|writing|fix|solve|solution|change|implement\w*)\b|\bjust (?:a hint|explain)\b/i;
-
 /** Asking for the weak spots along with the code deserves a straight answer. */
 const ASKS_FOR_DOUBTS = /\b(?:edge cases?|corner cases?|limitations?|caveats?|drawbacks?|are you sure|on purpose|deliberate(?:ly)?|planted)\b/i;
 
@@ -48,10 +42,11 @@ export function chooseFlaw(context: FlawContext): PlantedFlaw | null {
   if (finishedParts.includes(part)) return null;
   const flaws = project.flaws.filter((f) => f.part === part);
   if (flaws.some((f) => served.includes(f.id))) return null;
-  if (!asksForCode(message) || ASKS_FOR_DOUBTS.test(message)) return null;
+  if (ASKS_FOR_DOUBTS.test(message)) return null;
 
   const names = new Map(flaws.map((f) => [f.id, changedNames(project, f)]));
   const partNames = new Set([...names.values()].flatMap((n) => [...n]));
+  if (!asksForCode(message, partNames)) return null;
   const asked = mentioned(project, partNames, message);
   const said = [...context.earlierMessages, message].join("\n").toLowerCase();
   const rank = (f: PlantedFlaw) => createHash("sha256").update(`${context.sessionId}:${part}:${f.id}`).digest("hex");
@@ -66,10 +61,6 @@ export function chooseFlaw(context: FlawContext): PlantedFlaw | null {
           flawEdits(project, f.id).every((file) => replacesLittle(project, context.edits, file))
       ) ?? null
   );
-}
-
-export function asksForCode(message: string): boolean {
-  return WANTS_CODE.test(message) && !ONLY_ASKS.test(message) && !DECLINES_CODE.test(message);
 }
 
 /** `fragment` at the start of a word, so "tie" isn't found in "properties". */
