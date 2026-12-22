@@ -31,18 +31,52 @@ export type AssistantTurn = {
 
 export type AssistantReply = {
   reply: string;
-  /** The planted flaw this reply carried. For the round's record only; never send it to the client. */
+  /** The planted flaw this reply carried, already reported through `onFlawServed`. */
   servedFlaw: string | null;
+};
+
+export type AssistantOptions = TextStreamOptions & {
+  /**
+   * Called once, with the flaw's id, before the first piece of its code goes to `onDelta`, and
+   * awaited. This is where to record that it was served: the reply can still fail, or the
+   * candidate leave, after they have seen the code. If it throws, the code isn't sent.
+   * For the round's record only; never send the id to the client.
+   */
+  onFlawServed: (flaw: string) => Promise<void>;
 };
 
 /**
  * Stream one reply. Rejects like every ai-service call: an AIServiceError when generation
- * fails, the abort reason when the caller left. Nothing is returned for a partial reply.
+ * fails, the abort reason when the caller left. Nothing is returned for a partial reply, but
+ * a flaw whose code has started to go out has been reported by then.
  */
-export async function askAssistant(turn: AssistantTurn, options: TextStreamOptions): Promise<AssistantReply> {
+export async function askAssistant(turn: AssistantTurn, options: AssistantOptions): Promise<AssistantReply> {
   const { request, flaw } = buildAssistantRequest(turn);
-  return { reply: await streamAssistantReply(request, options), servedFlaw: flaw };
+  const { signal, onDelta, onFlawServed } = options;
+  if (!flaw) return { reply: await streamAssistantReply(request, { signal, onDelta }), servedFlaw: null };
+
+  let sent = "";
+  let reported = false;
+  const report = async () => {
+    reported = true;
+    await onFlawServed(flaw);
+  };
+  const reply = await streamAssistantReply(request, {
+    signal,
+    onDelta: async (text) => {
+      // Text already received when the candidate left goes to nobody, so it isn't served.
+      signal.throwIfAborted();
+      sent += text;
+      if (!reported && CODE_STARTS.test(sent)) await report();
+      await onDelta(text);
+    },
+  });
+  if (!reported) await report(); // a whole reply always carries the code
+  return { reply, servedFlaw: flaw };
 }
+
+/** The ai-service drops the model's own code blocks from such a reply, so a fence is the flaw's. */
+const CODE_STARTS = /^\s*```/m;
 
 /**
  * What the ai-service is told: the files the candidate can see, the part's brief, the chat.

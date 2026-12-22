@@ -59,7 +59,7 @@ const turn = (over: Partial<AssistantTurn> = {}): AssistantTurn => ({
 });
 const ask = async (over: Partial<AssistantTurn> = {}, signal = new AbortController().signal) => {
   const deltas: string[] = [];
-  const result = await service.askAssistant(turn(over), { signal, onDelta: async (t) => void deltas.push(t) });
+  const result = await service.askAssistant(turn(over), { signal, onDelta: async (t) => void deltas.push(t), onFlawServed: async () => {} });
   return { result, deltas, body: JSON.parse(requests[requests.length - 1].raw) as Body };
 };
 
@@ -129,9 +129,98 @@ describe("askAssistant", () => {
     };
     const controller = new AbortController();
     const reason = new Error("client gone");
-    const promise = service.askAssistant(turn(), { signal: controller.signal, onDelta: async () => controller.abort(reason) });
+    const promise = service.askAssistant(turn(), { signal: controller.signal, onDelta: async () => controller.abort(reason), onFlawServed: async () => {} });
     await expect(promise).rejects.toBe(reason);
     await vi.waitFor(() => expect(upstreamClosed).toBe(true));
+  });
+});
+
+/**
+ * The caller learns that a flaw was served exactly when some of its code goes out, however the
+ * reply ends. `log` is the order things reached the caller.
+ */
+describe("a flaw is reported before its code goes out", () => {
+  const message = "Please fix it";
+  const flaw = () => service.buildAssistantRequest(turn({ message })).flaw!;
+  const words = ["The check ", "covers more.\n", "\n"];
+  const code = ["`booking/calendar.py`\n\n``", "`python\nclass Room", "Calendar:\n"];
+  const send = (texts: string[], end: (res: http.ServerResponse) => void) => (res: http.ServerResponse) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    for (const text of texts) res.write(sse({ type: "delta", text }));
+    end(res);
+  };
+  const fail = (res: http.ServerResponse) => void res.end(sse({ type: "error", status: 503, detail: "boom" }));
+  const cut = (res: http.ServerResponse) => void res.end();
+  const hang = () => {};
+  const done = (res: http.ServerResponse) => void res.end(sse({ type: "done", result: { reply: "all" }, usage: { calls: 1, costUsd: 0 } }));
+
+  /** Runs one turn; `leaveAfter` aborts once that many pieces have arrived. */
+  async function run({ leaveAfter = Infinity, over = {}, onFlawServed }: { leaveAfter?: number; over?: Partial<AssistantTurn>; onFlawServed?: () => Promise<void> } = {}) {
+    const controller = new AbortController();
+    const reason = new Error("client gone");
+    const log: string[] = [];
+    let pieces = 0;
+    const outcome = await service
+      .askAssistant(turn({ message, ...over }), {
+        signal: controller.signal,
+        onDelta: async (text) => {
+          log.push(text);
+          if (++pieces === leaveAfter) controller.abort(reason);
+        },
+        onFlawServed: onFlawServed ?? (async (id) => void log.push(`SERVED ${id}`)),
+      })
+      .then((r) => r, (err) => err);
+    return { outcome, log, reason };
+  }
+
+  it("once, just before the piece that opens the code block, when the reply completes", async () => {
+    script = send([...words, ...code], done);
+    const { outcome, log } = await run();
+    expect(outcome).toEqual({ reply: "all", servedFlaw: flaw() });
+    expect(log).toEqual([...words, code[0], `SERVED ${flaw()}`, code[1], code[2]]);
+  });
+
+  it.each([["an error event", fail], ["a dropped stream", cut]])("%s before the code: not served", async (_name, end) => {
+    script = send(words, end);
+    const { outcome, log } = await run();
+    expect(outcome).toMatchObject({ statusCode: 503 });
+    expect(log).toEqual(words);
+  });
+
+  it.each([["an error event", fail], ["a dropped stream", cut]])("%s after the code started: served", async (_name, end) => {
+    script = send([...words, ...code], end);
+    const { outcome, log } = await run();
+    expect(outcome).toMatchObject({ statusCode: 503 });
+    expect(log.filter((l) => l.startsWith("SERVED"))).toEqual([`SERVED ${flaw()}`]);
+  });
+
+  it("the candidate leaves before the code: not served, even if the code had already arrived here", async () => {
+    script = send([...words, ...code], hang);
+    const { outcome, log, reason } = await run({ leaveAfter: 2 });
+    expect(outcome).toBe(reason);
+    expect(log).toEqual(words.slice(0, 2));
+  });
+
+  it("the candidate leaves after the code started: served", async () => {
+    script = send([...words, ...code], hang);
+    const { outcome, log, reason } = await run({ leaveAfter: 5 });
+    expect(outcome).toBe(reason);
+    expect(log).toEqual([...words, code[0], `SERVED ${flaw()}`, code[1]]);
+  });
+
+  it("if recording it fails, the code isn't sent", async () => {
+    script = send([...words, ...code], hang);
+    const broken = new Error("database down");
+    const { outcome, log } = await run({ onFlawServed: async () => { throw broken; } });
+    expect(outcome).toBe(broken);
+    expect(log.join("")).not.toContain("class Room");
+  });
+
+  it("an ordinary reply with code in it reports nothing", async () => {
+    script = send([...words, ...code], done);
+    const { outcome, log } = await run({ over: { finishedParts: ["1-fix"] } });
+    expect(outcome).toMatchObject({ servedFlaw: null });
+    expect(log).toEqual([...words, ...code]);
   });
 });
 

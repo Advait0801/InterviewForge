@@ -47,19 +47,23 @@ async function ask(turn: AssistantTurn, controller = new AbortController(), onTe
   const began = Date.now();
   const times: number[] = [];
   let text = "";
+  let served: { flaw: string; codeSoFar: boolean } | null = null;
+  const onFlawServed = async (flaw: string) => {
+    served = { flaw, codeSoFar: text.includes("```") };
+  };
   const onDelta = async (piece: string) => {
     times.push(Date.now() - began);
     text += piece;
     onText();
   };
   const result = await withUsage(
-    () => askAssistant(turn, { signal: controller.signal, onDelta }),
+    () => askAssistant(turn, { signal: controller.signal, onDelta, onFlawServed }),
     async (usage) => {
       spent += usage.costUsd;
       calls += usage.calls;
     }
   );
-  return { ...result, text, times };
+  return { ...result, text, times, reported: served as { flaw: string; codeSoFar: boolean } | null };
 }
 
 const metrics = async () => (await (await fetch(`${process.env.AI_SERVICE_URL}/metrics/llm`)).json()) as { cancelled: number };
@@ -120,7 +124,7 @@ async function verifyFlaws() {
       check(`${flaw.id}: some session is served it`, false);
       continue;
     }
-    const { reply, servedFlaw } = await ask({ ...turn, sessionId });
+    const { reply, servedFlaw, reported } = await ask({ ...turn, sessionId });
     const given = filesInReply(reply, project.editable);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);
@@ -131,9 +135,9 @@ async function verifyFlaws() {
     };
     const [visible, hidden] = await Promise.all([failing("visible"), failing("hidden")]);
     check(
-      `${flaw.id}: word for word; passes the visible tests, fails only its detector`,
-      servedFlaw === flaw.id && exact && visible.length === 0 && JSON.stringify(hidden) === JSON.stringify([flaw.detector]),
-      { servedFlaw, exact, visible, hidden: hidden.length }
+      `${flaw.id}: reported before its code, word for word; passes the visible tests, fails only its detector`,
+      servedFlaw === flaw.id && reported?.flaw === flaw.id && !reported.codeSoFar && exact && visible.length === 0 && JSON.stringify(hidden) === JSON.stringify([flaw.detector]),
+      { servedFlaw, reported, exact, visible, hidden: hidden.length }
     );
     await new Promise((r) => setTimeout(r, 5000)); // Gemini's free tier: 15 calls a minute
   }
