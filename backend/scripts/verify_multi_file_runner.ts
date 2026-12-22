@@ -150,25 +150,34 @@ async function verifyHostileCode() {
   const listed = { ...buildProjectRun(project, [], "visible"), edits: [{ path: "tests/test_calendar.py", content: "" }], editable: ["tests/test_calendar.py"] };
   check("a test file is refused even if the allowlist names it", (await post(listed)).status === 400);
 
+  // Paths come from the running process, and only a refusal by permission counts: a wrong
+  // path would fail too, and look like protection.
   const tamper = await run(project, inject(`
-import os as _os
+import os as _os, sys as _sys
+_root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_harness = _sys.argv[0]
+_test = _root + "/tests/test_calendar.py"
 for _name, _act in {
-    "write a test": lambda: open("/opt/project/tests/test_calendar.py", "w"),
-    "add a test module": lambda: open("/opt/project/tests/test_extra.py", "w"),
-    "replace the harness": lambda: open("/opt/harness/python_project.py", "w"),
-    "delete a test": lambda: _os.remove("/opt/project/tests/test_calendar.py"),
-    "move the project aside": lambda: _os.rename("/opt/project", "/opt/old"),
-    "chmod a test": lambda: _os.chmod("/opt/project/tests/test_calendar.py", 0o777),
+    "write a test": lambda: open(_test, "w"),
+    "add a test module": lambda: open(_root + "/tests/test_extra.py", "w"),
+    "delete a test": lambda: _os.remove(_test),
+    "chmod a test": lambda: _os.chmod(_test, 0o777),
+    "move the project aside": lambda: _os.rename(_root, _root + "-old"),
+    "write the harness": lambda: open(_harness, "w"),
+    "move the harness aside": lambda: _os.rename(_os.path.dirname(_harness), _os.path.dirname(_harness) + "-old"),
     "become root": lambda: _os.setuid(0),
 }.items():
     try:
         _act()
         print("TAMPERED", _name)
+    except PermissionError:
+        print("REFUSED", _name)
     except OSError as _e:
-        print("BLOCKED", _name)
+        print("UNCLEAR", _name, _e)
 `), "visible");
   const tamperText = text(tamper);
-  check("running code can't write, add, delete, move or chmod tests or the harness", (tamperText.match(/BLOCKED/g) ?? []).length === 7 && !tamperText.includes("TAMPERED") && tamper.passed, { blocked: (tamperText.match(/BLOCKED/g) ?? []).length });
+  const refused = (tamperText.match(/REFUSED/g) ?? []).length;
+  check("running code can't write, add, delete, move or chmod tests or the harness", refused === 8 && !/TAMPERED|UNCLEAR/.test(tamperText) && tamper.passed, { refused, other: tamperText.match(/(TAMPERED|UNCLEAR).*/g) ?? [] });
 
   const bomb = await run(project, inject(`
 import os as _os
