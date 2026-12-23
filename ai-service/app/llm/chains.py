@@ -1,3 +1,4 @@
+import math
 import re
 import time
 from typing import AsyncIterator, Callable, Dict, List, Optional, TypeVar
@@ -67,10 +68,15 @@ def _should_fallback(exc: Exception) -> bool:
 
 
 def _extract_retry_seconds(exc: Exception) -> int:
-    match = re.search(r"retry in ([0-9]+)", str(exc).lower())
-    if match:
-        return int(match.group(1))
-    return 60
+    """How long the provider asks us to stay away: "retry in 23.5s", "4h2m12.8s" (a daily quota) or
+    "812ms". Reading only the first number made a used-up day a 4-second pause, so every call
+    waited out the client's own retries before falling back."""
+    match = re.search(r"retry in ((?:[0-9.]+\s*(?:ms|h|m|s)\s*)+|[0-9]+)", str(exc).lower())
+    if not match:
+        return 60
+    found = re.findall(r"([0-9]+(?:\.[0-9]+)?)\s*(ms|h|m|s)?", match.group(1))
+    scale = {"h": 3600, "m": 60, "s": 1, "ms": 0.001, "": 1}
+    return max(1, math.ceil(sum(float(n) * scale[unit] for n, unit in found)))
 
 
 def _model_for(provider: str) -> str:
