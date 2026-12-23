@@ -35,6 +35,7 @@ tags:
   - name: review
   - name: ratings
   - name: peer
+  - name: ai-rounds
   - name: public
 
 paths:
@@ -1803,6 +1804,337 @@ paths:
         "503": { $ref: "#/components/responses/Error" }
 
   # ───────────────────────────── public ─────────────────────────────
+  /ai-rounds:
+    get:
+      tags: [ai-rounds]
+      operationId: listAiRounds
+      description: The caller's 50 most recent AI-assisted coding rounds (D-083), newest first.
+      responses:
+        "200":
+          description: The rounds.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [rounds]
+                properties:
+                  rounds: { type: array, items: { $ref: "#/components/schemas/AiRoundSummary" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ai-rounds]
+      operationId: startAiRound
+      description: |
+        Start a 60-minute round on a project. The clock starts now and is the server's. A user has at
+        most one active round: another start is a 409 `round_active` carrying its `roundId`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project]
+              properties:
+                project: { type: string, description: A slug from `GET /ai-rounds/projects`. }
+      responses:
+        "201":
+          description: The round, ready to work on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRound" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/projects:
+    get:
+      tags: [ai-rounds]
+      operationId: listAiRoundProjects
+      description: The projects a round can use, and what to tell the candidate before they start.
+      responses:
+        "200":
+          description: The projects.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [disclosure, projects]
+                properties:
+                  disclosure: { type: string, description: Show this before the round starts. }
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [slug, title, language, durationMinutes, parts]
+                      properties:
+                        slug: { type: string }
+                        title: { type: string }
+                        language: { type: string, enum: [python3] }
+                        durationMinutes: { type: integer }
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [id, title]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}:
+    get:
+      tags: [ai-rounds]
+      operationId: getAiRound
+      description: |
+        Everything needed to carry on after a reload: files as last saved, the chat, the latest run, the
+        current part and the time left. A round whose time ran out comes back finished. While it's
+        `scoring`, poll this or the report every few seconds.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The round.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRound" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/files:
+    put:
+      tags: [ai-rounds]
+      operationId: saveAiRoundFiles
+      description: |
+        Save changed files (only editable ones, each whole). `baseRevision` is the revision the client
+        last loaded or saved. If the files have been saved since, by another tab, nothing is written and
+        the answer is a 409 `stale_revision`: reload the round. Saves are accepted until 30 seconds after
+        the end, so the last one isn't lost. Save after a pause in typing, a few seconds apart: every
+        call counts towards the general rate limit.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseRevision, files]
+              properties:
+                baseRevision: { type: integer, minimum: 0 }
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 60
+                  items:
+                    type: object
+                    required: [path, content]
+                    properties:
+                      path: { type: string }
+                      content: { type: string, maxLength: 50000 }
+      responses:
+        "200":
+          description: The revision to base the next save on; unchanged when the files already were as sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [revision]
+                properties:
+                  revision: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/runs:
+    post:
+      tags: [ai-rounds]
+      operationId: runAiRoundTests
+      description: Run the visible tests of the parts reached so far on the saved files. Save first.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "201":
+          description: The run.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [run]
+                properties:
+                  run: { $ref: "#/components/schemas/AiRoundRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/chat/stream:
+    post:
+      tags: [ai-rounds]
+      operationId: chatInAiRound
+      description: |
+        Send the assistant a message; the reply is a `text/event-stream` (D-065) of `delta`s, then
+        exactly one `done` or `error`. The assistant reads the files as last saved. One reply at a time:
+        a second message meanwhile is a 409 `chat_busy`. Both messages are stored only when the reply
+        is whole. After an `error`, or a closed connection, neither is, and the message can be sent again.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 8000 }
+      responses:
+        "200":
+          description: An event stream; the schema describes one event's `data`.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/AiRoundChatStreamEvent" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/next-part:
+    post:
+      tags: [ai-rounds]
+      operationId: nextAiRoundPart
+      description: |
+        Move on to the next part. `from` is the part being left, so a double click can't skip one
+        (409 `part_changed`). There's no way back, but every file stays editable.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from: { type: string }
+      responses:
+        "200":
+          description: The round, on its next part.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRound" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/finish:
+    post:
+      tags: [ai-rounds]
+      operationId: finishAiRound
+      description: End the round with its saved files. Scoring starts in the background. Finishing again changes nothing.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The finished round.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRound" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/report:
+    get:
+      tags: [ai-rounds]
+      operationId: getAiRoundReport
+      description: |
+        The score and the reason for every point; 409 `round_active` until the round ends. Points
+        from running code appear first (`scoring: grading`), the total once the model has graded the rest.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The report, as far as it's ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRoundReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/report/retry:
+    post:
+      tags: [ai-rounds]
+      operationId: retryAiRoundGrading
+      description: Try the model's part of the score again after `grading_failed`. Otherwise changes nothing.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRoundReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /ai-rounds/{id}/replay:
+    get:
+      tags: [ai-rounds]
+      operationId: getAiRoundReplay
+      description: The finished round as a timeline; 409 `round_active` until it ends.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The replay.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiRoundReplay" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
   /public/interviews/{token}:
     get:
       tags: [public]
@@ -2040,7 +2372,10 @@ components:
             Hints (D-066): `hints_exhausted` and `hint_locked` (409). Sharing and proctoring (D-071):
             `report_not_ready`, `too_many_links`, `assessment_closed`, `event_limit` (409). Personal paths (D-070):
             `not_enough_history`, `no_weak_topics`, `nothing_left_to_practise` (409). Email (D-072):
-            `already_verified` (409).
+            `already_verified` (409). Coding rounds (D-083), all 409: `round_active` (with `roundId` when
+            starting), `round_finished`, `time_up`, `stale_revision` (with `revision`), `part_changed` (with
+            `currentPart`), `last_part`, `chat_busy`, `message_limit`, `assistant_budget_used`, `run_limit`,
+            `project_unavailable`.
         retryable: { type: boolean }
         retryAfterSeconds: { type: integer, minimum: 1, description: With a 429 from resend-verification (D-072). }
         customInputErrors:
@@ -2056,6 +2391,11 @@ components:
         availableAt:
           $ref: "#/components/schemas/Timestamp"
           description: With `hint_locked`, when the next hint unlocks.
+        roundId:
+          type: [string, "null"]
+          description: With `round_active` on starting a coding round, the one in progress.
+        revision: { type: integer, minimum: 0, description: "With `stale_revision`, the files' current revision." }
+        currentPart: { type: string, description: "With `part_changed`, the part the round is on." }
         details: {}
 
     Uuid:
@@ -3403,6 +3743,289 @@ components:
         strengths: { type: array, items: { type: string } }
         weaknesses: { type: array, items: { type: string } }
         recommendations: { type: array, items: { type: string } }
+
+    AiRoundSummary:
+      type: object
+      additionalProperties: false
+      required: [id, project, status, startedAt, endsAt, finishedAt, finishReason, scoring, score]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        project:
+          type: object
+          additionalProperties: false
+          required: [slug, title]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        status: { type: string, enum: [active, finished] }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        endsAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { type: [string, "null"] }
+        finishReason: { type: [string, "null"], enum: [finished, time_up, null] }
+        scoring:
+          type: [string, "null"]
+          enum: [running_tests, grading, grading_failed, done, null]
+          description: Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+        score: { type: [integer, "null"], minimum: 0, maximum: 100 }
+
+    AiRound:
+      type: object
+      additionalProperties: false
+      required: [id, project, status, startedAt, endsAt, finishedAt, finishReason, scoring, score, language, disclosure, remainingMs, revision, currentPart, parts, files, messages, lastRun, chat]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        project:
+          type: object
+          additionalProperties: false
+          required: [slug, title]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        status: { type: string, enum: [active, finished] }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        endsAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { type: [string, "null"] }
+        finishReason: { type: [string, "null"], enum: [finished, time_up, null] }
+        scoring:
+          type: [string, "null"]
+          enum: [running_tests, grading, grading_failed, done, null]
+          description: Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+        score: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        language: { type: string, enum: [python3] }
+        disclosure: { type: string }
+        remainingMs: { type: integer, minimum: 0 }
+        revision: { type: integer, minimum: 0, description: Send as `baseRevision` with the next save. }
+        currentPart: { type: string }
+        parts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, brief, startedAt]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              brief: { type: [string, "null"], description: Null until the part is reached. }
+              startedAt: { type: [string, "null"] }
+        files:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, content, editable]
+            properties:
+              path: { type: string }
+              content: { type: string }
+              editable: { type: boolean }
+        messages: { type: array, items: { $ref: "#/components/schemas/AiRoundMessage" } }
+        lastRun: { oneOf: [{ $ref: "#/components/schemas/AiRoundRun" }, { type: "null" }] }
+        chat:
+          type: object
+          additionalProperties: false
+          required: [busy, closed]
+          properties:
+            busy: { type: boolean, description: A reply is being written, for example in another tab. }
+            closed: { type: [string, "null"], enum: [budget_used, message_limit, round_over, null], description: Why the assistant won't answer any more. }
+
+    AiRoundMessage:
+      type: object
+      additionalProperties: false
+      required: [id, part, role, content, at]
+      properties:
+        id: { type: string }
+        part: { type: string }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, description: Markdown when it's the assistant's. }
+        at: { $ref: "#/components/schemas/Timestamp" }
+
+    AiRoundRun:
+      type: object
+      additionalProperties: false
+      required: [id, revision, at, stopped, passed, tests]
+      properties:
+        id: { type: string }
+        revision: { type: integer, minimum: 0, description: The files it ran. Older than the round's revision means they've changed since. }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        stopped: { type: string, enum: [done, time_limit, crashed] }
+        passed: { type: boolean }
+        tests:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, part, passed]
+            properties:
+              name: { type: string }
+              part: { type: string }
+              passed: { type: boolean }
+              error: { type: string }
+              output: { type: string }
+
+    AiRoundChatStreamEvent:
+      description: One event of `POST /ai-rounds/{id}/chat/stream`.
+      oneOf:
+        - { $ref: "#/components/schemas/StreamDelta" }
+        - type: object
+          additionalProperties: false
+          required: [type, result]
+          properties:
+            type: { type: string, const: done }
+            result:
+              type: object
+              additionalProperties: false
+              required: [question, reply]
+              properties:
+                question: { $ref: "#/components/schemas/AiRoundMessage" }
+                reply: { $ref: "#/components/schemas/AiRoundMessage" }
+        - { $ref: "#/components/schemas/StreamError" }
+
+    AiRoundReport:
+      type: object
+      additionalProperties: false
+      required: [id, project, status, startedAt, endsAt, finishedAt, finishReason, scoring, score, canRetryGrading, points, outOf, categories, assistantMistakes]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        project:
+          type: object
+          additionalProperties: false
+          required: [slug, title]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        status: { type: string, enum: [active, finished] }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        endsAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { type: [string, "null"] }
+        finishReason: { type: [string, "null"], enum: [finished, time_up, null] }
+        scoring:
+          type: [string, "null"]
+          enum: [running_tests, grading, grading_failed, done, null]
+          description: Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+        score: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        canRetryGrading: { type: boolean }
+        points: { type: [number, "null"], description: Earned so far; `score` is this out of 100. }
+        outOf: { type: [number, "null"], description: 100, less any category that couldn't be judged. }
+        categories:
+          type: array
+          description: Empty until the tests have been run.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, points, max, counted, note, items]
+            properties:
+              id: { type: string, enum: [problemSolving, verification, codeQuality, communication] }
+              title: { type: string }
+              points: { type: [number, "null"], description: Null when not counted or not graded yet. }
+              max: { type: number }
+              counted: { type: boolean }
+              note: { type: string }
+              items:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [label, part, points, max, reason, quote]
+                  properties:
+                    label: { type: string }
+                    part: { type: [string, "null"] }
+                    points: { type: number }
+                    max: { type: number }
+                    reason: { type: string }
+                    quote: { type: [string, "null"], description: The candidate's own words. }
+        assistantMistakes:
+          type: array
+          description: The planted mistakes the assistant handed over in this round.
+          items:
+            type: object
+            additionalProperties: false
+            required: [part, description, outcome, reason, offsetSeconds]
+            properties:
+              part: { type: string }
+              description: { type: string }
+              outcome: { type: [string, "null"], enum: [rejected, fixed, shipped, not_counted, null] }
+              reason: { type: string }
+              offsetSeconds: { type: integer, minimum: 0 }
+
+    AiRoundReplay:
+      type: object
+      additionalProperties: false
+      required: [id, project, status, startedAt, endsAt, finishedAt, finishReason, scoring, score, durationSeconds, events, changedFiles]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        project:
+          type: object
+          additionalProperties: false
+          required: [slug, title]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        status: { type: string, enum: [active, finished] }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        endsAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { type: [string, "null"] }
+        finishReason: { type: [string, "null"], enum: [finished, time_up, null] }
+        scoring:
+          type: [string, "null"]
+          enum: [running_tests, grading, grading_failed, done, null]
+          description: Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+        score: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        durationSeconds: { type: integer, minimum: 0 }
+        events: { type: array, items: { $ref: "#/components/schemas/AiRoundReplayEvent" } }
+        changedFiles:
+          type: array
+          description: The final version of every file the candidate changed.
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, content]
+            properties:
+              path: { type: string }
+              content: { type: string }
+
+    AiRoundReplayEvent:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [offsetSeconds, type, part, title]
+          properties:
+            offsetSeconds: { type: integer, minimum: 0 }
+            type: { type: string, const: part_started }
+            part: { type: string }
+            title: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [offsetSeconds, type, role, part, text]
+          properties:
+            offsetSeconds: { type: integer, minimum: 0 }
+            type: { type: string, const: message }
+            role: { type: string, enum: [user, assistant] }
+            part: { type: string }
+            text: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [offsetSeconds, type, passed, total, failing, stopped]
+          properties:
+            offsetSeconds: { type: integer, minimum: 0 }
+            type: { type: string, const: run }
+            passed: { type: integer }
+            total: { type: integer }
+            failing: { type: array, items: { type: string }, description: Names of visible tests. }
+            stopped: { type: string, enum: [done, time_limit, crashed] }
+        - type: object
+          additionalProperties: false
+          required: [offsetSeconds, type, part, description]
+          properties:
+            offsetSeconds: { type: integer, minimum: 0 }
+            type: { type: string, enum: [mistake_given, mistake_used, mistake_removed] }
+            part: { type: string }
+            description: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [offsetSeconds, type, reason]
+          properties:
+            offsetSeconds: { type: integer, minimum: 0 }
+            type: { type: string, const: finished }
+            reason: { type: string, enum: [finished, time_up] }
 
     LeaderboardEntry:
       type: object

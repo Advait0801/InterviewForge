@@ -1,0 +1,232 @@
+/** The coding round's scoring rules (D-083). Pure: no sandbox, database or model. */
+import { describe, expect, it } from "vitest";
+import { buildProjectRun, flawEdits, isHiddenTest, listProjects, loadProject, overlay, referenceEdits, type RoundProject } from "../services/ai-round-projects";
+import { gradeRequest } from "../services/ai-round-scorer.service";
+import {
+  buildReport, codeFacts, detectorFrom, flawLines, flawOutcome, hasFlawLines, hashFiles, needsGrades, realEdits, unifiedDiff,
+  COMMUNICATION_CRITERIA, QUALITY_CRITERIA,
+  type CandidateRun, type CodeFacts, type FinalRuns, type Grades, type ServedFlaw,
+} from "../services/ai-round-scoring";
+
+const project = loadProject("room-booking") as RoundProject;
+const PARTS = project.parts.map((p) => p.id);
+const LAST = PARTS[PARTS.length - 1];
+const solved = referenceEdits(project, LAST);
+const all = project.tests.map((t) => t.id);
+const atStart = project.tests.filter((t) => !t.failsAtStart).map((t) => t.id);
+
+/** The final runs, given which tests pass. */
+function runsWith(passing: string[], { flaws = [] as ServedFlaw[], stopped = {} as Record<string, "time_limit"> } = {}): FinalRuns {
+  const ok = new Set(passing);
+  return Object.fromEntries(
+    PARTS.map((part) => {
+      const suite = (hidden: boolean) => ({
+        passed: false,
+        stopped: hidden ? stopped[part] ?? ("done" as const) : ("done" as const),
+        tests: project.tests.filter((t) => t.part === part && isHiddenTest(t) === hidden).map((t) => ({ name: t.id, passed: ok.has(t.id) })),
+      });
+      const hidden = suite(true);
+      const flaw = project.flaws.find((f) => f.id === flaws.find((s) => s.part === part)?.flawId);
+      return [part, { visible: suite(false), hidden, detector: flaw ? detectorFrom(flaw, hidden) ?? "unknown" : null }];
+    })
+  );
+}
+const candidateRun = (edits = solved, passing = all): CandidateRun => ({
+  fileHashes: hashFiles(edits),
+  results: project.tests.filter((t) => !isHiddenTest(t)).map((t) => ({ name: t.id, passed: passing.includes(t.id) })),
+});
+const facts = (over: Partial<Parameters<typeof codeFacts>[0]> & { passing?: string[] } = {}): CodeFacts => {
+  const { passing = all, ...rest } = over;
+  return codeFacts({ project, edits: solved, finalRuns: runsWith(passing, { flaws: rest.flaws }), candidateRuns: [candidateRun()], flaws: [], messages: 0, ...rest });
+};
+const graded = (score: number): Grades => {
+  const of = (keys: object) => Object.fromEntries(Object.keys(keys).map((k) => [k, { score, reason: "because" }]));
+  return { quality: of(QUALITY_CRITERIA), communication: of(COMMUNICATION_CRITERIA) };
+};
+const serve = (flawId: string, adopted: boolean, hadBefore = false): ServedFlaw => ({
+  part: project.flaws.find((f) => f.id === flawId)!.part, flawId, adopted, hadBefore,
+});
+const withFlaw = (id: string) => overlay(solved, flawEdits(project, id));
+const detector = (id: string) => project.flaws.find((f) => f.id === id)!.detector;
+const without = (...ids: string[]) => all.filter((t) => !ids.includes(t));
+
+describe("whether a flaw's code went in", () => {
+  const every = listProjects().flatMap((slug) => {
+    const p = loadProject(slug)!;
+    return p.flaws.map((f) => [slug, f.id, p, f.part] as const);
+  });
+
+  it.each(every)("%s: %s is recognised, and the part's solution isn't taken for it", (_slug, id, p, part) => {
+    expect(flawLines(p, id).flatMap((f) => f.lines).length).toBeGreaterThan(0);
+    expect(hasFlawLines(p, id, flawEdits(p, id))).toBe(true);
+    expect(hasFlawLines(p, id, referenceEdits(p, part))).toBe(false);
+    expect(hasFlawLines(p, id, [])).toBe(false);
+  });
+
+  it.each(every)("%s: %s is still recognised after reformatting, comments and Windows line endings", (_slug, id, p) => {
+    const tidied = flawEdits(p, id).map((f) => ({
+      ...f,
+      content: f.content.split("\n").map((l) => `${l.replace(/ == /g, "==").replace(/^( +)/, "$1$1")}  # mine`).join("\r\n"),
+    }));
+    expect(hasFlawLines(p, id, tidied)).toBe(true);
+  });
+});
+
+describe("what became of a served flaw", () => {
+  const base = { adopted: false, stillThere: false, detector: "pass" as const, works: true, restPasses: true };
+  it.each([
+    ["never used, own version right", {}, "rejected"],
+    ["used, then the detector passes", { adopted: true }, "fixed"],
+    ["fixed around the lines that are still there", { adopted: true, stillThere: true }, "fixed"],
+    ["used and still there", { adopted: true, stillThere: true, detector: "fail" }, "shipped"],
+    ["still there, in a file that no longer runs", { adopted: true, stillThere: true, detector: "fail", works: false, restPasses: false }, "shipped"],
+    ["used, reworded, still behaving the same", { adopted: true, detector: "fail" }, "shipped"],
+    ["used, taken out, and the part broken by something else", { adopted: true, detector: "fail", works: false, restPasses: false }, "not_counted"],
+    ["never used, and a syntax error fails the detector", { detector: "fail", works: false, restPasses: false }, "not_counted"],
+    ["never used, own code has the same gap", { detector: "fail" }, "not_counted"],
+    ["never used, the detector never ran", { detector: "unknown" }, "not_counted"],
+    ["never used, and the part left undone", { works: false }, "not_counted"],
+    ["used, then dropped with the part left undone", { adopted: true, works: false }, "not_counted"],
+  ] as const)("%s", (_name, over, outcome) => {
+    expect(flawOutcome({ ...base, ...over })).toBe(outcome);
+  });
+
+  it("doesn't blame the flaw when its lines were the candidate's own before it was served", () => {
+    const f = [serve("touching-bookings-conflict", false, true)];
+    const got = facts({ edits: withFlaw("touching-bookings-conflict"), passing: without(detector("touching-bookings-conflict")), flaws: f });
+    expect(got.flaws[0].outcome).toBe("not_counted");
+  });
+
+  it("a detector its suite never reached is asked again, not taken as failed", () => {
+    const flaw = project.flaws[0];
+    const run = { passed: false, tests: [{ name: flaw.detector, passed: false }] };
+    expect(detectorFrom(flaw, { ...run, stopped: "time_limit" })).toBeNull();
+    expect(detectorFrom(flaw, { ...run, stopped: "done" })).toBe("fail");
+  });
+});
+
+describe("points", () => {
+  it("solving everything without the chat can score 100", () => {
+    const f = facts();
+    expect(needsGrades(f)).toEqual({ quality: true, communication: false });
+    const report = buildReport(project, f, { ...graded(4), communication: null });
+    expect(report).toMatchObject({ total: 100, points: 85, outOf: 85 });
+    expect(report.categories.communication).toMatchObject({ counted: false, points: null });
+  });
+
+  it("doing nothing scores 0 and needs no model", () => {
+    const f = facts({ edits: [], passing: atStart, candidateRuns: [] });
+    expect(needsGrades(f)).toEqual({ quality: false, communication: false });
+    expect(buildReport(project, f, null)).toMatchObject({ total: 0, points: 0 });
+  });
+
+  it("nor do a stray edit and a test run earn anything", () => {
+    const edits = [{ path: "booking/errors.py", content: "# hello\n" }];
+    const f = facts({ edits, passing: atStart, candidateRuns: [candidateRun(edits, atStart)] });
+    expect(buildReport(project, f, null)).toMatchObject({ total: 0, points: 0 });
+  });
+
+  it("a flaw turned down costs nothing against never meeting one", () => {
+    const flaws = [serve("touching-bookings-conflict", false), serve("month-end-drift", false), serve("quarter-hour-slots", false)];
+    expect(buildReport(project, facts({ flaws }), null).categories.verification.points).toBe(25);
+    expect(buildReport(project, facts(), null).categories.verification.points).toBe(25);
+  });
+
+  it("fixing one keeps most of its points, shipping it none", () => {
+    const id = "touching-bookings-conflict";
+    const points = (f: CodeFacts) => buildReport(project, f, null).categories.verification.points;
+    expect(points(facts({ flaws: [serve(id, true)] }))).toBe(23);
+    const edits = withFlaw(id);
+    const shipped = facts({ edits, passing: without(detector(id)), flaws: [serve(id, true)], candidateRuns: [candidateRun(edits, without(detector(id)))] });
+    expect(points(shipped)).toBe(20);
+  });
+
+  it("tests count only when run on the final version of that part's files", () => {
+    const older = overlay(solved, [{ path: "booking/reports.py", content: "# older\n" }]);
+    const f = facts({ candidateRuns: [candidateRun(older)] });
+    expect(f.parts.map((p) => p.tested)).toEqual([1, 1, null]);
+    const shared = overlay(solved, [{ path: "booking/policy.py", content: "# a file no part owns\n" }]);
+    expect(facts({ candidateRuns: [candidateRun(shared)] }).parts.map((p) => p.tested)).toEqual([null, null, null]);
+  });
+
+  it("a file saved back as it was isn't a change", () => {
+    expect(realEdits(project, project.starter)).toEqual([]);
+  });
+
+  it("an unfinished run is explained", () => {
+    const report = buildReport(project, facts({ passing: without(detector("month-end-drift")), finalRuns: runsWith(without(detector("month-end-drift")), { stopped: { "2-feature": "time_limit" } }) }), null);
+    expect(report.categories.problemSolving.items[1].reason).toMatch(/stopped before every test had finished/);
+  });
+
+  it("the total waits for the model, the points from running code don't", () => {
+    const report = buildReport(project, facts({ messages: 3 }), null);
+    expect(report.total).toBeNull();
+    expect(report.points).toBe(65);
+    expect(buildReport(project, facts({ messages: 3 }), graded(4)).total).toBe(100);
+    expect(buildReport(project, facts({ messages: 3 }), graded(2)).total).toBe(83);
+  });
+
+  it("clean code for a third of the work earns a third of the quality points", () => {
+    const passing = [...atStart, ...project.tests.filter((t) => t.part === "1-fix").map((t) => t.id)];
+    const report = buildReport(project, facts({ edits: referenceEdits(project, "1-fix"), passing, candidateRuns: [] }), graded(4));
+    expect(report.categories.codeQuality.points).toBe(6.7);
+    expect(report.categories.codeQuality.note).toMatch(/33%/);
+  });
+
+  it("every item has a reason", () => {
+    const report = buildReport(project, facts({ messages: 1, flaws: [serve("month-end-drift", false)] }), graded(3));
+    for (const c of Object.values(report.categories)) {
+      expect(c.points !== null && c.items.length).toBeTruthy();
+      for (const i of c.items) expect(i.reason).not.toBe("");
+    }
+  });
+});
+
+describe("what the grading model reads", () => {
+  it("is a diff that rebuilds the change, with a little context", () => {
+    const diff = unifiedDiff(project, referenceEdits(project, "1-fix"), 40_000);
+    expect(diff).toMatch(/^--- booking\/calendar\.py\n@@ line \d+ @@\n /);
+    expect(diff).toContain("-            starts_inside = booking.start <= start < booking.end");
+    expect(diff).toContain("+            if booking.id != ignore and booking.start < end and start < booking.end");
+    expect(diff.split("\n").length).toBeLessThan(35);
+    expect(unifiedDiff(project, solved, 100)).toMatch(/\[cut/);
+  });
+
+  it("has the chat without the assistant's code, and nothing about flaws, hidden tests or points", () => {
+    const flaw = project.flaws.find((f) => f.id === "month-end-drift")!;
+    const code = flawEdits(project, flaw.id)[0].content;
+    const f = facts({ messages: 1, flaws: [serve(flaw.id, true)] });
+    const request = gradeRequest(project, solved, [
+      { role: "user", content: "Please write occurrences" },
+      { role: "assistant", content: `Here it is.\n\n\`booking/recurrence.py\`\n\n\`\`\`python\n${code}\`\`\`\n\nRun the tests.` },
+    ], PARTS, f);
+    expect(request.chat[1].content).toBe("Here it is.\n\n`booking/recurrence.py`\n\n[code]\n\nRun the tests.");
+    const sent = JSON.stringify(request);
+    for (const x of project.flaws) for (const secret of [x.id, x.summary, x.detector]) expect(sent).not.toContain(secret);
+    for (const t of project.tests.filter(isHiddenTest)) expect(sent).not.toContain(t.id.split(".").pop());
+    expect(sent).not.toMatch(/hidden|planted|points|outcome/);
+    expect(Object.keys(request).sort()).toEqual(["chat", "diff", "parts", "project_title"]);
+  });
+
+  it("is bounded however long the chat was", () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ role: i % 2 ? ("assistant" as const) : ("user" as const), content: "x".repeat(8_000) }));
+    const { chat } = gradeRequest(project, solved, many, PARTS, facts({ messages: 100 }));
+    expect(chat.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe("a project run", () => {
+  it("can be limited to some parts, or to one test", () => {
+    const ids = buildProjectRun(project, [], "visible", { parts: ["3-optimize"] }).tests;
+    expect(ids.length).toBe(5);
+    expect(ids.every((id) => id.startsWith("tests.test_reports."))).toBe(true);
+    expect(buildProjectRun(project, [], "hidden", { only: [detector("month-end-drift")] }).tests).toEqual([detector("month-end-drift")]);
+  });
+
+  it("refuses the same file twice, or too much in all", () => {
+    const file = { path: "booking/errors.py", content: "" };
+    expect(() => buildProjectRun(project, [file, file], "visible")).toThrow(/twice/);
+    const big = project.editable.map((path) => ({ path, content: "\u20ac".repeat(50_000) }));
+    expect(() => buildProjectRun(project, big, "visible")).toThrow(/larger than/);
+  });
+});

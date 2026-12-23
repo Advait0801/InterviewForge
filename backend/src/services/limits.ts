@@ -7,6 +7,9 @@
 /** Source code: a submission, or the peer editor's shared state. */
 export const MAX_CODE_CHARS = 50_000;
 
+/** A multi-file project's changed files together; the code-runner takes 1 MiB, ours and the tests included. */
+export const MAX_PROJECT_EDIT_BYTES = 512 * 1024;
+
 /** Free text a model reads: an answer, a draft, an explanation, a design prompt. */
 export const MAX_TEXT_CHARS = 20_000;
 
@@ -19,6 +22,10 @@ export const MAX_CHAT_MESSAGE_CHARS = 8_000;
 export const MAX_CHAT_HISTORY_MESSAGES = 20;
 export const MAX_CHAT_HISTORY_CHARS = 40_000;
 export const MAX_CHAT_PROJECT_CHARS = 80_000;
+
+/** What the grading model reads of a finished round (D-083); ai-service/app/api/coding_round.py takes a little more. */
+export const MAX_GRADE_DIFF_CHARS = 40_000;
+export const MAX_GRADE_CHAT_CHARS = 30_000;
 
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
