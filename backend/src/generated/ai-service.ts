@@ -58,6 +58,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coding-round/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade */
+        post: operations["grade_api_coding_round_grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/interview/agent/turn": {
         parameters: {
             query?: never;
@@ -773,6 +790,50 @@ export interface components {
          * @description The `data` of one `text/event-stream` event; the SSE `event:` field repeats `type`.
          */
         CodingAssistantStreamEvent: components["schemas"]["StreamDelta"] | components["schemas"]["CodingAssistantStreamDone"] | components["schemas"]["StreamError"];
+        /** CodingRoundGradeRequest */
+        CodingRoundGradeRequest: {
+            /**
+             * Chat
+             * @description Oldest first; with nothing from the candidate, the communication grades are skipped.
+             */
+            chat: components["schemas"]["RoundMessage"][];
+            /**
+             * Diff
+             * @description The final change as a unified diff; blank skips the quality grades.
+             */
+            diff: string;
+            /** Parts */
+            parts: components["schemas"]["RoundPart"][];
+            /** Project Title */
+            project_title: string;
+        };
+        /**
+         * CodingRoundGrades
+         * @description A coding round's model-judged part (D-083). Null where there was nothing to judge.
+         */
+        CodingRoundGrades: {
+            /** Communication */
+            communication: {
+                [key: string]: components["schemas"]["CriterionGrade"];
+            } | null;
+            /** Quality */
+            quality: {
+                [key: string]: components["schemas"]["CriterionGrade"];
+            } | null;
+        };
+        /**
+         * CriterionGrade
+         * @description One criterion, 0 to 4. `quote` is the candidate's own words, found verbatim in the chat;
+         *     empty when there is none.
+         */
+        CriterionGrade: {
+            /** Quote */
+            quote: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number;
+        };
         /** EvaluateAnswerRequest */
         EvaluateAnswerRequest: {
             /** Answer */
@@ -1253,6 +1314,23 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** RoundMessage */
+        RoundMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** RoundPart */
+        RoundPart: {
+            /** Brief */
+            brief: string;
+            /** Title */
+            title: string;
+        };
         /** RubricSectionScore */
         RubricSectionScore: {
             /**
@@ -1534,6 +1612,39 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["CodingAssistantStreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_api_coding_round_grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodingRoundGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodingRoundGrades"];
                 };
             };
             /** @description Validation Error */

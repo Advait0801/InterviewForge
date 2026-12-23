@@ -218,6 +218,22 @@ class CodingAssistantStreamEvent(RootModel):
     root: Annotated[Union[StreamDelta, CodingAssistantStreamDone, StreamError], Field(discriminator="type")]
 
 
+class CriterionGrade(BaseModel):
+    """One criterion, 0 to 4. `quote` is the candidate's own words, found verbatim in the chat;
+    empty when there is none."""
+
+    score: int
+    reason: str
+    quote: str
+
+
+class CodingRoundGrades(BaseModel):
+    """A coding round's model-judged part (D-083). Null where there was nothing to judge."""
+
+    quality: Optional[Dict[str, CriterionGrade]]
+    communication: Optional[Dict[str, CriterionGrade]]
+
+
 def documented(model: type[BaseModel]) -> Dict[int, Dict[str, type[BaseModel]]]:
     """`responses=` value documenting a 200 body without enforcing it."""
     return {200: {"model": model}}
@@ -227,6 +243,8 @@ __all__ = [
     "AgentTurnResponse",
     "ChallengeResponse",
     "CodeReviewOutput",
+    "CodingRoundGrades",
+    "CriterionGrade",
     "CodingAssistantReply",
     "CodingAssistantStreamDone",
     "CodingAssistantStreamEvent",

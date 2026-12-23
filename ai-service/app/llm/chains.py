@@ -31,24 +31,28 @@ def _available_providers() -> List[str]:
     return [provider for provider in configured if _has_provider(provider)]
 
 
-def _get_llm(provider: Optional[str] = None) -> BaseChatModel:
-    """Return a configured provider, or the first available provider in env order."""
+def _get_llm(provider: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:
+    """Return a configured provider, or the first available provider in env order.
+    `temperature` None keeps the provider's default."""
+    options = {} if temperature is None else {"temperature": temperature}
     if provider == "gemini" and config.GEMINI_API_KEY:
         from langchain_google_genai import ChatGoogleGenerativeAI
         return ChatGoogleGenerativeAI(
             model=config.GEMINI_MODEL,
             google_api_key=config.GEMINI_API_KEY,
+            **options,
         )
     if provider == "openai" and config.OPENAI_API_KEY:
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(
             model=config.OPENAI_MODEL,
             api_key=config.OPENAI_API_KEY,
+            **options,
         )
     if provider is None:
         providers = _available_providers()
         if providers:
-            return _get_llm(providers[0])
+            return _get_llm(providers[0], temperature)
     raise RuntimeError("No LLM provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY.")
 
 
@@ -648,6 +652,22 @@ def coding_assistant_chain(provider: Optional[str] = None):
     """
     prompt = ChatPromptTemplate.from_messages([("system", "{system}"), MessagesPlaceholder("messages")])
     return prompt | _get_llm(provider) | StrOutputParser()
+
+
+def coding_round_grade_chain(provider: Optional[str] = None):
+    """Grade a finished coding round's change and chat against a fixed rubric (D-083).
+
+    Inputs: system (the whole system message, without the format), material (the human message)
+    Output: CodingRoundGradesOutput. Temperature 0, because the same round should get the same grade.
+    """
+    from app.interview.coding_round import CodingRoundGradesOutput
+
+    parser = JsonOutputParser(pydantic_object=CodingRoundGradesOutput)
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", "{system}\n\nReturn valid JSON only.\n{format_instructions}"),
+        ("human", "{material}"),
+    ]).partial(format_instructions=parser.get_format_instructions())
+    return prompt | _get_llm(provider, temperature=0) | parser
 
 
 class InterviewReportOutput(BaseModel):

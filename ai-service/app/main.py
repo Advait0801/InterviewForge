@@ -9,6 +9,7 @@ from app.api.speech import router as speech_router
 from app.api.system_design import router as system_design_router
 from app.api.code_review import router as code_review_router
 from app.api.coding_assistant import router as coding_assistant_router
+from app.api.coding_round import router as coding_round_router
 from app.api.recommendations import router as recommendations_router
 from app.api.resume import router as resume_router
 
@@ -106,5 +107,6 @@ app.include_router(speech_router)
 app.include_router(system_design_router)
 app.include_router(code_review_router)
 app.include_router(coding_assistant_router)
+app.include_router(coding_round_router)
 app.include_router(recommendations_router)
 app.include_router(resume_router)
