@@ -26,6 +26,9 @@ played through the API: start, edit, run tests, chat, three parts, finish, repor
   end. A sweep finishes abandoned rounds.
 - **Scoring is a claimed job in two stored steps,** code then model. An outage or crash costs only the step it
   hit. After three failed gradings it waits for the candidate to ask again; the points from code stand.
+- **A user can start 10 rounds in any 24 hours** (`AI_ROUND_DAILY_LIMIT`), however they end. Start, save, finish
+  could otherwise be looped about 160 times in 15 minutes, each with grading calls and six sandbox runs. It's counted
+  from the rounds themselves, under the user's row lock, so it holds on every instance and without Redis.
 - **Spend:** the chat stops at `AI_ROUND_COST_CAP_USD` (0.25). Grading isn't held back by the cap but its tries are
   limited. A reply the client leaves is charged a flat $0.003, because the ai-service can't report it and
   leaving early would otherwise be free.
@@ -42,7 +45,9 @@ played through the API: start, edit, run tests, chat, three parts, finish, repor
 - **A failing detector never blames a flaw by itself.** The flaw's own lines, which are in neither the starter nor
   the reference, must have been in a saved version. If the files prove nothing either way, the flaw isn't counted.
 - **What there was nothing to judge is left out.** An unmet flaw's share goes to that part's testing points. With no
-  chat, the total is worked out from the other 85.
+  chat, the total is worked out from the other 85. Small talk alone ("hi", "thanks") counts as no chat. The model
+  says when that is so, and the backend checks it against the whole chat: someone who asked for code, was given
+  any, or named the project's code is judged, with 0, so a poor score can't be escaped that way.
 - **Doing nothing scores 0,** with no model call.
 
 **The grader could be talked up, and wording didn't stop it.** Asked for an overall 0 to 4, the fallback model gave
@@ -69,8 +74,12 @@ raised code quality from 13 to 20. So:
 
 **Found:**
 - **A used-up Gemini quota was retried every 4 seconds.** "retry in 4h2m12s" was read as 4. Fixed.
-- **Gemini still hangs or answers 504 now and then:** 3 calls in about 120 here, one for five minutes. A round gives
+- **Gemini still hangs or answers 504 now and then:** 3 calls in the first 120 or so, then 4 in about 40 the
+  same afternoon, some for five minutes. A round gives
   a reply 2 minutes, then says to try again, and grading is retried by itself. Elsewhere there's still no limit (BACKLOG).
+- **Stripping comments took quadratic time** (review). As one regular expression, six files of nothing but `"\` held the
+  server's only thread for 4 s. It's a single pass now, 8 ms, with the same output on every project file and on 50,000
+  random scraps of code.
 - **An ai-service that died mid-stream was a 500,** for interviews too. Now a retryable 503.
 
 **Limits, on purpose or for now:**
@@ -80,7 +89,7 @@ raised code quality from 13 to 20. So:
 - Someone who retypes a flaw with new names isn't blamed; it's left uncounted.
 - Hidden results can still be forged by code that sets out to (D-081).
 
-**Verified:** 1,049 backend, 675 ai-service, 485 code-runner and 333 web tests. `verify_ai_coding_round.ts` 76/76 live
+**Verified:** 1,078 backend, 677 ai-service, 485 code-runner and 333 web tests. `verify_ai_coding_round.ts` 79/79 live
 on two backends with a stand-in for the ai-service: reloads, races, broken replies, a server killed mid-reply and
 mid-scoring, and the runner, Redis and Postgres stopped. 24 deliberate faults, each caught; two only after a check
 was added. `verify_multi_file_runner.ts` 32/32, `verify_coding_assistant.ts` 13/13. Contract check and production image smoke test green.

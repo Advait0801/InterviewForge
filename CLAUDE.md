@@ -234,6 +234,9 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   turns labels into points. Don't go back to asking for an overall communication score.
 - Scoring is a claimed job in two stored steps (code, then model), resumed by the sweep. Anything new in it
   must be safe to run twice.
+- Starting a round is limited per user (`AI_ROUND_DAILY_LIMIT`, 10 in 24 hours), counted from `ai_rounds` under
+  the user's row lock. Code that reads candidates' files runs on the server's only thread: keep it linear
+  (`ai-round-scoring.test.ts` times it on hostile files).
 - The chat stops at `AI_ROUND_COST_CAP_USD`; grading doesn't count against it but is limited in tries. A
   reply the client left is charged a flat estimate, or leaving would get round the cap.
 
