@@ -3827,7 +3827,7 @@ components:
           additionalProperties: false
           required: [busy, closed]
           properties:
-            busy: { type: boolean, description: A reply is being written, for example in another tab. }
+            busy: { type: boolean, description: "A reply is being written, for example in another tab." }
             closed: { type: [string, "null"], enum: [budget_used, message_limit, round_over, null], description: Why the assistant won't answer any more. }
 
     AiRoundMessage:
@@ -3907,7 +3907,7 @@ components:
         score: { type: [integer, "null"], minimum: 0, maximum: 100 }
         canRetryGrading: { type: boolean }
         points: { type: [number, "null"], description: Earned so far; `score` is this out of 100. }
-        outOf: { type: [number, "null"], description: 100, less any category that couldn't be judged. }
+        outOf: { type: [number, "null"], description: "100, less any category that couldn't be judged." }
         categories:
           type: array
           description: Empty until the tests have been run.

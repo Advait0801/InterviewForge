@@ -21,6 +21,7 @@ import type { ProjectFile, ProjectRunResult } from "./code-runner.client";
 import { askAssistant, buildAssistantRequest, type AssistantTurn } from "./coding-assistant.service";
 import { DomainError, badRequest, notFound } from "./errors";
 import { recordUsage, usageSoFar, withUsage } from "./llm-usage";
+import { untilAborted } from "./until-aborted";
 
 /**
  * The AI-assisted coding round (D-083): a 60-minute session on one multi-file project, in parts,
@@ -269,7 +270,8 @@ const chatBusy = () => conflict("chat_busy", "The assistant is still answering. 
  * Check a message and take the round's one chat slot, before the reply's stream opens, so these
  * failures are ordinary HTTP errors. The claim must then be passed to `answerChat`.
  */
-export async function openChat(id: string, userId: string, message: string): Promise<ChatTurnClaim> {
+export async function openChat(id: string, userId: string, written: string): Promise<ChatTurnClaim> {
+  const message = storable(written);
   const round = await ownRound(id, userId);
   if (round.status !== "active") throw roundOver();
   if (round.past_end) throw timeUp();
@@ -373,7 +375,7 @@ async function reply(turn: ChatTurnClaim, stream: ChatStream, signal: AbortSigna
 
   return withTransaction(async (tx) => {
     await stillOurs(tx);
-    const question = await repo.insertMessage(tx, id, { part, role: "user", content: storable(message), at: askedAt });
+    const question = await repo.insertMessage(tx, id, { part, role: "user", content: message, at: askedAt });
     const answer = await repo.insertMessage(tx, id, { part, role: "assistant", content: text, at: new Date() });
     return { question: messageView(question), reply: messageView(answer) };
   });
@@ -393,20 +395,14 @@ async function partWorks(round: RoundRow, project: RoundProject, edits: ProjectF
   const settled = known.find((r) => r.stopped === "done") ?? known.find((r) => passes(r.results));
   if (settled) return passes(settled.results);
   const result = await runTests(buildProjectRun(project, edits, "visible", { parts: [part] }));
-  await withTransaction((tx) => repo.insertRun(tx, round.id, storableRun("check", round.revision, edits, result)));
-  return passes(result.tests);
-}
-
-/** Settle with `work`, or reject as soon as the signal aborts, whichever is first. */
-async function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
-  let stop: () => void = () => undefined;
-  const aborted = new Promise<never>((_, reject) => {
-    stop = () => reject(signal.reason);
-    signal.addEventListener("abort", stop, { once: true });
+  // Kept for the next message. If the round has just ended there won't be one, and that isn't this
+  // reply's failure to report.
+  await withTransaction(async (tx) => {
+    const latest = await repo.lockRound(tx, round.id, GRACE_SECONDS);
+    if (latest?.status !== "active" || latest.past_grace) return;
+    await repo.insertRun(tx, round.id, storableRun("check", round.revision, edits, result));
   });
-  work.catch(() => undefined); // it may still fail after the abort won
-  return Promise.race([work, aborted]).finally(() => signal.removeEventListener("abort", stop));
+  return passes(result.tests);
 }
 
 // ── finishing ───────────────────────────────────────────────────────────────────────

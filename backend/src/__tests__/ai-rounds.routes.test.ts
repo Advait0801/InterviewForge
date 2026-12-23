@@ -285,6 +285,66 @@ describe("chat", () => {
     expect((await call("GET", `/${id}`)).body.lastRun).toBeNull(); // the server's own run isn't shown
   });
 
+  it("a project near the size limit gets the same answer whether or not a flaw would have been added", async () => {
+    const limit = 80_000;
+    const others = [...project.starter, ...project.visibleTestFiles].filter((f) => !["booking/policy.py", "booking/errors.py"].includes(f.path));
+    const rest = others.reduce((n, f) => n + f.content.length, 0);
+    const sized = (total: number) => [
+      { path: "booking/policy.py", content: "#".repeat(45_000) },
+      { path: "booking/errors.py", content: "#".repeat(total - rest - 45_000) },
+    ];
+    const answers = async (total: number) => {
+      const { id } = await start();
+      await save(id, 0, sized(total));
+      const seen = hoisted.requests.length;
+      const asked = await chat(id, ASK);
+      const flaw = hoisted.rounds.get(id).flaws.length;
+      const plain = await chat(id, "What does find_room do?");
+      await call("POST", `/${id}/finish`);
+      return { asked: asked.status, plain: plain.status, flaw, prepared: hoisted.requests[seen]?.prepared.length };
+    };
+    expect(await answers(limit)).toEqual({ asked: 200, plain: 200, flaw: 0, prepared: 0 });
+    expect(await answers(limit - 100)).toEqual({ asked: 200, plain: 200, flaw: 0, prepared: 0 });
+    expect(await answers(limit - 10_000)).toEqual({ asked: 200, plain: 200, flaw: 1, prepared: 1 });
+    expect(await answers(limit + 1)).toEqual({ asked: 400, plain: 400, flaw: 0, prepared: undefined });
+  });
+
+  it("the server's own test run is stored under the round's lock, and not once the round has ended", async () => {
+    const { id } = await start();
+    const { repo } = hoisted.rounds;
+    const order: string[] = [];
+    const lock = vi.spyOn(repo, "lockRound").mockImplementation(async (_tx, round) => {
+      order.push("lock");
+      return repo.findOwnRound(round, hoisted.rounds.get(round).row.user_id, 30);
+    });
+    const insert = vi.spyOn(repo, "insertRun");
+    await chat(id);
+    // snapshot, the check run, the flaw, the messages
+    expect(order).toHaveLength(4);
+    expect(insert).toHaveBeenCalledTimes(1);
+
+    // Ends while the tests run: the check run is dropped, and the reply says the round is over.
+    await call("POST", `/${id}/finish`);
+    const second = await start();
+    insert.mockClear();
+    lock.mockRestore();
+    const listRuns = vi.spyOn(repo, "listRuns").mockImplementationOnce(async (round) => {
+      hoisted.rounds.get(round).row.status = "finished";
+      return [];
+    });
+    const late = last(await chat(second.id));
+    expect(insert).not.toHaveBeenCalled();
+    expect(late).toMatchObject({ type: "error", status: 409, error: "This round is over" });
+    listRuns.mockRestore();
+    insert.mockRestore();
+  });
+
+  it("half an emoji in a message doesn't reach the ai-service", async () => {
+    const { id } = await start();
+    await chat(id, "What is \ud83d here?");
+    expect(hoisted.requests[0].message).toBe("What is \uFFFD here?");
+  });
+
   it("answers one message at a time", async () => {
     const { id } = await start();
     let release = () => {};

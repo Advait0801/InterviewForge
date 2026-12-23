@@ -2398,7 +2398,7 @@ export interface components {
             messages: components["schemas"]["AiRoundMessage"][];
             lastRun: components["schemas"]["AiRoundRun"] | null;
             chat: {
-                /** @description A reply is being written */
+                /** @description A reply is being written, for example in another tab. */
                 busy: boolean;
                 /**
                  * @description Why the assistant won't answer any more.
@@ -2463,7 +2463,7 @@ export interface components {
             canRetryGrading: boolean;
             /** @description Earned so far; `score` is this out of 100. */
             points: number | null;
-            /** @description 100 */
+            /** @description 100, less any category that couldn't be judged. */
             outOf: number | null;
             /** @description Empty until the tests have been run. */
             categories: {
