@@ -44,7 +44,7 @@ backend/src/repositories/    # all SQL, one file per table group; take a Queryab
 backend/src/db.ts            # query() over a pg Pool, plus withTransaction()
 backend/openapi/openapi.yaml # the Express API contract (D-062); served at /api/openapi.json
 backend/src/generated/       # ai-service types generated from ai-service/openapi.json — never hand-edit
-backend/sql_migrations/      # 001_init.sql … 021_peer_sessions.sql (raw SQL, ordered)
+backend/sql_migrations/      # 001_init.sql … 022_ai_rounds.sql (raw SQL, ordered)
 backend/leetcode_problems.json, starter_templates.json, problem_hints.json, problem_editorials.json
 backend/reference_solutions/ # <slug>/solution.{py,c,cpp,java,js,go,rs}, run by scripts/verify_problems.py;
 #                              the .py ones are also the runtime oracle for custom test cases
@@ -55,7 +55,7 @@ scripts/problemgen/          # problem specs + independent oracles that generate
 scripts/problemgen/curation.py # company tags for all 150 problems; overrides the generators (D-044)
 
 ai-service/app/api/          # routers: rag, interview, speech, system_design, code_review,
-#                              recommendations, resume, coding_assistant; streaming.py is the shared SSE code
+#                              recommendations, resume, coding_assistant, coding_round; streaming.py is the shared SSE code
 ai-service/app/llm/chains.py # ALL LangChain chains + provider fallback live here
 ai-service/app/rag/          # chroma_client, chunking, embeddings, service
 ai-service/app/resume/       # parser.py (PDF -> sections), store.py (per-user namespaces)
@@ -219,6 +219,29 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
   recordings. OpenRouter is for that eval only, never production.
 
+**AI-assisted coding round (D-083)**
+- The server owns the clock, part, files, chat, served flaws and which parts work. Never accept any of
+  them from a client. Every change takes the round's row lock first (`lockOpen`), and code and models run
+  outside transactions.
+- A client sees a round only through `services/ai-round-views.ts`, field by field. Never return a loaded
+  project, a stored `report`, `code_facts` or a run row. A new private field needs a CANARY in
+  `ai-rounds.routes.test.ts`.
+- Points come from `services/ai-round-scoring.ts`, which is pure. A failing detector alone never blames a
+  flaw: its own lines must have been in a saved version. Every flaw needs a line that neither the starter
+  nor the part's reference has (a test checks each).
+- The grader is two calls that can't see each other's material. It gets the diff without the words in
+  comments and strings (`withoutProse`), and it labels chat messages with quotes that code checks; code
+  turns labels into points. Don't go back to asking for an overall communication score.
+- Scoring is a claimed job in two stored steps (code, then model), resumed by the sweep. Anything new in it
+  must be safe to run twice.
+- Starting a round is limited per user (`AI_ROUND_DAILY_LIMIT`, 10 in 24 hours), counted from `ai_rounds` under
+  the user's row lock. Code that reads candidates' files runs on the server's only thread: keep it linear
+  (`ai-round-scoring.test.ts` times it on hostile files).
+- Wait on work that an abort may overtake with `services/until-aborted.ts`, and shorten text for the ai-service
+  with `firstChars`: an unhandled rejection ends the backend, and half an emoji fails every grading try.
+- The chat stops at `AI_ROUND_COST_CAP_USD`; grading doesn't count against it but is limited in tries. A
+  reply the client left is charged a flat estimate, or leaving would get round the cap.
+
 **Multi-write routes**
 - Writes that must land together go through `db.withTransaction` (D-057). Keep LLM calls and
   code execution *outside* it. Inside a transaction `NOW()` is frozen — use
@@ -231,6 +254,9 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   same middleware as `index.ts`, with Postgres replaced by a strict fake — any query no
   handler claims throws, so a route can't run unexpected SQL and still pass. Handlers match
   by substring in order, so put the more specific pattern first (D-056).
+- One exception: `ai-rounds.routes.test.ts` replaces the repository with an in-memory one
+  (`helpers/fake-rounds.ts`), because a round is many steps on shared state. It runs no SQL, so any change to
+  `ai-rounds.repository.ts` needs `verify_ai_coding_round.ts`, which runs it on real Postgres.
 - The fakes match SQL text (some with `startsWith`), so when moving a query, move it
   verbatim. Some test files mock `db` with only `query`, so a repository should import only
   what it uses.
@@ -351,6 +377,8 @@ python scripts/load_test_run_queue.py --requests 20 --cap 4 --custom  # ...with 
 python scripts/load_test_run_queue.py --requests 16 --cap 4 --projects 12  # ...with multi-file projects mixed in (D-081)
 cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # multi-file projects: content, hostile code, hidden tests (D-081); --content or --hostile for half; no model calls
 cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word (D-082); 7 model calls
+cd backend && npx ts-node scripts/verify_ai_coding_round.ts  # the coding round live, own backends + scratch DB (D-083); no model calls; stops and restarts code-runner, redis, postgres; --only <section>
+cd backend && npx ts-node scripts/verify_ai_coding_round_scoring.ts --play  # its score with the real models: order, repeat gradings, attacks; prints its estimate, --budget
 docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests

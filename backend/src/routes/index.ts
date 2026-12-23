@@ -13,6 +13,7 @@ import resumesRoutes from "./resumes.routes";
 import reviewRoutes from "./review.routes";
 import ratingsRoutes from "./ratings.routes";
 import peerRoutes from "./peer.routes";
+import aiRoundsRoutes from "./ai-rounds.routes";
 import publicRoutes from "./public.routes";
 import openapiRoutes from "./openapi.routes";
 
@@ -35,6 +36,7 @@ export const API_ROUTES: ReadonlyArray<readonly [mountPath: string, router: Rout
   ["/review", reviewRoutes],
   ["/ratings", ratingsRoutes],
   ["/peer-sessions", peerRoutes],
+  ["/ai-rounds", aiRoundsRoutes],
   ["/public", publicRoutes],
   ["/openapi.json", openapiRoutes],
 ];

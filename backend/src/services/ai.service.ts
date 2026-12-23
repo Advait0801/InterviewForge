@@ -177,7 +177,7 @@ async function streamText<T>(path: string, payload: unknown, options: TextStream
     // header isn't, so it's skipped and `done` carries the total.
     const response = await send("POST", path, payload, options.signal, { meter: "errors" });
     if (!response.body) throw new AIServiceError(503, "AI service stream had no body");
-    for await (const message of readEvents(response.body)) {
+    for await (const message of eventsFrom(response.body)) {
       const event = JSON.parse(message.data) as StreamEvent;
       if (event.type === "delta") {
         firstDeltaMs ??= Date.now() - startedAt;
@@ -210,6 +210,19 @@ async function streamText<T>(path: string, payload: unknown, options: TextStream
         durationMs: Date.now() - startedAt,
       })
     );
+  }
+}
+
+/**
+ * `readEvents`, with a connection that breaks off mid-stream (the ai-service died or restarted)
+ * reported as the outage it is. Only reading is covered: an error thrown by whoever consumes the
+ * events is theirs and passes through as it is.
+ */
+async function* eventsFrom(body: ReadableStream<Uint8Array>) {
+  try {
+    yield* readEvents(body);
+  } catch (err) {
+    throw new AIServiceError(503, `AI service stream broke off: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -342,6 +355,25 @@ export async function streamAssistantReply(params: AssistantRequest, options: Te
   };
   const { reply } = await streamText<Schemas["CodingAssistantReply"]>("/api/coding-assistant/chat/stream", body, options);
   return reply;
+}
+
+export type CodingRoundGrades = Schemas["CodingRoundGrades"];
+
+/** The model-judged part of a finished coding round (D-083): every field is named, so a caller's other data can't go along. */
+export async function gradeCodingRound(
+  params: Required<Schemas["CodingRoundGradeRequest"]>,
+  signal?: AbortSignal
+): Promise<CodingRoundGrades> {
+  return postJson<CodingRoundGrades, "CodingRoundGradeRequest">(
+    "/api/coding-round/grade",
+    {
+      project_title: params.project_title,
+      parts: params.parts.map(({ title, brief }) => ({ title, brief })),
+      diff: params.diff,
+      chat: params.chat.map(({ role, part, content }) => ({ role, part, content })),
+    },
+    signal
+  );
 }
 
 /** One rung of the hint ladder (D-066). Whether a hint is allowed is the caller's call. */

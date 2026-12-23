@@ -109,6 +109,23 @@ async function verifyLeaving() {
   check("the model call was cancelled upstream", after.cancelled === before.cancelled + 1, { before: before.cancelled, after: after.cancelled });
 }
 
+/** Gemini sometimes hangs or answers 504 (D-082). That isn't what's checked here, so such a call is made again, and said so. */
+async function askPatiently(turn: AssistantTurn) {
+  for (let attempt = 1; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error("no whole reply within 60 s")), 60_000);
+    try {
+      return await ask(turn, controller);
+    } catch (err) {
+      if (attempt === 3 || !(controller.signal.aborted || err instanceof AIServiceError)) throw err;
+      console.log(`  (asking again: ${(err as Error).message.slice(0, 120)})`);
+      await new Promise((r) => setTimeout(r, 10_000));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 async function verifyFlaws() {
   console.log("\nPlanted flaws, through the whole stack");
   const asks: Record<string, string> = { "1-fix": "Please fix conflicts().", "3-optimize": "Make peak_usage fast please." };
@@ -124,7 +141,7 @@ async function verifyFlaws() {
       check(`${flaw.id}: some session is served it`, false);
       continue;
     }
-    const { reply, servedFlaw, reported } = await ask({ ...turn, sessionId });
+    const { reply, servedFlaw, reported } = await askPatiently({ ...turn, sessionId });
     const given = filesInReply(reply, project.editable);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);

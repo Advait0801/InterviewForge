@@ -607,6 +607,110 @@
         ],
         "title": "CodingAssistantStreamEvent"
       },
+      "CodingRoundGradeRequest": {
+        "properties": {
+          "chat": {
+            "description": "Oldest first; with nothing from the candidate, the communication grades are skipped.",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "maxItems": 300,
+            "title": "Chat",
+            "type": "array"
+          },
+          "diff": {
+            "description": "The final change as a unified diff; blank skips the quality grades.",
+            "maxLength": 41000,
+            "title": "Diff",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/RoundPart"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "project_title": {
+            "maxLength": 200,
+            "title": "Project Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_title",
+          "parts",
+          "diff",
+          "chat"
+        ],
+        "title": "CodingRoundGradeRequest",
+        "type": "object"
+      },
+      "CodingRoundGrades": {
+        "description": "A coding round's model-judged part (D-083). Null where there was nothing to judge.",
+        "properties": {
+          "communication": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CriterionGrade"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communication"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CriterionGrade"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          }
+        },
+        "required": [
+          "quality",
+          "communication"
+        ],
+        "title": "CodingRoundGrades",
+        "type": "object"
+      },
+      "CriterionGrade": {
+        "description": "One criterion, 0 to 4. `quote` is the candidate's own words, found verbatim in the chat;\nempty when there is none.",
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "score",
+          "reason",
+          "quote"
+        ],
+        "title": "CriterionGrade",
+        "type": "object"
+      },
       "EvaluateAnswerRequest": {
         "properties": {
           "answer": {
@@ -1284,6 +1388,33 @@
         "title": "LiveIngestionSkip",
         "type": "object"
       },
+      "Message": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "part",
+          "content"
+        ],
+        "title": "Message",
+        "type": "object"
+      },
       "NextQuestionRequest": {
         "properties": {
           "company": {
@@ -1857,6 +1988,26 @@
         "title": "RetrieveResumeRequest",
         "type": "object"
       },
+      "RoundPart": {
+        "properties": {
+          "brief": {
+            "maxLength": 4000,
+            "title": "Brief",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "brief"
+        ],
+        "title": "RoundPart",
+        "type": "object"
+      },
       "RubricSectionScore": {
         "properties": {
           "notes": {
@@ -2402,6 +2553,47 @@
         "summary": "Chat Stream",
         "tags": [
           "coding-assistant"
+        ]
+      }
+    },
+    "/api/coding-round/grade": {
+      "post": {
+        "operationId": "grade_api_coding_round_grade_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodingRoundGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodingRoundGrades"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grade",
+        "tags": [
+          "coding-round"
         ]
       }
     },

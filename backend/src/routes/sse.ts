@@ -39,6 +39,8 @@ export function openEventStream(req: Request, res: Response, options: { keepaliv
   res.on("close", () => {
     if (!res.writableFinished) controller.abort(new ClientGone());
   });
+  // Gone before the stream opened: that "close" has already been and won't come again.
+  if (res.destroyed || req.socket.destroyed) controller.abort(new ClientGone());
 
   const keepalive = setInterval(() => {
     if (!controller.signal.aborted && !res.writableNeedDrain) res.write(": keepalive\n\n");
@@ -94,7 +96,7 @@ class ClientGone extends Error {
 /** The event equivalent of sendInterviewError: same statuses, same messages. */
 function toErrorEvent(label: string, err: unknown): StreamError {
   if (err instanceof DomainError) {
-    return { type: "error", status: err.status, error: err.message, retryable: false };
+    return { type: "error", status: err.status, error: err.message, retryable: err.extra.retryable === true };
   }
   if (err instanceof AIServiceError) {
     return {

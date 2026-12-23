@@ -124,6 +124,8 @@ class Totals:
     output_tokens: int = 0
     cost_usd: float = 0.0
     by_chain: Dict[str, int] = field(default_factory=dict)
+    # Successful calls only: shows when the fallback is answering instead of the first provider.
+    by_model: Dict[str, int] = field(default_factory=dict)
 
 
 _totals = Totals()
@@ -141,6 +143,8 @@ def record(call: LLMCall) -> None:
     _totals.output_tokens += call.output_tokens
     _totals.cost_usd += call.cost_usd
     _totals.by_chain[call.chain] = _totals.by_chain.get(call.chain, 0) + 1
+    if call.ok and not call.cancelled:
+        _totals.by_model[call.model] = _totals.by_model.get(call.model, 0) + 1
     usage = _request_usage.get()
     if usage is not None:
         usage["calls"] += 1
@@ -162,6 +166,7 @@ def snapshot() -> Dict[str, Any]:
         "estimatedCostUsd": round(_totals.cost_usd, 6),
         "meanCostPerCallUsd": round(_totals.cost_usd / calls, 6),
         "byChain": dict(_totals.by_chain),
+        "byModel": dict(_totals.by_model),
     }
 
 

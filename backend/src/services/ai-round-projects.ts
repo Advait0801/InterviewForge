@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectFile, ProjectRunRequest } from "./code-runner.client";
 import { badRequest } from "./errors";
-import { MAX_CODE_CHARS } from "./limits";
+import { MAX_CODE_CHARS, MAX_PROJECT_EDIT_BYTES } from "./limits";
 
 /**
  * The projects of the AI-assisted coding round, stored as data (D-081):
@@ -109,9 +109,13 @@ export function overlay(...layers: ProjectFile[][]): ProjectFile[] {
   return [...new Map(layers.flat().map((f) => [f.path, f])).values()];
 }
 
-/** The candidate's edits may only replace editable files, within the size limit. Throws a 400. */
+/** The candidate's edits may only replace editable files, each once, within the size limits. Throws a 400. */
 export function checkEdits(project: RoundProject, edits: ProjectFile[]): void {
   const editable = new Set(project.editable);
+  if (new Set(edits.map((e) => e.path)).size !== edits.length) throw badRequest("The same file is listed twice");
+  if (edits.reduce((n, e) => n + Buffer.byteLength(e.content), 0) > MAX_PROJECT_EDIT_BYTES) {
+    throw badRequest(`The changed files are larger than ${MAX_PROJECT_EDIT_BYTES} bytes together`);
+  }
   for (const { path, content } of edits) {
     if (!editable.has(path)) throw badRequest(`${JSON.stringify(path)} is not an editable file of this project`);
     if (content.length > MAX_CODE_CHARS) throw badRequest(`${path} is longer than ${MAX_CODE_CHARS} characters`);
@@ -124,8 +128,15 @@ export function checkEdits(project: RoundProject, edits: ProjectFile[]): void {
  * A visible run doesn't contain the hidden tests at all: the project's code runs beside the
  * test files and could read them, and a visible run returns its output. A hidden run returns
  * names and pass/fail only.
+ *
+ * `parts` limits the run to those parts' tests; `only` to the tests it lists.
  */
-export function buildProjectRun(project: RoundProject, edits: ProjectFile[], suite: Suite): ProjectRunRequest {
+export function buildProjectRun(
+  project: RoundProject,
+  edits: ProjectFile[],
+  suite: Suite,
+  { parts, only }: { parts?: string[]; only?: string[] } = {}
+): ProjectRunRequest {
   checkEdits(project, edits);
   const hidden = suite === "hidden";
   return {
@@ -134,7 +145,9 @@ export function buildProjectRun(project: RoundProject, edits: ProjectFile[], sui
     edits: edits.map(({ path, content }) => ({ path, content })),
     editable: project.editable,
     testFiles: hidden ? project.hiddenTestFiles : project.visibleTestFiles,
-    tests: project.tests.filter((t) => isHiddenTest(t) === hidden).map((t) => t.id),
+    tests: project.tests
+      .filter((t) => isHiddenTest(t) === hidden && (!parts || parts.includes(t.part)) && (!only || only.includes(t.id)))
+      .map((t) => t.id),
     detail: !hidden,
   };
 }

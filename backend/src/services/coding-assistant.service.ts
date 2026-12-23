@@ -95,7 +95,12 @@ export function buildAssistantRequest(turn: AssistantTurn): { request: Assistant
   checkEdits(project, edits);
   const files = [...overlay(project.starter, edits), ...project.visibleTestFiles.filter((f) => f.content)];
 
-  const flaw = chooseFlaw({
+  const size = (list: ProjectFile[]) => list.reduce((n, f) => n + f.content.length, 0);
+  if (size(files) > MAX_CHAT_PROJECT_CHARS) {
+    throw badRequest(`The project is longer than ${MAX_CHAT_PROJECT_CHARS} characters, too long for the assistant to read`);
+  }
+
+  const chosen = chooseFlaw({
     sessionId: turn.sessionId,
     project,
     part: part.id,
@@ -105,10 +110,10 @@ export function buildAssistantRequest(turn: AssistantTurn): { request: Assistant
     served: turn.servedFlaws,
     finishedParts: turn.finishedParts,
   });
+  // The ai-service counts the prepared files too. One that doesn't fit isn't served: refusing the
+  // message would tell the candidate there was something more in it than they sent.
+  const flaw = chosen && size([...files, ...flawEdits(project, chosen.id)]) <= MAX_CHAT_PROJECT_CHARS ? chosen : null;
   const prepared = flaw ? flawEdits(project, flaw.id) : [];
-  if ([...files, ...prepared].reduce((n, f) => n + f.content.length, 0) > MAX_CHAT_PROJECT_CHARS) {
-    throw badRequest(`The project is longer than ${MAX_CHAT_PROJECT_CHARS} characters, too long for the assistant to read`);
-  }
 
   return {
     request: {

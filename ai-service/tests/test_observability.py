@@ -63,6 +63,12 @@ class TestTotals:
         obs.record(obs.LLMCall(model="m", provider="p", chain="report", duration_ms=1.0))
         assert obs.snapshot()["byChain"] == {"rerank": 2, "report": 1}
 
+    def test_says_which_model_answered(self):
+        """A quota that runs out moves every call to the fallback, which is otherwise silent."""
+        obs.record(obs.LLMCall(model="a", provider="p", chain="x", duration_ms=1.0, ok=False))
+        obs.record(obs.LLMCall(model="b", provider="p", chain="x", duration_ms=1.0))
+        assert obs.snapshot()["byModel"] == {"b": 1}
+
     def test_counts_failures_separately(self):
         obs.record(obs.LLMCall(model="m", provider="p", chain="x", duration_ms=1.0, ok=False))
         snap = obs.snapshot()

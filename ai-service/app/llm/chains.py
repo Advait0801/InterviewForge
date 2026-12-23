@@ -1,3 +1,4 @@
+import math
 import re
 import time
 from typing import AsyncIterator, Callable, Dict, List, Optional, TypeVar
@@ -31,24 +32,28 @@ def _available_providers() -> List[str]:
     return [provider for provider in configured if _has_provider(provider)]
 
 
-def _get_llm(provider: Optional[str] = None) -> BaseChatModel:
-    """Return a configured provider, or the first available provider in env order."""
+def _get_llm(provider: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:
+    """Return a configured provider, or the first available provider in env order.
+    `temperature` None keeps the provider's default."""
+    options = {} if temperature is None else {"temperature": temperature}
     if provider == "gemini" and config.GEMINI_API_KEY:
         from langchain_google_genai import ChatGoogleGenerativeAI
         return ChatGoogleGenerativeAI(
             model=config.GEMINI_MODEL,
             google_api_key=config.GEMINI_API_KEY,
+            **options,
         )
     if provider == "openai" and config.OPENAI_API_KEY:
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(
             model=config.OPENAI_MODEL,
             api_key=config.OPENAI_API_KEY,
+            **options,
         )
     if provider is None:
         providers = _available_providers()
         if providers:
-            return _get_llm(providers[0])
+            return _get_llm(providers[0], temperature)
     raise RuntimeError("No LLM provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY.")
 
 
@@ -63,10 +68,15 @@ def _should_fallback(exc: Exception) -> bool:
 
 
 def _extract_retry_seconds(exc: Exception) -> int:
-    match = re.search(r"retry in ([0-9]+)", str(exc).lower())
-    if match:
-        return int(match.group(1))
-    return 60
+    """How long the provider asks us to stay away: "retry in 23.5s", "4h2m12.8s" (a daily quota) or
+    "812ms". Reading only the first number made a used-up day a 4-second pause, so every call
+    waited out the client's own retries before falling back."""
+    match = re.search(r"retry in ((?:[0-9.]+\s*(?:ms|h|m|s)\s*)+|[0-9]+)", str(exc).lower())
+    if not match:
+        return 60
+    found = re.findall(r"([0-9]+(?:\.[0-9]+)?)\s*(ms|h|m|s)?", match.group(1))
+    scale = {"h": 3600, "m": 60, "s": 1, "ms": 0.001, "": 1}
+    return max(1, math.ceil(sum(float(n) * scale[unit] for n, unit in found)))
 
 
 def _model_for(provider: str) -> str:
@@ -648,6 +658,31 @@ def coding_assistant_chain(provider: Optional[str] = None):
     """
     prompt = ChatPromptTemplate.from_messages([("system", "{system}"), MessagesPlaceholder("messages")])
     return prompt | _get_llm(provider) | StrOutputParser()
+
+
+def _coding_round_chain(output: type[BaseModel], provider: Optional[str]):
+    """Inputs: system (the whole system message, without the format), material (the human message).
+    Temperature 0, because the same round should get the same grade."""
+    parser = JsonOutputParser(pydantic_object=output)
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", "{system}\n\nReturn valid JSON only.\n{format_instructions}"),
+        ("human", "{material}"),
+    ]).partial(format_instructions=parser.get_format_instructions())
+    return prompt | _get_llm(provider, temperature=0) | parser
+
+
+def coding_round_quality_chain(provider: Optional[str] = None):
+    """Grade a finished coding round's change against a fixed scale (D-083)."""
+    from app.interview.coding_round import QualityOutput
+
+    return _coding_round_chain(QualityOutput, provider)
+
+
+def coding_round_chat_chain(provider: Optional[str] = None):
+    """Label each of the candidate's messages, with quotes; the points are worked out from them by rule (D-083)."""
+    from app.interview.coding_round import ChatLabels
+
+    return _coding_round_chain(ChatLabels, provider)
 
 
 class InterviewReportOutput(BaseModel):

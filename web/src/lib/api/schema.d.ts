@@ -1036,6 +1036,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's 50 most recent AI-assisted coding rounds (D-083), newest first. */
+        get: operations["listAiRounds"];
+        put?: never;
+        /**
+         * @description Start a 60-minute round on a project. The clock starts now and is the server's. A user has at
+         *     most one active round: another start is a 409 `round_active` carrying its `roundId`. A user can
+         *     start 10 rounds (`AI_ROUND_DAILY_LIMIT`) in any 24 hours, however they end; after that it's a 429
+         *     `round_limit` with `retryAfterSeconds`. Show its message: it says when the next one can start.
+         */
+        post: operations["startAiRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The projects a round can use, and what to tell the candidate before they start. */
+        get: operations["listAiRoundProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Everything needed to carry on after a reload: files as last saved, the chat, the latest run, the
+         *     current part and the time left. A round whose time ran out comes back finished. While it's
+         *     `scoring`, poll this or the report every few seconds.
+         */
+        get: operations["getAiRound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Save changed files (only editable ones, each whole). `baseRevision` is the revision the client
+         *     last loaded or saved. If the files have been saved since, by another tab, nothing is written and
+         *     the answer is a 409 `stale_revision`: reload the round. Saves are accepted until 30 seconds after
+         *     the end, so the last one isn't lost. Save after a pause in typing, a few seconds apart: every
+         *     call counts towards the general rate limit.
+         */
+        put: operations["saveAiRoundFiles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Run the visible tests of the parts reached so far on the saved files. Save first. */
+        post: operations["runAiRoundTests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Send the assistant a message; the reply is a `text/event-stream` (D-065) of `delta`s, then
+         *     exactly one `done` or `error`. The assistant reads the files as last saved. One reply at a time:
+         *     a second message meanwhile is a 409 `chat_busy`. Both messages are stored only when the reply
+         *     is whole. After an `error`, or a closed connection, neither is, and the message can be sent again.
+         */
+        post: operations["chatInAiRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/next-part": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Move on to the next part. `from` is the part being left, so a double click can't skip one
+         *     (409 `part_changed`). There's no way back, but every file stays editable.
+         */
+        post: operations["nextAiRoundPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description End the round with its saved files. Scoring starts in the background. Finishing again changes nothing. */
+        post: operations["finishAiRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The score and the reason for every point; 409 `round_active` until the round ends. Points
+         *     from running code appear first (`scoring: grading`), the total once the model has graded the rest.
+         */
+        get: operations["getAiRoundReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/report/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Try the model's part of the score again after `grading_failed`. Otherwise changes nothing. */
+        post: operations["retryAiRoundGrading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-rounds/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The finished round as a timeline; 409 `round_active` until it ends. */
+        get: operations["getAiRoundReplay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/interviews/{token}": {
         parameters: {
             query?: never;
@@ -1156,11 +1370,14 @@ export interface components {
              *     Hints (D-066): `hints_exhausted` and `hint_locked` (409). Sharing and proctoring (D-071):
              *     `report_not_ready`, `too_many_links`, `assessment_closed`, `event_limit` (409). Personal paths (D-070):
              *     `not_enough_history`, `no_weak_topics`, `nothing_left_to_practise` (409). Email (D-072):
-             *     `already_verified` (409).
+             *     `already_verified` (409). Coding rounds (D-083), all 409: `round_active` (with `roundId` when
+             *     starting), `round_finished`, `time_up`, `stale_revision` (with `revision`), `part_changed` (with
+             *     `currentPart`), `last_part`, `chat_busy`, `message_limit`, `assistant_budget_used`, `run_limit`,
+             *     `project_unavailable`; and `round_limit` (429, with `retryAfterSeconds`).
              */
             code?: string;
             retryable?: boolean;
-            /** @description With a 429 from resend-verification (D-072). */
+            /** @description With a 429 from resend-verification (D-072) or `round_limit` (D-083). */
             retryAfterSeconds?: number;
             /** @description With "Invalid custom test case" (400), which inputs are unusable and why. */
             customInputErrors?: {
@@ -1169,6 +1386,12 @@ export interface components {
             }[];
             /** @description With `hint_locked`, when the next hint unlocks. */
             availableAt?: components["schemas"]["Timestamp"];
+            /** @description With `round_active` on starting a coding round, the one in progress. */
+            roundId?: string | null;
+            /** @description With `stale_revision`, the files' current revision. */
+            revision?: number;
+            /** @description With `part_changed`, the part the round is on. */
+            currentPart?: string;
             details?: unknown;
         };
         Uuid: string;
@@ -2113,6 +2336,228 @@ export interface components {
             strengths: string[];
             weaknesses: string[];
             recommendations: string[];
+        };
+        AiRoundSummary: {
+            id: components["schemas"]["Uuid"];
+            project: {
+                slug: string;
+                title: string;
+            };
+            /** @enum {string} */
+            status: "active" | "finished";
+            startedAt: components["schemas"]["Timestamp"];
+            endsAt: components["schemas"]["Timestamp"];
+            finishedAt: string | null;
+            /** @enum {string|null} */
+            finishReason: "finished" | "time_up" | null;
+            /**
+             * @description Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+             * @enum {string|null}
+             */
+            scoring: "running_tests" | "grading" | "grading_failed" | "done" | null;
+            score: number | null;
+        };
+        AiRound: {
+            id: components["schemas"]["Uuid"];
+            project: {
+                slug: string;
+                title: string;
+            };
+            /** @enum {string} */
+            status: "active" | "finished";
+            startedAt: components["schemas"]["Timestamp"];
+            endsAt: components["schemas"]["Timestamp"];
+            finishedAt: string | null;
+            /** @enum {string|null} */
+            finishReason: "finished" | "time_up" | null;
+            /**
+             * @description Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+             * @enum {string|null}
+             */
+            scoring: "running_tests" | "grading" | "grading_failed" | "done" | null;
+            score: number | null;
+            /** @enum {string} */
+            language: "python3";
+            disclosure: string;
+            remainingMs: number;
+            /** @description Send as `baseRevision` with the next save. */
+            revision: number;
+            currentPart: string;
+            parts: {
+                id: string;
+                title: string;
+                /** @description Null until the part is reached. */
+                brief: string | null;
+                startedAt: string | null;
+            }[];
+            files: {
+                path: string;
+                content: string;
+                editable: boolean;
+            }[];
+            messages: components["schemas"]["AiRoundMessage"][];
+            lastRun: components["schemas"]["AiRoundRun"] | null;
+            chat: {
+                /** @description A reply is being written, for example in another tab. */
+                busy: boolean;
+                /**
+                 * @description Why the assistant won't answer any more.
+                 * @enum {string|null}
+                 */
+                closed: "budget_used" | "message_limit" | "round_over" | null;
+            };
+        };
+        AiRoundMessage: {
+            id: string;
+            part: string;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            /** @description Markdown when it's the assistant's. */
+            content: string;
+            at: components["schemas"]["Timestamp"];
+        };
+        AiRoundRun: {
+            id: string;
+            /** @description The files it ran. Older than the round's revision means they've changed since. */
+            revision: number;
+            at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            stopped: "done" | "time_limit" | "crashed";
+            passed: boolean;
+            tests: {
+                name: string;
+                part: string;
+                passed: boolean;
+                error?: string;
+                output?: string;
+            }[];
+        };
+        /** @description One event of `POST /ai-rounds/{id}/chat/stream`. */
+        AiRoundChatStreamEvent: components["schemas"]["StreamDelta"] | {
+            /** @constant */
+            type: "done";
+            result: {
+                question: components["schemas"]["AiRoundMessage"];
+                reply: components["schemas"]["AiRoundMessage"];
+            };
+        } | components["schemas"]["StreamError"];
+        AiRoundReport: {
+            id: components["schemas"]["Uuid"];
+            project: {
+                slug: string;
+                title: string;
+            };
+            /** @enum {string} */
+            status: "active" | "finished";
+            startedAt: components["schemas"]["Timestamp"];
+            endsAt: components["schemas"]["Timestamp"];
+            finishedAt: string | null;
+            /** @enum {string|null} */
+            finishReason: "finished" | "time_up" | null;
+            /**
+             * @description Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+             * @enum {string|null}
+             */
+            scoring: "running_tests" | "grading" | "grading_failed" | "done" | null;
+            score: number | null;
+            canRetryGrading: boolean;
+            /** @description Earned so far; `score` is this out of 100. */
+            points: number | null;
+            /** @description 100, less any category that couldn't be judged. */
+            outOf: number | null;
+            /** @description Empty until the tests have been run. */
+            categories: {
+                /** @enum {string} */
+                id: "problemSolving" | "verification" | "codeQuality" | "communication";
+                title: string;
+                /** @description Null when not counted or not graded yet. */
+                points: number | null;
+                max: number;
+                counted: boolean;
+                note: string;
+                items: {
+                    label: string;
+                    part: string | null;
+                    points: number;
+                    max: number;
+                    reason: string;
+                    /** @description The candidate's own words. */
+                    quote: string | null;
+                }[];
+            }[];
+            /** @description The planted mistakes the assistant handed over in this round. */
+            assistantMistakes: {
+                part: string;
+                description: string;
+                /** @enum {string|null} */
+                outcome: "rejected" | "fixed" | "shipped" | "not_counted" | null;
+                reason: string;
+                offsetSeconds: number;
+            }[];
+        };
+        AiRoundReplay: {
+            id: components["schemas"]["Uuid"];
+            project: {
+                slug: string;
+                title: string;
+            };
+            /** @enum {string} */
+            status: "active" | "finished";
+            startedAt: components["schemas"]["Timestamp"];
+            endsAt: components["schemas"]["Timestamp"];
+            finishedAt: string | null;
+            /** @enum {string|null} */
+            finishReason: "finished" | "time_up" | null;
+            /**
+             * @description Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
+             * @enum {string|null}
+             */
+            scoring: "running_tests" | "grading" | "grading_failed" | "done" | null;
+            score: number | null;
+            durationSeconds: number;
+            events: components["schemas"]["AiRoundReplayEvent"][];
+            /** @description The final version of every file the candidate changed. */
+            changedFiles: {
+                path: string;
+                content: string;
+            }[];
+        };
+        AiRoundReplayEvent: {
+            offsetSeconds: number;
+            /** @constant */
+            type: "part_started";
+            part: string;
+            title: string;
+        } | {
+            offsetSeconds: number;
+            /** @constant */
+            type: "message";
+            /** @enum {string} */
+            role: "user" | "assistant";
+            part: string;
+            text: string;
+        } | {
+            offsetSeconds: number;
+            /** @constant */
+            type: "run";
+            passed: number;
+            total: number;
+            /** @description Names of visible tests. */
+            failing: string[];
+            /** @enum {string} */
+            stopped: "done" | "time_limit" | "crashed";
+        } | {
+            offsetSeconds: number;
+            /** @enum {string} */
+            type: "mistake_given" | "mistake_used" | "mistake_removed";
+            part: string;
+            description: string;
+        } | {
+            offsetSeconds: number;
+            /** @constant */
+            type: "finished";
+            /** @enum {string} */
+            reason: "finished" | "time_up";
         };
         LeaderboardEntry: {
             rank: number;
@@ -4163,6 +4608,381 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAiRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rounds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rounds: components["schemas"]["AiRoundSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startAiRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A slug from `GET /ai-rounds/projects`. */
+                    project: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The round, ready to work on. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRound"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAiRoundProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The projects. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Show this before the round starts. */
+                        disclosure: string;
+                        projects: {
+                            slug: string;
+                            title: string;
+                            /** @enum {string} */
+                            language: "python3";
+                            durationMinutes: number;
+                            parts: {
+                                id: string;
+                                title: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    getAiRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The round. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRound"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    saveAiRoundFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    baseRevision: number;
+                    files: {
+                        path: string;
+                        content: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The revision to base the next save on; unchanged when the files already were as sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    runAiRoundTests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        run: components["schemas"]["AiRoundRun"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    chatInAiRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message: string;
+                };
+            };
+        };
+        responses: {
+            /** @description An event stream; the schema describes one event's `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AiRoundChatStreamEvent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    nextAiRoundPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The round, on its next part. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRound"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    finishAiRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finished round. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRound"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAiRoundReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report, as far as it's ready. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRoundReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    retryAiRoundGrading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRoundReport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAiRoundReplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRoundReplay"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             500: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

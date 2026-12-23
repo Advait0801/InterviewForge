@@ -17,6 +17,7 @@ import { API_ROUTES } from "./routes";
 import { attachRealtime } from "./realtime";
 import { validateResponses } from "./openapi/validate-responses.middleware";
 import { redisUrl } from "./redis";
+import { startRoundSweep } from "./services/ai-round-scorer.service";
 import { RUN_CONCURRENCY, startRunQueue, stopRunQueue } from "./services/run-queue";
 
 dotenv.config();
@@ -112,8 +113,12 @@ if (redisUrl()) {
     .catch((err) => console.error(`[startup] code-run queue failed to start: ${(err as Error).message}`));
 }
 
+// Finishes coding rounds whose time ran out and scores what's waiting, also after a restart (D-083).
+const roundSweep = startRoundSweep();
+
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
+    roundSweep.stop();
     // Let running jobs finish so no sandbox is orphaned mid-run.
     // Let an email already handed to the provider finish sending.
     // Flush any shared code still waiting to be saved.
