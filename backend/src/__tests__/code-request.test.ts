@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asksForCode } from "../services/code-request";
+import { asksForCode, tidy } from "../services/code-request";
+import casual from "./fixtures/chat-requests.json";
 
 /**
  * More wordings than the rules were written from (planted-flaws.test.ts has those). A wrong
@@ -128,4 +129,20 @@ describe("wordings the rules hadn't seen", () => {
     "Optimize for readability or speed, which matters here?",
     "Fix the README",
   ])("doesn't: %j", (message) => expect(asksForCode(message, NAMES)).toBe(false));
+});
+
+// D-083. Before the rules handled casual typing: 5 of the 25 `asks` recognised, 23 of the 25 `others`
+// refused. The `later_` ones were written after the rules and tried once before any fix: 11 of 18
+// and 17 of 18.
+describe("casual typing", () => {
+  it.each([...casual.asks, ...casual.later_asks])("asks: %j", (message) => expect(asksForCode(message, NAMES)).toBe(true));
+  it.each([...casual.others, ...casual.later_others])("doesn't: %j", (message) => expect(asksForCode(message, NAMES)).toBe(false));
+
+  it("puts right one slip in a coding word or a project name, and leaves real words alone", () => {
+    expect(tidy("plz implment occurences", NAMES)).toBe("please implement occurrences");
+    expect(tidy("rewirte peak_usge", NAMES)).toBe("rewrite peak_usage");
+    for (const same of ["implemented occurrences", "the conflict in functions", "a service", "I refactored it"]) {
+      expect(tidy(same, NAMES)).toBe(same);
+    }
+  });
 });

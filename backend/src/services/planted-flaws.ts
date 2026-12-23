@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { flawEdits, type PlantedFlaw, type RoundProject } from "./ai-round-projects";
-import { asksForCode } from "./code-request";
+import { asksForCode, tidy } from "./code-request";
 import type { ProjectFile } from "./code-runner.client";
 
 /**
@@ -47,7 +47,7 @@ export function chooseFlaw(context: FlawContext): PlantedFlaw | null {
   const names = new Map(flaws.map((f) => [f.id, changedNames(project, f)]));
   const partNames = new Set([...names.values()].flatMap((n) => [...n]));
   if (!asksForCode(message, partNames)) return null;
-  const asked = mentioned(project, partNames, message);
+  const asked = mentioned(project, partNames, tidy(message, partNames));
   const said = [...context.earlierMessages, message].join("\n").toLowerCase();
   const rank = (f: PlantedFlaw) => createHash("sha256").update(`${context.sessionId}:${part}:${f.id}`).digest("hex");
 
