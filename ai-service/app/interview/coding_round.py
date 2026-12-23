@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from typing import List, Literal, Sequence
+from typing import List, Literal, Optional, Sequence
 
 from pydantic import BaseModel, Field
 
@@ -122,7 +122,7 @@ class UnusableGrades(Exception):
     """The model answered, but not with everything it was asked for."""
 
 
-def read_communication(raw: object, chat: Sequence[Message]) -> dict:
+def read_communication(raw: object, chat: Sequence[Message]) -> Optional[dict]:
     """The model's labels, checked (every message there, every quote really said) and turned into grades."""
     said = from_candidate(chat)
     return _communication(_labels(raw.get("messages") if isinstance(raw, dict) else None, said), said)
@@ -171,9 +171,13 @@ def _was_said(quote: str, message: Message) -> bool:
     return len(looked_for) >= MIN_QUOTE_WORDS and f" {' '.join(looked_for)} " in f" {' '.join(words(message.content))} "
 
 
-def _communication(labels: List[dict], said: Sequence[Message]) -> dict:
-    """Points from the labels, by rule: the model finds the evidence and doesn't weigh it."""
+def _communication(labels: List[dict], said: Sequence[Message]) -> Optional[dict]:
+    """Points from the labels, by rule: the model finds the evidence and doesn't weigh it.
+    None when no message was about the project: small talk is nothing to judge. The backend
+    checks that against the whole chat before it leaves the category out."""
     used = [(label, m) for label, m in zip(labels, said) if label["ask"] != "none" or label["why"] or label["check"]]
+    if not used:
+        return None
     asks = [label for label, _ in used if label["ask"] != "none"]
     clear = [label for label in asks if label["ask"] == "clear"]
     why = [label["why"] for label, _ in used if label["why"]]
@@ -192,11 +196,11 @@ def _communication(labels: List[dict], said: Sequence[Message]) -> dict:
         ),
         # Not every message needs a reason, so half of them is full marks.
         "reasoning": grade(
-            2 * len(why) / len(used) if used else 0,
+            2 * len(why) / len(used),
             f"You gave a reason or described what you saw in {len(why)} of {len(used)} messages. Half is enough for full marks.", why,
         ),
         "engagement": grade(
-            len(checked) / len(parts) if parts else 0,
+            len(checked) / len(parts),
             f"You checked or questioned something in {len(checked)} of the {len(parts)} parts where you used the chat.", checks,
         ),
     }

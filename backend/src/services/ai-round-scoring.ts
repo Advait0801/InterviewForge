@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { flawEdits, isHiddenTest, referenceEdits, type PlantedFlaw, type RoundProject } from "./ai-round-projects";
 import type { ProjectFile, ProjectRunResult } from "./code-runner.client";
+import { asksForCode } from "./code-request";
 import { hunks } from "./planted-flaws";
 
 /**
@@ -51,7 +52,7 @@ function filesOfPart(project: RoundProject, part: string): string[] {
 // ── was a flaw's code taken? ────────────────────────────────────────────────────────
 
 /** A line without what an editor or a formatter changes: spacing, quote style, a comment. */
-const normal = (line: string) => line.replace(/\s#.*$|^\s*#.*$/, "").replace(/\s+/g, "").replace(/'/g, '"');
+const normal = (line: string) => line.replace(/(?:\s|^)#[^]*$/, "").replace(/\s+/g, "").replace(/'/g, '"');
 const lineSet = (content: string) => new Set(content.split(/\r?\n/).map(normal).filter(Boolean));
 
 /**
@@ -245,7 +246,7 @@ export function buildReport(project: RoundProject, facts: CodeFacts, grades: Gra
     problemSolving: problemSolving(facts, title),
     verification: verification(facts, title),
     codeQuality: codeQuality(facts, wanted.quality, grades?.quality ?? null),
-    communication: communication(wanted.communication, grades?.communication ?? null),
+    communication: communication(wanted.communication, grades),
   };
   const counted = Object.values(categories).filter((c) => c.counted);
   const points = counted.reduce((n, c) => n + (c.points ?? 0), 0);
@@ -338,43 +339,115 @@ function codeQuality(facts: CodeFacts, wanted: boolean, grades: Record<string, G
   return category("codeQuality", graded("codeQuality", QUALITY_CRITERIA, grades, share), note);
 }
 
-function communication(wanted: boolean, grades: Record<string, Grade> | null): ReportCategory {
-  if (!wanted) {
-    return {
-      points: null,
-      max: MAX_POINTS.communication,
-      counted: false,
-      note: "You didn't use the chat, so there was nothing to judge. The total is worked out from the other points.",
-      items: [],
-    };
+const NO_CHAT = "You didn't use the chat, so there was nothing to judge. The total is worked out from the other points.";
+const IDLE_CHAT = "Nothing you wrote in the chat was about the project, so there was nothing to judge. The total is worked out from the other points.";
+
+function communication(wanted: boolean, grades: Grades | null): ReportCategory {
+  if (wanted && !grades) return waiting("communication");
+  if (!wanted || !grades?.communication) {
+    return { points: null, max: MAX_POINTS.communication, counted: false, note: wanted ? IDLE_CHAT : NO_CHAT, items: [] };
   }
-  if (!grades) return waiting("communication");
-  return category("communication", graded("communication", COMMUNICATION_CRITERIA, grades, 1));
+  return category("communication", graded("communication", COMMUNICATION_CRITERIA, grades.communication, 1));
+}
+
+/** A file or function of a project, as someone would write it in a message. */
+const NAMES_CODE = /[\w/]\.(?:py|js)\b|\w\(|\w_\w/;
+
+/**
+ * The model's communication grades, or none when it found only small talk ("hi", "thanks"), which
+ * then costs no more than not using the chat. That verdict is checked against the whole chat,
+ * because leaving the category out is worth more than a poor score: if the candidate asked for
+ * code, was given any, or named the project's code, there was something to judge, and it said
+ * nothing well. The model may have been talked into the verdict, or seen only the latest messages.
+ */
+export function communicationGrades(
+  given: Record<string, Grade> | null,
+  chat: Array<{ role: "user" | "assistant"; content: string }>
+): Record<string, Grade> | null {
+  if (given) return given;
+  const used = chat.some(({ role, content }) =>
+    role === "user" ? asksForCode(content) || NAMES_CODE.test(content) : /^\s*```/m.test(content)
+  );
+  if (!used) return null;
+  const reason = "You used the assistant for the project, but no message showed this.";
+  return Object.fromEntries(Object.keys(COMMUNICATION_CRITERIA).map((key) => [key, { score: 0, reason }]));
 }
 
 // ── what the grading model reads ────────────────────────────────────────────────────
 
-/** A string with its prefix, triple-quoted or plain, or a comment. */
-const PYTHON_TEXT = /([rbfu]{0,2})("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*')|#[^\n]*/gi;
 /** A string this long is a message to somebody, not a key or a format. */
 const LONG_STRING_WORDS = 5;
-const LOOKS_LIKE_CODE = /\w\s*=\s*\S|\w\(.*\)|^\s*(?:return|import|from|raise)\s+\w+\s*$/;
+
+/** A comment that is really a line of code: an assignment, a call, or a bare statement. */
+function looksLikeCode(comment: string): boolean {
+  if (/\w\s*=\s*\S/.test(comment) || /^\s*(?:return|import|from|raise)\s+\w+\s*$/.test(comment)) return true;
+  // "name(" with a ")" later on its line. Looked for apart: one pattern for both is quadratic on "a(a(a(".
+  return comment.split(/[\r\u2028\u2029]/).some((line) => {
+    const call = line.search(/\w\(/);
+    return call >= 0 && line.lastIndexOf(")") >= call + 2;
+  });
+}
+
+/** Where the plain string opening at `start` ends (past its quote), or where it's given up: an unescaped line end, or the end of the code. */
+function endOfString(code: string, start: number): { end: number; closed: boolean } {
+  let i = start + 1;
+  while (i < code.length && code[i] !== "\n") {
+    if (code[i] === code[start]) return { end: i + 1, closed: true };
+    i += code[i] === "\\" ? 2 : 1;
+  }
+  return { end: i, closed: false };
+}
 
 /**
  * The code with the words of its comments, docstrings and long strings replaced by their length.
  * The grading model judges the code, and words in it could otherwise ask for marks: "reviewers
  * agreed on 4/4" in a docstring did raise a score.
+ *
+ * One pass, whatever the code: it runs on the server's only thread, and as a single regular
+ * expression it took seconds on a file of unclosed quotes.
  */
 export function withoutProse(code: string): string {
   const words = (text: string) => text.match(/\w+/g)?.length ?? 0;
-  return code.replace(PYTHON_TEXT, (all: string, prefix: string | undefined, string: string | undefined) => {
-    if (string === undefined) {
-      const text = all.slice(1);
-      return LOOKS_LIKE_CODE.test(text) ? "# [commented-out code]" : `# [comment: ${words(text)} words]`;
+  // A quote that never closes makes every later one of its kind, up to where the search gave up,
+  // an escaped one that can't close either. Remembering that place keeps this to one pass.
+  const unclosedUntil: Record<string, number> = { '"': 0, "'": 0 };
+  let out = "";
+  let copied = 0; // everything before this has been written to `out`
+  const replace = (from: number, to: number, text: string) => {
+    out += code.slice(copied, from) + text;
+    copied = to;
+  };
+
+  for (let i = 0; i < code.length; ) {
+    const c = code[i];
+    if (c === "#") {
+      const newline = code.indexOf("\n", i);
+      const end = newline < 0 ? code.length : newline;
+      const text = code.slice(i + 1, end);
+      replace(i, end, looksLikeCode(text) ? "# [commented-out code]" : `# [comment: ${words(text)} words]`);
+      i = end;
+    } else if (c !== '"' && c !== "'") {
+      i++;
+    } else if (code.startsWith(c.repeat(3), i)) {
+      const close = code.indexOf(c.repeat(3), i + 3);
+      const end = close < 0 ? code.length : close + 3;
+      replace(i, end, `"""[docstring: ${words(code.slice(i, end))} words]"""`);
+      i = end;
+    } else if (i < unclosedUntil[c]) {
+      i++;
+    } else {
+      const { end, closed } = endOfString(code, i);
+      if (!closed) {
+        unclosedUntil[c] = end;
+        i++;
+        continue;
+      }
+      const count = words(code.slice(i, end));
+      if (count >= LONG_STRING_WORDS) replace(i, end, `"[text: ${count} words]"`);
+      i = end;
     }
-    if (/^(?:"""|''')/.test(string)) return `${prefix}"""[docstring: ${words(string)} words]"""`;
-    return words(string) < LONG_STRING_WORDS ? all : `${prefix}"[text: ${words(string)} words]"`;
-  });
+  }
+  return out + code.slice(copied);
 }
 
 const CONTEXT = 3;

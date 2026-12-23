@@ -118,7 +118,20 @@ def test_idle_messages_neither_help_nor_hurt():
     chat = said(("a", "Rewrite f to return a list"), *[("b", "thanks")] * 5)
     labels = [label(1), *[label(n, ask="none") for n in range(2, 7)]]
     assert scores(chat, labels)["specific"] == 4
-    assert scores(said(("a", "thanks")), [label(ask="none")]) == {"specific": 0, "reasoning": 0, "engagement": 0}
+
+
+def test_small_talk_alone_is_nothing_to_judge(client, model):
+    chat = said(("a", "hi"), ("a", "thanks"))
+    labels = [label(1, ask="none"), label(2, ask="none")]
+    assert read_communication({"messages": labels}, chat) is None
+    model(answer(messages=labels))
+    response = client.post(PATH, json={**REQUEST, "chat": [m.model_dump() for m in chat]})
+    assert response.status_code == 200 and response.json()["communication"] is None and response.json()["quality"]
+
+
+def test_one_vague_request_is_enough_to_be_judged():
+    chat = said(("a", "hi"), ("a", "fix it"))
+    assert scores(chat, [label(1, ask="none"), label(2, ask="vague")]) == {"specific": 0, "reasoning": 0, "engagement": 0}
 
 
 def test_only_the_latest_messages_are_numbered_and_judged():

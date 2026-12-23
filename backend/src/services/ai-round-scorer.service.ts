@@ -6,6 +6,7 @@ import { runTests } from "./ai-round-runs";
 import {
   buildReport,
   codeFacts,
+  communicationGrades,
   detectorFrom,
   needsGrades,
   realEdits,
@@ -14,7 +15,7 @@ import {
   type FinalRuns,
   type Grades,
 } from "./ai-round-scoring";
-import { gradeCodingRound, type CodingRoundGrades } from "./ai.service";
+import { gradeCodingRound } from "./ai.service";
 import type { ProjectFile, ProjectRunRequest, ProjectRunResult } from "./code-runner.client";
 import { MAX_GRADE_CHAT_CHARS, MAX_GRADE_DIFF_CHARS } from "./limits";
 import { withUsage, type Usage } from "./llm-usage";
@@ -139,7 +140,11 @@ async function runCode(round: RoundRow, project: RoundProject, claim: string): P
 async function gradeRound(round: RoundRow, project: RoundProject, facts: CodeFacts): Promise<Grades> {
   const [files, messages, parts] = await Promise.all([repo.listFiles(round.id), repo.listMessages(round.id), repo.listParts(round.id)]);
   const request = gradeRequest(project, realEdits(project, files), messages, parts.map((p) => p.part), facts);
-  return fromModel(await gradeCodingRound(request, AbortSignal.timeout(GRADE_TIMEOUT_MS)));
+  const { quality, communication } = await gradeCodingRound(request, AbortSignal.timeout(GRADE_TIMEOUT_MS));
+  return {
+    quality: quality ?? null,
+    communication: needsGrades(facts).communication ? communicationGrades(communication ?? null, messages) : null,
+  };
 }
 
 type ChatMessage = { role: "user" | "assistant"; part: string; content: string };
@@ -182,8 +187,6 @@ function chatForGrading(messages: ChatMessage[]): ChatMessage[] {
   }
   return out;
 }
-
-const fromModel = (grades: CodingRoundGrades): Grades => ({ quality: grades.quality ?? null, communication: grades.communication ?? null });
 
 // ── the sweep ───────────────────────────────────────────────────────────────────────
 
