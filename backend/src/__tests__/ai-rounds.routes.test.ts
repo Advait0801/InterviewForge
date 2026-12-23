@@ -144,6 +144,42 @@ describe("who can use a round", () => {
   });
 });
 
+describe("how many rounds a user can start", () => {
+  const endAll = (startedHoursAgo?: number) => {
+    for (const r of hoisted.rounds.rounds.values()) {
+      if (r.row.status === "active") Object.assign(r.row, { status: "finished", scoring: "done", finished_at: new Date(), finish_reason: "time_up" });
+      if (startedHoursAgo !== undefined) r.row.started_at = new Date(Date.now() - startedHoursAgo * 3_600_000);
+    }
+  };
+  const begin = (token?: string) => call("POST", "", { project: "room-booking" }, token);
+
+  it("is ten in a day, however they ended; then it says when the next one can start", async () => {
+    for (let i = 0; i < 10; i++) {
+      expect((await begin()).status).toBe(201);
+      endAll();
+    }
+    const refused = await begin();
+    expect(refused).toMatchObject({ status: 429, body: { code: "round_limit", error: "You can start 10 rounds in 24 hours. You can start the next one in 24 hours." } });
+    expect(refused.body.retryAfterSeconds).toBeGreaterThan(86_300);
+    expect(hoisted.rounds.rounds.size).toBe(10);
+    // Someone else isn't affected, and the user isn't once a round is a day old.
+    expect((await begin(tokenFor(OTHER_USER_ID))).status).toBe(201);
+    endAll(23.5);
+    expect((await begin()).body.error).toMatch(/in (?:30|31) minutes\.$/);
+    endAll(24.1);
+    expect((await begin()).status).toBe(201);
+  });
+
+  it("points to the round in progress first", async () => {
+    vi.stubEnv("AI_ROUND_DAILY_LIMIT", "1");
+    const { id } = await start();
+    expect(await begin()).toMatchObject({ status: 409, body: { code: "round_active", roundId: id } });
+    endAll();
+    expect((await begin()).status).toBe(429);
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("saving, runs and parts", () => {
   it("refuses a save based on an older revision, and tells which is current", async () => {
     const { id } = await start();
@@ -317,6 +353,24 @@ describe("finishing and scoring", () => {
     expect(hoisted.graded).toHaveLength(1);
     await call("POST", `/${id}/finish`);
     expect((await call("GET", `/${id}/report`)).body.score).toBe(report.score);
+  });
+
+  it.each([
+    ["small talk alone costs nothing", ["hi", "thanks"], 85, false],
+    ["asking for code can't be passed off as small talk", ["hi", "just do part 1"], 100, true],
+  ])("%s", async (_name, messages, outOf, counted) => {
+    const { id } = await start();
+    hoisted.assistant = async () => "Sure.";
+    for (const m of messages) await chat(id, m);
+    hoisted.failing.clear();
+    await save(id, 0);
+    hoisted.grade = async () => ({ ...grades(), communication: null });
+    await call("POST", `/${id}/finish`);
+    const report = await settled(id);
+    expect(report).toMatchObject({ scoring: "done", outOf, score: expect.any(Number) });
+    const communication = report.categories.find((c: any) => c.id === "communication");
+    expect(communication).toMatchObject({ counted, points: counted ? 0 : null });
+    if (!counted) expect(communication.note).toMatch(/nothing to judge/);
   });
 
   it("keeps the points from running code when the grading model fails, and can try again", async () => {

@@ -1048,7 +1048,9 @@ export interface paths {
         put?: never;
         /**
          * @description Start a 60-minute round on a project. The clock starts now and is the server's. A user has at
-         *     most one active round: another start is a 409 `round_active` carrying its `roundId`.
+         *     most one active round: another start is a 409 `round_active` carrying its `roundId`. A user can
+         *     start 10 rounds (`AI_ROUND_DAILY_LIMIT`) in any 24 hours, however they end; after that it's a 429
+         *     `round_limit` with `retryAfterSeconds`. Show its message: it says when the next one can start.
          */
         post: operations["startAiRound"];
         delete?: never;
@@ -1371,11 +1373,11 @@ export interface components {
              *     `already_verified` (409). Coding rounds (D-083), all 409: `round_active` (with `roundId` when
              *     starting), `round_finished`, `time_up`, `stale_revision` (with `revision`), `part_changed` (with
              *     `currentPart`), `last_part`, `chat_busy`, `message_limit`, `assistant_budget_used`, `run_limit`,
-             *     `project_unavailable`.
+             *     `project_unavailable`; and `round_limit` (429, with `retryAfterSeconds`).
              */
             code?: string;
             retryable?: boolean;
-            /** @description With a 429 from resend-verification (D-072). */
+            /** @description With a 429 from resend-verification (D-072) or `round_limit` (D-083). */
             retryAfterSeconds?: number;
             /** @description With "Invalid custom test case" (400), which inputs are unusable and why. */
             customInputErrors?: {
@@ -4664,6 +4666,7 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             500: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

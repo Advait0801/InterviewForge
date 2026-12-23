@@ -258,7 +258,7 @@ export async function fakeAI(port: number): Promise<FakeAI> {
       const chatty = said.join(" ").length / Math.max(1, said.length) > 200 ? 4 : said.join(" ").length / Math.max(1, said.length) > 80 ? 3 : 1;
       return json(200, {
         quality: body.diff ? { readability: grade(4), fit: grade(4), simplicity: grade(3) } : null,
-        communication: said.length ? { specific: grade(chatty, said[0].slice(0, 40)), reasoning: grade(chatty), engagement: grade(chatty) } : null,
+        communication: said.some((m) => !/^(hi|thanks)$/.test(m)) ? { specific: grade(chatty, said[0].slice(0, 40)), reasoning: grade(chatty), engagement: grade(chatty) } : null,
       });
     }
     if (req.url !== "/api/coding-assistant/chat/stream") return json(404, { detail: "Not found" });

@@ -64,6 +64,26 @@ const roundColumns = (grace: string) => `id, user_id, project_slug, status, curr
        ends_at <= clock_timestamp() AS past_end,
        ends_at + make_interval(secs => ${grace}) <= clock_timestamp() AS past_grace`;
 
+/** Makes one user's starts take turns, on every instance, so two can't both pass the limit. */
+export async function lockUser(db: Queryable, userId: string): Promise<void> {
+  await db.query(`SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE`, [userId]);
+}
+
+/**
+ * Seconds until the user may start another round, or null when they may now. Counts every round
+ * started in the window, however it ended: with `limit` of them, the oldest of those has to age out.
+ */
+export async function startsAgainIn(db: Queryable, userId: string, limit: number, hours: number): Promise<number | null> {
+  const result = await db.query<{ seconds: number }>(
+    `SELECT CEIL(EXTRACT(EPOCH FROM started_at + make_interval(hours => $3) - clock_timestamp()))::int AS seconds
+       FROM ai_rounds
+      WHERE user_id = $1 AND started_at > clock_timestamp() - make_interval(hours => $3)
+      ORDER BY started_at DESC OFFSET $2 LIMIT 1`,
+    [userId, limit - 1, hours]
+  );
+  return result.rows.length ? Math.max(1, result.rows[0].seconds) : null;
+}
+
 /** False when the user already has an active round (the partial unique index decides races). */
 export async function insertRound(
   db: Queryable,
@@ -82,8 +102,8 @@ export async function insertPart(db: Queryable, roundId: string, part: string): 
   await db.query(`INSERT INTO ai_round_parts (round_id, part) VALUES ($1, $2)`, [roundId, part]);
 }
 
-export async function findActiveId(userId: string): Promise<string | null> {
-  const result = await query<{ id: string }>(`SELECT id FROM ai_rounds WHERE user_id = $1 AND status = 'active'`, [userId]);
+export async function findActiveId(userId: string, db: Queryable = direct): Promise<string | null> {
+  const result = await db.query<{ id: string }>(`SELECT id FROM ai_rounds WHERE user_id = $1 AND status = 'active'`, [userId]);
   return result.rows[0]?.id ?? null;
 }
 

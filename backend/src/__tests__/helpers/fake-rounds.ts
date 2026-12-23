@@ -43,6 +43,13 @@ export function fakeRounds() {
       });
       return true;
     },
+    async lockUser() {},
+    async startsAgainIn(_db, userId, limit, hours) {
+      const cutoff = Date.now() - hours * 3_600_000;
+      const starts = [...rounds.values()].filter((r) => r.row.user_id === userId).map((r) => new Date(r.row.started_at).getTime());
+      const nth = starts.filter((t) => t > cutoff).sort((a, b) => b - a)[limit - 1];
+      return nth === undefined ? null : Math.max(1, Math.ceil((nth - cutoff) / 1000));
+    },
     async insertPart(_db, id, part) { get(id).parts.push({ part, started_at: new Date() }); },
     async findActiveId(userId) { return [...rounds.values()].find((r) => r.row.user_id === userId && r.row.status === "active")?.row.id ?? null; },
     async findOwnRound(id, userId) { const r = rounds.get(id); return r?.row.user_id === userId ? seen(r) : null; },

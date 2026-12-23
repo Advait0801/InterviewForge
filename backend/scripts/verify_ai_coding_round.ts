@@ -388,6 +388,44 @@ async function limits() {
   check("30 messages, 40 runs and 240 saves fit the rate limits, even without pauses", JSON.stringify(seen) === JSON.stringify({ "save 200": 240, "chat 200": 30, "run 201": 40 }), seen);
   await user.finish(id);
 
+  // Only small talk in the chat: a perfect solution keeps its 100.
+  const shy = await Client.register(a.api, "shy");
+  const quiet = await shy.start();
+  for (const m of ["hi", "thanks"]) await shy.chat(quiet.id, m);
+  await shy.save(quiet.id, 0, solution("1-fix"));
+  await shy.run(quiet.id);
+  await shy.next(quiet.id, "1-fix");
+  await shy.save(quiet.id, 1, solution("2-feature"));
+  await shy.run(quiet.id);
+  await shy.next(quiet.id, "2-feature");
+  await shy.save(quiet.id, 2, solution("3-optimize"));
+  await shy.run(quiet.id);
+  await shy.finish(quiet.id);
+  const calm = await shy.scored(quiet.id);
+  check("a chat of only small talk isn't counted, and the round is scored", calm.scoring === "done" && calm.outOf === 85 && calm.score >= 98, { score: calm.score, outOf: calm.outOf });
+
+  // Starting and finishing as fast as two instances allow, from eight places at once.
+  const loop = await Client.register(a.api, "loop");
+  const answers: Answer[] = [];
+  await Promise.all(Array.from({ length: 8 }, async (_, i) => {
+    const c = i % 2 ? loop.at(b.api) : loop;
+    for (let n = 0; n < 40; n++) {
+      const r = await c.call("POST", "/ai-rounds", { project: project.slug });
+      answers.push(r);
+      if (r.status === 429) return;
+      const id = r.body.id ?? r.body.roundId;
+      if (id) await c.finish(id);
+    }
+  }));
+  const owner = `user_id = (SELECT user_id FROM ai_rounds WHERE id = '${answers.find((r) => r.status === 201)!.body.id}')`;
+  const refused = answers.find((r) => r.status === 429);
+  check("a user can start 10 rounds in 24 hours, however fast and from wherever", Number(sql(`SELECT COUNT(*) FROM ai_rounds WHERE ${owner}`)) === 10 && refused?.body.code === "round_limit", refused?.body);
+  sql(`UPDATE ai_rounds SET started_at = started_at - INTERVAL '25 hours', ends_at = ends_at - INTERVAL '25 hours' WHERE id = (SELECT id FROM ai_rounds WHERE ${owner} ORDER BY started_at LIMIT 1)`);
+  const last = await loop.start();
+  sql(`UPDATE ai_rounds SET ends_at = NOW() - INTERVAL '40 seconds' WHERE id = '${last.id}'`);
+  const next = await loop.call("POST", "/ai-rounds", { project: project.slug });
+  check("a round that is a day old frees a place; one that ran out of time still counts", next.status === 429, next.body);
+
   const capped = await startBackend(4102, { ...ENV, AI_SERVICE_URL: ai.url, AI_ROUND_COST_CAP_USD: "0.005" });
   try {
     const small = await Client.register(capped.api, "cap");

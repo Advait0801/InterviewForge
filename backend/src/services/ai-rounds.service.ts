@@ -36,6 +36,16 @@ import { recordUsage, usageSoFar, withUsage } from "./llm-usage";
 export const MAX_RUNS = 200;
 /** Replies asked for, failed and abandoned ones included. A normal round needs about 30. */
 export const MAX_CHAT_ATTEMPTS = 120;
+/**
+ * Rounds a user can start in a rolling 24 hours, whether they finish them or let them run out. Each
+ * one can cost grading calls and at least six sandbox runs. Counted in the database, so it holds on
+ * every instance and through a Redis outage.
+ */
+const LIMIT_HOURS = 24;
+function roundLimit(): number {
+  const set = Number.parseInt(process.env.AI_ROUND_DAILY_LIMIT ?? "", 10);
+  return Number.isFinite(set) && set > 0 ? set : 10;
+}
 /** One reply, with the test run that may come before it. Past this it's given up on, and can be retried. */
 const chatTimeoutMs = () => Number(process.env.AI_ROUND_CHAT_TIMEOUT_MS) || 120_000;
 /** Renewed while a reply is being written, so it lapses soon after the server writing it dies, and only then. */
@@ -96,22 +106,36 @@ async function finishOverdueOf(userId: string): Promise<void> {
   for (const id of await repo.finishOverdue(GRACE_SECONDS, userId)) void scoreRound(id);
 }
 
+const alreadyActive = (roundId: string | null) =>
+  conflict("round_active", "You already have a round in progress. Finish it before starting another.", { roundId });
+
+function inWords(seconds: number): string {
+  const [n, unit] = seconds > 5400 ? [Math.ceil(seconds / 3600), "hour"] : [Math.ceil(seconds / 60), "minute"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
 export async function startRound(userId: string, slug: string) {
   const project = loadProject(slug);
   if (!project) throw notFound("Project not found");
   await finishOverdueOf(userId);
   const id = randomUUID();
   const part = project.parts[0].id;
-  const started = await withTransaction(async (tx) => {
-    if (!(await repo.insertRound(tx, { id, userId, slug, part, minutes: ROUND_MINUTES }))) return false;
+  await withTransaction(async (tx) => {
+    await repo.lockUser(tx, userId);
+    const active = await repo.findActiveId(userId, tx);
+    if (active) throw alreadyActive(active);
+    const limit = roundLimit();
+    const wait = await repo.startsAgainIn(tx, userId, limit, LIMIT_HOURS);
+    if (wait !== null) {
+      throw new DomainError(
+        429,
+        `You can start ${limit} rounds in ${LIMIT_HOURS} hours. You can start the next one in ${inWords(wait)}.`,
+        { code: "round_limit", retryAfterSeconds: wait }
+      );
+    }
+    if (!(await repo.insertRound(tx, { id, userId, slug, part, minutes: ROUND_MINUTES }))) throw alreadyActive(null);
     await repo.insertPart(tx, id, part);
-    return true;
   });
-  if (!started) {
-    throw conflict("round_active", "You already have a round in progress. Finish it before starting another.", {
-      roundId: await repo.findActiveId(userId),
-    });
-  }
   return getRound(id, userId);
 }
 
