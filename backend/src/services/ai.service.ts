@@ -370,7 +370,7 @@ export async function gradeCodingRound(
       project_title: params.project_title,
       parts: params.parts.map(({ title, brief }) => ({ title, brief })),
       diff: params.diff,
-      chat: params.chat.map(({ role, content }) => ({ role, content })),
+      chat: params.chat.map(({ role, part, content }) => ({ role, part, content })),
     },
     signal
   );

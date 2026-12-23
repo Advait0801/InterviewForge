@@ -13,7 +13,7 @@
  * With the real model: verify_ai_coding_round_scoring.ts.
  */
 import {
-  Client, compose, createScratchDatabase, dropScratchDatabase, fakeAI, play, project, psql, SCRATCH_DB, sleep, solution, startBackend,
+  Client, compose, createScratchDatabase, dropScratchDatabase, fakeAI, play, project, psql, SCRATCH_DB, scratchUrl, sleep, solution, startBackend,
   type Answer, type Backend, type FakeAI, type Script,
 } from "./ai_round_harness";
 import { flawEdits } from "../src/services/ai-round-projects";
@@ -445,7 +445,29 @@ async function badInput() {
   await user.finish(id);
 }
 
-const SECTIONS = { whole: wholeRound, candidates, clock, races, broken: brokenReplies, outages, limits, input: badInput };
+// ── 9. the guards in the SQL itself, without relying on a race to hit them ──────────
+
+async function guards() {
+  process.env.DATABASE_URL = scratchUrl();
+  const repo = await import("../src/repositories/ai-rounds.repository");
+  const user = await Client.register(a.api, "guards");
+  // Withdrawn from the servers' sweeps while its rows are handled here.
+  const { id } = await user.start();
+  const later = () => sql(`UPDATE ai_rounds SET score_lease_until = NOW() + INTERVAL '1 hour' WHERE id = '${id}'`);
+  later();
+  check("a finished round can't be finished again", (await repo.finishRound(id)) === true && (await repo.finishRound(id)) === false);
+  check("a job that is held, or waiting to be retried, can't be claimed", (await repo.claimScoring(id, "00000000-0000-4000-8000-000000000001", 60, 30)) === null);
+  sql(`UPDATE ai_rounds SET score_lease_until = NULL WHERE id = '${id}'`);
+  const claims = await Promise.all([1, 2, 3, 4, 5].map((n) => repo.claimScoring(id, `00000000-0000-4000-8000-00000000000${n}`, 3600, 30)));
+  const holder = claims.findIndex(Boolean) + 1;
+  // One of the servers' sweeps may have been quicker; then nobody here gets it.
+  check("five claims at once: at most one gets the job", claims.filter(Boolean).length <= 1);
+  const result = { facts: {}, report: {}, score: 100, next: "done" as const };
+  const stranger = "00000000-0000-4000-8000-000000000009";
+  check("only the holder can store a score", (await repo.saveCodeScore(id, stranger, result)) === false && (await repo.saveModelScore(id, stranger, { grades: {}, report: {}, score: 100 })) === false, { holder });
+}
+
+const SECTIONS = { whole: wholeRound, candidates, clock, races, broken: brokenReplies, outages, limits, input: badInput, guards };
 
 async function main() {
   const at = process.argv.indexOf("--only");

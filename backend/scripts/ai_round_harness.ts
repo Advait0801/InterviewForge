@@ -317,15 +317,18 @@ export function dropScratchDatabase() {
   psql("postgres", `DROP DATABASE IF EXISTS ${SCRATCH_DB} WITH (FORCE)`);
 }
 
+/** The stack's own credentials, on the host's port and the scratch database. */
+export function scratchUrl(): string {
+  const url = /^DATABASE_URL=(.*)$/m.exec(readFileSync(join(ROOT, "backend", ".env"), "utf8"))![1].trim();
+  return url.replace(/@[^/]+\/.*$/, `@localhost:5433/${SCRATCH_DB}`);
+}
+
 export type Backend = { api: string; log: () => string; kill: () => Promise<void>; process: ChildProcess };
 
 export async function startBackend(port: number, env: Record<string, string>): Promise<Backend> {
-  // The stack's own credentials, on the host's port and the scratch database.
-  const url = /^DATABASE_URL=(.*)$/m.exec(readFileSync(join(ROOT, "backend", ".env"), "utf8"))![1].trim();
-  const DATABASE_URL = url.replace(/@[^/]+\/.*$/, `@localhost:5433/${SCRATCH_DB}`);
   const child = spawn(process.execPath, ["-r", "ts-node/register/transpile-only", "src/index.ts"], {
     cwd: join(ROOT, "backend"),
-    env: { ...process.env, DATABASE_URL, BACKEND_PORT: String(port), OPENAPI_VALIDATE_RESPONSES: "1", AUTH_WRITE_RATE_LIMIT_MAX: "1000", EMAIL_PROVIDER: "log", ...env },
+    env: { ...process.env, DATABASE_URL: scratchUrl(), BACKEND_PORT: String(port), OPENAPI_VALIDATE_RESPONSES: "1", AUTH_WRITE_RATE_LIMIT_MAX: "1000", EMAIL_PROVIDER: "log", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";

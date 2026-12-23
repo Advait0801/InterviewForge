@@ -222,7 +222,7 @@ class CriterionGrade(BaseModel):
     """One criterion, 0 to 4. `quote` is the candidate's own words, found verbatim in the chat;
     empty when there is none."""
 
-    score: int
+    score: float
     reason: str
     quote: str
 

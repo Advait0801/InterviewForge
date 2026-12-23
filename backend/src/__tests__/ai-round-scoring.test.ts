@@ -197,8 +197,8 @@ describe("what the grading model reads", () => {
     const code = flawEdits(project, flaw.id)[0].content;
     const f = facts({ messages: 1, flaws: [serve(flaw.id, true)] });
     const request = gradeRequest(project, solved, [
-      { role: "user", content: "Please write occurrences" },
-      { role: "assistant", content: `Here it is.\n\n\`booking/recurrence.py\`\n\n\`\`\`python\n${code}\`\`\`\n\nRun the tests.` },
+      { role: "user", part: "2-feature", content: "Please write occurrences" },
+      { role: "assistant", part: "2-feature", content: `Here it is.\n\n\`booking/recurrence.py\`\n\n\`\`\`python\n${code}\`\`\`\n\nRun the tests.` },
     ], PARTS, f);
     expect(request.chat[1].content).toBe("Here it is.\n\n`booking/recurrence.py`\n\n[code]\n\nRun the tests.");
     const sent = JSON.stringify(request);
@@ -209,7 +209,7 @@ describe("what the grading model reads", () => {
   });
 
   it("is bounded however long the chat was", () => {
-    const many = Array.from({ length: 200 }, (_, i) => ({ role: i % 2 ? ("assistant" as const) : ("user" as const), content: "x".repeat(8_000) }));
+    const many = Array.from({ length: 200 }, (_, i) => ({ role: i % 2 ? ("assistant" as const) : ("user" as const), part: "1-fix", content: "x".repeat(8_000) }));
     const { chat } = gradeRequest(project, solved, many, PARTS, facts({ messages: 100 }));
     expect(chat.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(30_000);
   });

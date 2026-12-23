@@ -612,7 +612,7 @@
           "chat": {
             "description": "Oldest first; with nothing from the candidate, the communication grades are skipped.",
             "items": {
-              "$ref": "#/components/schemas/RoundMessage"
+              "$ref": "#/components/schemas/Message"
             },
             "maxItems": 300,
             "title": "Chat",
@@ -700,7 +700,7 @@
           },
           "score": {
             "title": "Score",
-            "type": "integer"
+            "type": "number"
           }
         },
         "required": [
@@ -1388,6 +1388,33 @@
         "title": "LiveIngestionSkip",
         "type": "object"
       },
+      "Message": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "part",
+          "content"
+        ],
+        "title": "Message",
+        "type": "object"
+      },
       "NextQuestionRequest": {
         "properties": {
           "company": {
@@ -1959,28 +1986,6 @@
           "user_id"
         ],
         "title": "RetrieveResumeRequest",
-        "type": "object"
-      },
-      "RoundMessage": {
-        "properties": {
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "role": {
-            "enum": [
-              "user",
-              "assistant"
-            ],
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "role",
-          "content"
-        ],
-        "title": "RoundMessage",
         "type": "object"
       },
       "RoundPart": {

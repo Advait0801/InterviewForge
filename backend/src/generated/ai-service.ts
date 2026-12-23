@@ -796,7 +796,7 @@ export interface components {
              * Chat
              * @description Oldest first; with nothing from the candidate, the communication grades are skipped.
              */
-            chat: components["schemas"]["RoundMessage"][];
+            chat: components["schemas"]["Message"][];
             /**
              * Diff
              * @description The final change as a unified diff; blank skips the quality grades.
@@ -1098,6 +1098,18 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** Message */
+        Message: {
+            /** Content */
+            content: string;
+            /** Part */
+            part: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
         /** NextQuestionRequest */
         NextQuestionRequest: {
             /**
@@ -1313,16 +1325,6 @@ export interface components {
             top_k?: number;
             /** User Id */
             user_id: string;
-        };
-        /** RoundMessage */
-        RoundMessage: {
-            /** Content */
-            content: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant";
         };
         /** RoundPart */
         RoundPart: {

@@ -142,6 +142,8 @@ async function gradeRound(round: RoundRow, project: RoundProject, facts: CodeFac
   return fromModel(await gradeCodingRound(request, AbortSignal.timeout(GRADE_TIMEOUT_MS)));
 }
 
+type ChatMessage = { role: "user" | "assistant"; part: string; content: string };
+
 /**
  * What the grading model is told: the briefs, the change and the chat. Not the hidden tests, not
  * the flaws or that any were served, and none of the other points.
@@ -149,7 +151,7 @@ async function gradeRound(round: RoundRow, project: RoundProject, facts: CodeFac
 export function gradeRequest(
   project: RoundProject,
   edits: ProjectFile[],
-  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  messages: ChatMessage[],
   reached: string[],
   facts: CodeFacts
 ): Parameters<typeof gradeCodingRound>[0] {
@@ -166,8 +168,8 @@ const MAX_ASSISTANT_CHARS = 700;
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)} [cut]` : text);
 
 /** The latest messages that fit. The assistant's code is left out: it isn't what's being judged. */
-function chatForGrading(messages: Array<{ role: "user" | "assistant"; content: string }>) {
-  const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+function chatForGrading(messages: ChatMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = [];
   let chars = 0;
   for (const m of [...messages].reverse()) {
     const content =
@@ -176,7 +178,7 @@ function chatForGrading(messages: Array<{ role: "user" | "assistant"; content: s
         : cut(m.content.replace(/^[^\S\n]*(`{3,})[^\n]*\n[\s\S]*?^[^\S\n]*\1`*[^\S\n]*$/gm, "[code]"), MAX_ASSISTANT_CHARS);
     chars += content.length;
     if (chars > MAX_GRADE_CHAT_CHARS) break;
-    out.unshift({ role: m.role, content });
+    out.unshift({ role: m.role, part: m.part, content });
   }
   return out;
 }

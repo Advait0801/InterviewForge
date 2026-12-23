@@ -1,12 +1,12 @@
 """Grading a finished AI-assisted coding round (D-083)."""
-from typing import List, Literal
+from typing import List
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.schemas import CodingRoundGrades, documented
 from app.api.streaming import llm_error
-from app.interview.coding_round import UnusableGrades, grade_prompt, has_candidate, read_grades
+from app.interview.coding_round import Message, UnusableGrades, from_candidate, grade_prompt, read_grades
 from app.llm.chains import coding_round_grade_chain, invoke_with_fallback
 
 router = APIRouter(prefix="/api/coding-round", tags=["coding-round"])
@@ -21,16 +21,11 @@ class RoundPart(BaseModel):
     brief: str = Field(..., max_length=4_000)
 
 
-class RoundMessage(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str
-
-
 class CodingRoundGradeRequest(BaseModel):
     project_title: str = Field(..., max_length=200)
     parts: List[RoundPart] = Field(..., min_length=1, max_length=10)
     diff: str = Field(..., max_length=MAX_DIFF_CHARS, description="The final change as a unified diff; blank skips the quality grades.")
-    chat: List[RoundMessage] = Field(..., max_length=300, description="Oldest first; with nothing from the candidate, the communication grades are skipped.")
+    chat: List[Message] = Field(..., max_length=300, description="Oldest first; with nothing from the candidate, the communication grades are skipped.")
 
     @model_validator(mode="after")
     def _bounded(self):
@@ -41,14 +36,13 @@ class CodingRoundGradeRequest(BaseModel):
 
 @router.post("/grade", responses=documented(CodingRoundGrades))
 async def grade(req: CodingRoundGradeRequest):
-    chat = [(m.role, m.content) for m in req.chat]
-    quality, communication = bool(req.diff.strip()), has_candidate(chat)
-    if not quality and not communication:
+    quality = bool(req.diff.strip())
+    if not quality and not from_candidate(req.chat):
         raise HTTPException(status_code=400, detail="There is nothing to grade")
-    payload = grade_prompt(req.project_title, [(p.title, p.brief) for p in req.parts], req.diff, chat)
+    payload = grade_prompt(req.project_title, [(p.title, p.brief) for p in req.parts], req.diff, req.chat)
     try:
         raw = await invoke_with_fallback(coding_round_grade_chain, payload)
-        return read_grades(raw, quality=quality, communication=communication, said=[text for role, text in chat if role == "user"])
+        return read_grades(raw, quality=quality, chat=req.chat)
     except UnusableGrades as exc:
         raise HTTPException(status_code=503, detail=f"LLM unavailable: incomplete output ({exc})")
     except Exception as exc:
