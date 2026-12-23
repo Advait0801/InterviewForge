@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as repo from "../repositories/ai-rounds.repository";
 import type { RoundRow } from "../repositories/ai-rounds.repository";
 import { buildProjectRun, loadProject, type RoundProject } from "./ai-round-projects";
-import { runTests } from "./ai-round-runs";
+import { firstChars, runTests } from "./ai-round-runs";
 import {
   buildReport,
   codeFacts,
@@ -170,7 +170,7 @@ export function gradeRequest(
 
 const MAX_CANDIDATE_CHARS = 2_000;
 const MAX_ASSISTANT_CHARS = 700;
-const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)} [cut]` : text);
+const cut = (text: string, max: number) => (text.length > max ? `${firstChars(text, max)} [cut]` : text);
 
 /** The latest messages that fit. The assistant's code is left out: it isn't what's being judged. */
 function chatForGrading(messages: ChatMessage[]): ChatMessage[] {

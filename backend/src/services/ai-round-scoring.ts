@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { flawEdits, isHiddenTest, referenceEdits, type PlantedFlaw, type RoundProject } from "./ai-round-projects";
 import type { ProjectFile, ProjectRunResult } from "./code-runner.client";
+import { firstChars } from "./ai-round-runs";
 import { asksForCode } from "./code-request";
 import { hunks } from "./planted-flaws";
 
@@ -377,6 +378,15 @@ export function communicationGrades(
 
 /** A string this long is a message to somebody, not a key or a format. */
 const LONG_STRING_WORDS = 5;
+/** ...and so is one with this many characters, however few spaces it has. */
+const LONG_STRING_CHARS = 40;
+
+/** Scripts that don't put spaces between words. */
+const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Tibetan}";
+/** A word in any script. Without spaces to go by, each character counts as one, and so does a symbol that isn't ASCII. */
+const WORD = new RegExp(`[${UNSPACED}]|(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}_])+|(?![\\x00-\\x7F])\\p{S}`, "gu");
+const countWords = (text: string) => text.match(WORD)?.length ?? 0;
+const isLong = (text: string) => text.length > LONG_STRING_CHARS || countWords(text) >= LONG_STRING_WORDS;
 
 /** A comment that is really a line of code: an assignment, a call, or a bare statement. */
 function looksLikeCode(comment: string): boolean {
@@ -398,6 +408,18 @@ function endOfString(code: string, start: number): { end: number; closed: boolea
   return { end: i, closed: false };
 }
 
+/** Where the triple-quoted string opening at `start` ends. As in Python, raw strings included, a quote after a backslash doesn't close it. */
+function endOfTriple(code: string, start: number): number {
+  const quotes = code.slice(start, start + 3);
+  let i = start + 3;
+  while (i < code.length) {
+    if (code[i] === "\\") i += 2;
+    else if (code.startsWith(quotes, i)) return i + 3;
+    else i++;
+  }
+  return code.length;
+}
+
 /**
  * The code with the words of its comments, docstrings and long strings replaced by their length.
  * The grading model judges the code, and words in it could otherwise ask for marks: "reviewers
@@ -407,7 +429,6 @@ function endOfString(code: string, start: number): { end: number; closed: boolea
  * expression it took seconds on a file of unclosed quotes.
  */
 export function withoutProse(code: string): string {
-  const words = (text: string) => text.match(/\w+/g)?.length ?? 0;
   // A quote that never closes makes every later one of its kind, up to where the search gave up,
   // an escaped one that can't close either. Remembering that place keeps this to one pass.
   const unclosedUntil: Record<string, number> = { '"': 0, "'": 0 };
@@ -424,14 +445,13 @@ export function withoutProse(code: string): string {
       const newline = code.indexOf("\n", i);
       const end = newline < 0 ? code.length : newline;
       const text = code.slice(i + 1, end);
-      replace(i, end, looksLikeCode(text) ? "# [commented-out code]" : `# [comment: ${words(text)} words]`);
+      replace(i, end, looksLikeCode(text) ? "# [commented-out code]" : `# [comment: ${countWords(text)} words]`);
       i = end;
     } else if (c !== '"' && c !== "'") {
       i++;
     } else if (code.startsWith(c.repeat(3), i)) {
-      const close = code.indexOf(c.repeat(3), i + 3);
-      const end = close < 0 ? code.length : close + 3;
-      replace(i, end, `"""[docstring: ${words(code.slice(i, end))} words]"""`);
+      const end = endOfTriple(code, i);
+      replace(i, end, `"""[docstring: ${countWords(code.slice(i, end))} words]"""`);
       i = end;
     } else if (i < unclosedUntil[c]) {
       i++;
@@ -442,8 +462,8 @@ export function withoutProse(code: string): string {
         i++;
         continue;
       }
-      const count = words(code.slice(i, end));
-      if (count >= LONG_STRING_WORDS) replace(i, end, `"[text: ${count} words]"`);
+      const text = code.slice(i, end);
+      if (isLong(text)) replace(i, end, `"[text: ${countWords(text)} words]"`);
       i = end;
     }
   }
@@ -479,5 +499,5 @@ export function unifiedDiff(project: RoundProject, edits: ProjectFile[], maxChar
     return `--- ${path}\n${body.join("\n")}`;
   });
   const diff = files.join("\n\n");
-  return diff.length <= maxChars ? diff : `${diff.slice(0, maxChars)}\n[cut: the change is longer than this]`;
+  return diff.length <= maxChars ? diff : `${firstChars(diff, maxChars)}\n[cut: the change is longer than this]`;
 }
