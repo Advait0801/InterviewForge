@@ -35,7 +35,14 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   180 s (D-082). Bound each call and fall back
   to the next provider when slow.
 - **Charge aborted calls** *(S)* — when the client leaves while an answer is being graded, the
-  ai-service finishes the call but its spend never reaches the session's counters (D-067).
+  ai-service finishes the call but its spend never reaches the session's counters (D-067). Coding rounds charge a flat estimate instead (D-083).
+
+## Found while building the AI-assisted coding round (D-083)
+
+- **Public links to a round's replay** *(S)* — like interviews (D-071). The replay shows planted
+  flaws, so a public one would spoil the project for others.
+- **Proctoring in a round** *(S)* — paste and focus events, as in assessments.
+- **Grading of JavaScript changes** *(S)* — `withoutProse` knows Python's comments and strings only.
 
 ## Found while building the coding engine (D-069)
 

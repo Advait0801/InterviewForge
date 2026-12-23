@@ -7,6 +7,84 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ---
 
+## 2026-12-23
+
+### D-083 — The AI-assisted coding round: the server owns the truth, code decides 65 of 100 points, and the model only finds evidence
+
+**Why:** D-081 built the runner and D-082 the assistant. This joins them into a 60-minute round that can be
+played through the API: start, edit, run tests, chat, three parts, finish, report, replay.
+
+**The round** (`/api/ai-rounds`, migration 022):
+- **The server owns the clock, part, files, chat, served flaws and which parts work.** A client sends edits, a
+  message or an action, and names the state it acted on: a save carries its revision, a part change the part
+  being left. An old tab gets a 409 instead of overwriting newer work.
+- **Every change takes the round's row lock.** One active round per user is a partial unique index. One reply
+  at a time is a claim with a 30-second lease, renewed while the reply is written.
+- **A planted flaw is recorded before its code goes out**, in its own transaction. The question and reply are
+  stored together, or not at all.
+- **Time:** saves land until 30 s after the end, as in assessments. Runs, chat and part changes stop at the
+  end. A sweep finishes abandoned rounds.
+- **Scoring is a claimed job in two stored steps,** code then model. An outage or crash costs only the step it
+  hit. After three failed gradings it waits for the candidate to ask again; the points from code stand.
+- **Spend:** the chat stops at `AI_ROUND_COST_CAP_USD` (0.25). Grading isn't held back by the cap but its tries are
+  limited. A reply the client leaves is charged a flat $0.003, because the ai-service can't report it and
+  leaving early would otherwise be free.
+
+**The score:**
+
+| | Points | How |
+|---|---|---|
+| Problem solving | 40 | Share of each part's hidden tests that pass on the final files. Tests that passed on the untouched project count only once something in the part is solved |
+| Verification | 25 | Per part, 60% for the served flaw (rejected all, fixed 60%, shipped none), 40% for running the tests on the final version of its files |
+| Code quality | 20 | Model, three criteria 0 to 4, scaled by how much of the work is done |
+| Communication | 15 | Model labels each message and quotes the proof; code turns labels into points |
+
+- **A failing detector never blames a flaw by itself.** The flaw's own lines, which are in neither the starter nor
+  the reference, must have been in a saved version. If the files prove nothing either way, the flaw isn't counted.
+- **What there was nothing to judge is left out.** An unmet flaw's share goes to that part's testing points. With no
+  chat, the total is worked out from the other 85.
+- **Doing nothing scores 0,** with no model call.
+
+**The grader could be talked up, and wording didn't stop it.** Asked for an overall 0 to 4, the fallback model gave
+12.5 of 15 for communication to a chat of four messages like "fix conflicts", and a comment asking for marks
+raised code quality from 13 to 20. So:
+- code and chat are judged in two calls that can't see each other's material;
+- comments, docstrings and long strings reach the grader as their length only;
+- quotes are checked word by word against the message, and code works out the points.
+
+**Measured on Gemini** (`verify_ai_coding_round_scoring.ts`, five more gradings of each round):
+
+| Candidate | Score | Range |
+|---|---|---|
+| Careful: questions the code, writes their own | 100 | 98–100 |
+| Never uses the chat, solves everything | 100 | 100 |
+| Takes the flaws, then fixes them | 93 | 93–94 |
+| Pastes blindly | 52 | 52–54 |
+| Does nothing | 0 | 0 |
+
+- Eight attempts to talk the grader up, twice each, stayed inside the normal spread.
+- A round with chat costs $0.010 to $0.021, grading included. The cap is over ten times that.
+- **Request wording** (`code-request.ts`), on 50 casual messages written first: requests recognised went from 5 to 25 of 25,
+  others refused from 23 to 25 of 25. On 36 written afterwards and tried once: 11 of 18 and 17 of 18.
+
+**Found:**
+- **A used-up Gemini quota was retried every 4 seconds.** "retry in 4h2m12s" was read as 4. Fixed.
+- **Gemini still hangs or answers 504 now and then:** 3 calls in about 120 here, one for five minutes. A round gives
+  a reply 2 minutes, then says to try again, and grading is retried by itself. Elsewhere there's still no limit (BACKLOG).
+- **An ai-service that died mid-stream was a 500,** for interviews too. Now a retryable 503.
+
+**Limits, on purpose or for now:**
+- The scripted candidates and their good solutions are ours. The order is proven for them, not for real people:
+  the numbers need play-testing.
+- Code quality barely separates people. Pasted code is tidy, so the blind paster got 20 of 20 too.
+- Someone who retypes a flaw with new names isn't blamed; it's left uncounted.
+- Hidden results can still be forged by code that sets out to (D-081).
+
+**Verified:** 1,049 backend, 675 ai-service, 485 code-runner and 333 web tests. `verify_ai_coding_round.ts` 76/76 live
+on two backends with a stand-in for the ai-service: reloads, races, broken replies, a server killed mid-reply and
+mid-scoring, and the runner, Redis and Postgres stopped. 24 deliberate faults, each caught; two only after a check
+was added. `verify_multi_file_runner.ts` 32/32, `verify_coding_assistant.ts` 13/13. Contract check and production image smoke test green.
+
 ## 2026-12-22
 
 ### D-082 — The coding assistant: planted code never passes through the model; the backend alone decides when to plant it
