@@ -237,6 +237,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - Starting a round is limited per user (`AI_ROUND_DAILY_LIMIT`, 10 in 24 hours), counted from `ai_rounds` under
   the user's row lock. Code that reads candidates' files runs on the server's only thread: keep it linear
   (`ai-round-scoring.test.ts` times it on hostile files).
+- Wait on work that an abort may overtake with `services/until-aborted.ts`, and shorten text for the ai-service
+  with `firstChars`: an unhandled rejection ends the backend, and half an emoji fails every grading try.
 - The chat stops at `AI_ROUND_COST_CAP_USD`; grading doesn't count against it but is limited in tries. A
   reply the client left is charged a flat estimate, or leaving would get round the cap.
 
@@ -252,6 +254,9 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   same middleware as `index.ts`, with Postgres replaced by a strict fake — any query no
   handler claims throws, so a route can't run unexpected SQL and still pass. Handlers match
   by substring in order, so put the more specific pattern first (D-056).
+- One exception: `ai-rounds.routes.test.ts` replaces the repository with an in-memory one
+  (`helpers/fake-rounds.ts`), because a round is many steps on shared state. It runs no SQL, so any change to
+  `ai-rounds.repository.ts` needs `verify_ai_coding_round.ts`, which runs it on real Postgres.
 - The fakes match SQL text (some with `startsWith`), so when moving a query, move it
   verbatim. Some test files mock `db` with only `query`, so a repository should import only
   what it uses.

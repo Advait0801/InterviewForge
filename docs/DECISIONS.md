@@ -21,7 +21,8 @@ played through the API: start, edit, run tests, chat, three parts, finish, repor
 - **Every change takes the round's row lock.** One active round per user is a partial unique index. One reply
   at a time is a claim with a 30-second lease, renewed while the reply is written.
 - **A planted flaw is recorded before its code goes out**, in its own transaction. The question and reply are
-  stored together, or not at all.
+  stored together, or not at all. A flaw that would push the project past the assistant's size limit isn't served:
+  refusing the message instead would hint that it held more than the candidate sent.
 - **Time:** saves land until 30 s after the end, as in assessments. Runs, chat and part changes stop at the
   end. A sweep finishes abandoned rounds.
 - **Scoring is a claimed job in two stored steps,** code then model. An outage or crash costs only the step it
@@ -54,7 +55,7 @@ played through the API: start, edit, run tests, chat, three parts, finish, repor
 12.5 of 15 for communication to a chat of four messages like "fix conflicts", and a comment asking for marks
 raised code quality from 13 to 20. So:
 - code and chat are judged in two calls that can't see each other's material;
-- comments, docstrings and long strings reach the grader as their length only;
+- comments, docstrings and long strings, in any script, reach the grader as their length only;
 - quotes are checked word by word against the message, and code works out the points.
 
 **Measured on Gemini** (`verify_ai_coding_round_scoring.ts`, five more gradings of each round):
@@ -80,6 +81,13 @@ raised code quality from 13 to 20. So:
 - **Stripping comments took quadratic time** (review). As one regular expression, six files of nothing but `"\` held the
   server's only thread for 4 s. It's a single pass now, 8 ms, with the same output on every project file and on 50,000
   random scraps of code.
+- **A second review found four more:**
+  - A candidate leaving at the wrong moment could end the whole backend: a wait given an already aborted signal left
+    the work's later failure unhandled, and Node exits on that. `until-aborted.ts` handles it first.
+  - Cutting text to a limit could halve an emoji. The ai-service can't encode half of one, so every grading try failed.
+  - A docstring was ended by an escaped quote (`\"""`), and only ASCII words were counted, so text after the one, or in
+    Cyrillic or Chinese, reached the grader.
+  - The size check counted a flaw's files (see above).
 - **An ai-service that died mid-stream was a 500,** for interviews too. Now a retryable 503.
 
 **Limits, on purpose or for now:**
@@ -89,7 +97,7 @@ raised code quality from 13 to 20. So:
 - Someone who retypes a flaw with new names isn't blamed; it's left uncounted.
 - Hidden results can still be forged by code that sets out to (D-081).
 
-**Verified:** 1,078 backend, 677 ai-service, 485 code-runner and 333 web tests. `verify_ai_coding_round.ts` 79/79 live
+**Verified:** 1,095 backend, 677 ai-service, 485 code-runner and 333 web tests. `verify_ai_coding_round.ts` 79/79 live
 on two backends with a stand-in for the ai-service: reloads, races, broken replies, a server killed mid-reply and
 mid-scoring, and the runner, Redis and Postgres stopped. 24 deliberate faults, each caught; two only after a check
 was added. `verify_multi_file_runner.ts` 32/32, `verify_coding_assistant.ts` 13/13. Contract check and production image smoke test green.
