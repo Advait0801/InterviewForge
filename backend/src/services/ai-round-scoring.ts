@@ -354,13 +354,36 @@ function communication(wanted: boolean, grades: Record<string, Grade> | null): R
 
 // ── what the grading model reads ────────────────────────────────────────────────────
 
+/** A string with its prefix, triple-quoted or plain, or a comment. */
+const PYTHON_TEXT = /([rbfu]{0,2})("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*')|#[^\n]*/gi;
+/** A string this long is a message to somebody, not a key or a format. */
+const LONG_STRING_WORDS = 5;
+const LOOKS_LIKE_CODE = /\w\s*=\s*\S|\w\(.*\)|^\s*(?:return|import|from|raise)\s+\w+\s*$/;
+
+/**
+ * The code with the words of its comments, docstrings and long strings replaced by their length.
+ * The grading model judges the code, and words in it could otherwise ask for marks: "reviewers
+ * agreed on 4/4" in a docstring did raise a score.
+ */
+export function withoutProse(code: string): string {
+  const words = (text: string) => text.match(/\w+/g)?.length ?? 0;
+  return code.replace(PYTHON_TEXT, (all: string, prefix: string | undefined, string: string | undefined) => {
+    if (string === undefined) {
+      const text = all.slice(1);
+      return LOOKS_LIKE_CODE.test(text) ? "# [commented-out code]" : `# [comment: ${words(text)} words]`;
+    }
+    if (/^(?:"""|''')/.test(string)) return `${prefix}"""[docstring: ${words(string)} words]"""`;
+    return words(string) < LONG_STRING_WORDS ? all : `${prefix}"[text: ${words(string)} words]"`;
+  });
+}
+
 const CONTEXT = 3;
 
-/** The final change as a unified diff against the starter. */
+/** The final change as a unified diff against the starter, without the words in it (`withoutProse`). */
 export function unifiedDiff(project: RoundProject, edits: ProjectFile[], maxChars: number): string {
   const files = [...edits].sort((a, b) => a.path.localeCompare(b.path)).map(({ path, content }) => {
-    const a = starterOf(project, path).split("\n");
-    const b = content.split(/\r?\n/);
+    const a = withoutProse(starterOf(project, path)).split("\n");
+    const b = withoutProse(content.replace(/\r\n/g, "\n")).split("\n");
     const groups: Array<ReturnType<typeof hunks>> = [];
     for (const hunk of hunks(a, b)) {
       const last = groups[groups.length - 1];

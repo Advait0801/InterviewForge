@@ -1,4 +1,5 @@
 """Grading a finished AI-assisted coding round (D-083)."""
+import asyncio
 from typing import List
 
 from fastapi import APIRouter, HTTPException
@@ -6,8 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.schemas import CodingRoundGrades, documented
 from app.api.streaming import llm_error
-from app.interview.coding_round import Message, UnusableGrades, from_candidate, grade_prompt, read_grades
-from app.llm.chains import coding_round_grade_chain, invoke_with_fallback
+from app.interview.coding_round import Message, UnusableGrades, chat_prompt, from_candidate, quality_prompt, read_communication, read_quality
+from app.llm.chains import coding_round_chat_chain, coding_round_quality_chain, invoke_with_fallback
 
 router = APIRouter(prefix="/api/coding-round", tags=["coding-round"])
 
@@ -39,10 +40,21 @@ async def grade(req: CodingRoundGradeRequest):
     quality = bool(req.diff.strip())
     if not quality and not from_candidate(req.chat):
         raise HTTPException(status_code=400, detail="There is nothing to grade")
-    payload = grade_prompt(req.project_title, [(p.title, p.brief) for p in req.parts], req.diff, req.chat)
+    parts = [(p.title, p.brief) for p in req.parts]
+
+    async def grade_change():
+        return read_quality(await invoke_with_fallback(coding_round_quality_chain, quality_prompt(req.project_title, parts, req.diff)))
+
+    async def grade_chat():
+        return read_communication(await invoke_with_fallback(coding_round_chat_chain, chat_prompt(req.project_title, parts, req.chat)), req.chat)
+
+    async def nothing():
+        return None
+
     try:
-        raw = await invoke_with_fallback(coding_round_grade_chain, payload)
-        return read_grades(raw, quality=quality, chat=req.chat)
+        # Two calls, so nothing written in the chat can argue for the code, or the other way round.
+        change, chat = await asyncio.gather(grade_change() if quality else nothing(), grade_chat() if from_candidate(req.chat) else nothing())
+        return {"quality": change, "communication": chat}
     except UnusableGrades as exc:
         raise HTTPException(status_code=503, detail=f"LLM unavailable: incomplete output ({exc})")
     except Exception as exc:

@@ -660,20 +660,29 @@ def coding_assistant_chain(provider: Optional[str] = None):
     return prompt | _get_llm(provider) | StrOutputParser()
 
 
-def coding_round_grade_chain(provider: Optional[str] = None):
-    """Grade a finished coding round's change and chat against a fixed rubric (D-083).
-
-    Inputs: system (the whole system message, without the format), material (the human message)
-    Output: CodingRoundGradesOutput. Temperature 0, because the same round should get the same grade.
-    """
-    from app.interview.coding_round import CodingRoundGradesOutput
-
-    parser = JsonOutputParser(pydantic_object=CodingRoundGradesOutput)
+def _coding_round_chain(output: type[BaseModel], provider: Optional[str]):
+    """Inputs: system (the whole system message, without the format), material (the human message).
+    Temperature 0, because the same round should get the same grade."""
+    parser = JsonOutputParser(pydantic_object=output)
     prompt = ChatPromptTemplate.from_messages([
         ("system", "{system}\n\nReturn valid JSON only.\n{format_instructions}"),
         ("human", "{material}"),
     ]).partial(format_instructions=parser.get_format_instructions())
     return prompt | _get_llm(provider, temperature=0) | parser
+
+
+def coding_round_quality_chain(provider: Optional[str] = None):
+    """Grade a finished coding round's change against a fixed scale (D-083)."""
+    from app.interview.coding_round import QualityOutput
+
+    return _coding_round_chain(QualityOutput, provider)
+
+
+def coding_round_chat_chain(provider: Optional[str] = None):
+    """Label each of the candidate's messages, with quotes; the points are worked out from them by rule (D-083)."""
+    from app.interview.coding_round import ChatLabels
+
+    return _coding_round_chain(ChatLabels, provider)
 
 
 class InterviewReportOutput(BaseModel):

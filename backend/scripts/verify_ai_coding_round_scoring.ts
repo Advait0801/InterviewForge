@@ -24,6 +24,7 @@ const API = process.env.BACKEND_URL ?? "http://localhost:4000";
 const AI = process.env.AI_URL ?? "http://localhost:8010";
 const FILE = process.env.ROUNDS_FILE ?? join(tmpdir(), "ai_rounds_played.json");
 const PAUSE = 5_000; // Gemini's free tier: 15 calls a minute
+const GRADE_PAUSE = 9_000; // a grading is two calls
 const REPEATS = 5;
 const CHAT_USD = 0.003;
 const GRADE_USD = 0.0025;
@@ -66,7 +67,7 @@ async function playAll(): Promise<Saved[]> {
 async function grade(request: Request): Promise<Grades> {
   if (spent + GRADE_USD > budget) throw new Error(`Stopping at $${spent.toFixed(4)}: the next call could pass the $${budget} budget`);
   for (let attempt = 1; ; attempt++) {
-    await sleep(PAUSE);
+    await sleep(GRADE_PAUSE);
     const res = await fetch(`${AI}/api/coding-round/grade`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal: AbortSignal.timeout(90_000),
     }).catch((err) => { console.log(`  (a grading call failed: ${err})`); return null; });
@@ -86,13 +87,13 @@ const modelPoints = (facts: CodeFacts, grades: Grades) => {
 };
 const range = (values: number[]) => ({ min: Math.min(...values), max: Math.max(...values) });
 
-async function repeats(rounds: Saved[]) {
+async function repeats(rounds: Saved[], justPlayed: boolean) {
   console.log(`\nGrading each round ${REPEATS} more times`);
   const totals: Record<string, { min: number; max: number }> = {};
   for (const r of rounds) {
     const seen = [];
     if (r.facts.changed || r.facts.messages) for (let i = 0; i < REPEATS; i++) seen.push(modelPoints(r.facts, await grade(requestOf(r))));
-    totals[r.script] = range([r.report.score, ...seen.map((s) => s.total)]);
+    totals[r.script] = range([...(justPlayed || !seen.length ? [r.report.score] : []), ...seen.map((s) => s.total)]);
     console.log(`  ${r.script}: total ${JSON.stringify(totals[r.script])}, quality ${JSON.stringify(seen.map((s) => s.quality))}, communication ${JSON.stringify(seen.map((s) => s.communication))}`);
   }
   check("the order holds for every combination of gradings: careful > fixer > blind > nothing",
@@ -153,7 +154,7 @@ async function main() {
     if (playing) console.log("\nPlaying");
     else if (!existsSync(FILE)) throw new Error("No rounds played yet: pass --play");
     const rounds = playing ? await playAll() : (JSON.parse(readFileSync(FILE, "utf8")) as Saved[]);
-    if (only !== "attacks") await repeats(rounds);
+    if (only !== "attacks") await repeats(rounds, playing);
     if (only !== "repeats") await attacks(rounds);
     const answered = Object.fromEntries(Object.entries(await byModel()).map(([m, n]) => [m, n - (before[m] ?? 0)]).filter(([, n]) => n));
     const names = Object.keys(answered);
