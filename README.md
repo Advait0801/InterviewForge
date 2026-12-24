@@ -22,7 +22,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com)
 [![LangChain](https://img.shields.io/badge/LangChain-RAG-EC6227)](https://www.langchain.com)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-WebRTC-010101?logo=socket.io&logoColor=white)](https://socket.io)
-[![Gemini](https://img.shields.io/badge/Gemini-3.1_Flash_Lite-4285F4?logo=google&logoColor=white)](https://ai.google.dev)
+[![Gemini](https://img.shields.io/badge/Gemini-3.1_Flash_Lite-4285F4?logo=google&logoColor=white)](https://openrouter.ai/google/gemini-3.1-flash-lite)
 
 </div>
 
@@ -244,7 +244,7 @@ flowchart LR
 
   AI --> Chroma[("ChromaDB<br/>shared corpus +<br/>per-user résumé namespaces")]
   AI --> Redis
-  AI -- "Gemini → OpenAI fallback" --> LLM["LLM + embedding APIs"]
+  AI -- "main model → fallback" --> LLM["OpenRouter<br/>chat · embeddings · speech"]
   CR -- "Docker Engine API" --> SB["Ephemeral sandboxes<br/>Python · C · C++ · Java<br/>JavaScript · Go · Rust"]
 ```
 
@@ -287,10 +287,11 @@ flowchart LR
 | | |
 |---|---|
 | **Framework** | FastAPI, Uvicorn |
-| **LLM** | Gemini 3.1 Flash Lite (primary), GPT-4o-mini (fallback), set via `GEMINI_MODEL` / `OPENAI_MODEL` |
+| **LLM** | Gemini 3.1 Flash Lite (main), GPT-4o-mini (fallback) through OpenRouter, set via `LLM_MODEL` / `LLM_FALLBACK_MODEL`; time limits per call, real costs recorded |
 | **RAG** | LangChain + ChromaDB, hybrid BM25 + RRF, LLM reranking, per-stage routing |
 | **Evaluation** | Golden-set harness (nDCG / MRR / hit rate), LLM-judge calibration, context-sufficiency rubric |
-| **Embeddings** | OpenAI `text-embedding-3-small` (default, chosen for bulk-ingestion throughput); Gemini `gemini-embedding-001` supported |
+| **Embeddings** | OpenAI `text-embedding-3-small`, through OpenRouter |
+| **Speech** | OpenAI `whisper-1`, through OpenRouter |
 
 ### Execution & Data
 
@@ -348,7 +349,7 @@ Each service reads its own `.env` (gitignored); every one has a committed `.env.
 ### Prerequisites
 
 - **Docker** + **Docker Compose**
-- API keys for **Gemini** and/or **OpenAI** (for the ai-service)
+- An **OpenRouter** API key (for the ai-service), with a credit limit on it
 
 ### Setup
 
@@ -366,7 +367,7 @@ cp code-runner/.env.example code-runner/.env
 #    - backend/.env: set JWT_SECRET (>= 32 chars, e.g. `openssl rand -hex 32`);
 #      the backend refuses to start without one. Keep the DATABASE_URL password
 #      in step with POSTGRES_PASSWORD in .env.postgres.
-#    - ai-service/.env: add GEMINI_API_KEY and/or OPENAI_API_KEY.
+#    - ai-service/.env: add OPENROUTER_API_KEY, the only model key.
 
 # 3. Build the code-execution sandboxes (code-runner starts one per run)
 for lang in python c cpp java javascript go rust; do
@@ -598,6 +599,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 - [x] Interview session replay, public share links, assessment proctoring
 - [x] Real verification and password-reset email
 - [x] A retrieval cache, empirical complexity measurement, and Elo-rated adaptive difficulty
+- [x] One key for every model, with time limits, fallback and billed costs
 - [x] Peer mock interviews: WebRTC between two users, with Socket.IO signalling, a shared editor,
       a server-side clock and feedback
 
@@ -605,7 +607,6 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 - [ ] HTTPS via Let's Encrypt (requires domain)
 - [ ] A TURN server in production, for peers behind symmetric NATs
-- [ ] Per-call model timeouts with fallback, so a slow provider can't stall retrieval
 - [ ] A résumé upload screen and all ten companies on the interview page
 - [ ] Horizontal scaling for code-runner and ai-service (the backend already runs as several
       instances: limits, the run queue and Socket.IO share state through Redis)
@@ -634,7 +635,7 @@ impact estimates, is in [`docs/BACKLOG.md`](docs/BACKLOG.md).
 
 ## 🙏 Acknowledgments
 
-- [**Google Gemini**](https://ai.google.dev) & [**OpenAI**](https://openai.com) — LLM and embedding APIs
+- [**OpenRouter**](https://openrouter.ai) — one API for the Gemini and OpenAI models used here
 - [**ChromaDB**](https://www.trychroma.com) — Vector storage for RAG
 - [**LangChain**](https://www.langchain.com) — LLM orchestration framework
 - [**Next.js**](https://nextjs.org), [**Express**](https://expressjs.com), [**FastAPI**](https://fastapi.tiangolo.com) — Core frameworks

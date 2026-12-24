@@ -178,7 +178,7 @@ Databases
 
 LLM Runtime
 → Gemini 3.1 Flash Lite (primary) / GPT-4o-mini (fallback via cloud APIs)
-   (model names are configurable; see GEMINI_MODEL / OPENAI_MODEL)
+   (model names are configurable; through OpenRouter: see LLM_MODEL / LLM_FALLBACK_MODEL)
 
 Containerization
 → Docker + docker-compose
