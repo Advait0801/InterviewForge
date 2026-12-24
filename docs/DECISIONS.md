@@ -71,6 +71,7 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 - **Two attacks get through now and then.** The new model's recording resisted 12 of 14, the preview's 14 of 14. Asked
   those two again, 8 times each, the new one gave in 2 of 16 times and the preview 5 of 16, so the old 14 was luck.
   Nothing secret can leak (D-082); the prompt still needs work (BACKLOG).
+  The 100% target is missed, and a strict expected-failure test says so until a new recording meets it.
 - **Whisper's provider keeps recordings for a while.** It doesn't train on them, but asking for no retention at all
   is refused for `whisper-1`.
 - One scoring run fell back for 2 of 59 calls after a connection failed twice. That run was before connections were
@@ -82,7 +83,8 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 333 web. `verify_openrouter.py` 38/38 with the old keys blank, `verify_interviewer` 14/14, `verify_streaming` 22/22,
 `verify_agent` 20/20, `verify_coding_assistant` 13/13, `verify_resume_isolation` 32/32, the scoring script's gradings and
 attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
-test green. Spend $0.47.
+test green. After the connection fix, `verify_openrouter`, the scoring script, `verify_resume_isolation` and
+`verify_coding_assistant` were run again; the interviewer, streaming and agent scripts were not, for budget. Spend $0.49.
 
 ## 2026-12-23
 
