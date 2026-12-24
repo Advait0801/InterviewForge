@@ -93,6 +93,15 @@ else
   fail "backend: ai_round_projects missing or don't load in the image"
 fi
 
+# Reading JavaScript for the grader needs its parser at runtime, not only in the tests (D-085).
+if docker run --rm --entrypoint node "$(img backend)" -e "
+    const { withoutProse } = require('/app/dist/services/without-prose');
+    process.exit(withoutProse('x = {} / 2 // some words', 'javascript') === 'x = {} / 2 // [comment: 2 words]' ? 0 : 1);" >/dev/null 2>&1; then
+  pass "backend: JavaScript changes are read by the parser"
+else
+  fail "backend: the JavaScript parser is missing from the image"
+fi
+
 # Every language's harness must be generatable inside the image. The Python and
 # JavaScript ones are files tsc doesn't copy; the image shipped without them, so
 # every Python run would have failed in production, and /health never noticed.

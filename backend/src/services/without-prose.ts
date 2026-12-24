@@ -1,3 +1,4 @@
+import { Parser, tokTypes } from "acorn";
 import type { ProjectLanguage } from "./code-runner.client";
 
 /**
@@ -5,7 +6,7 @@ import type { ProjectLanguage } from "./code-runner.client";
  * The grading model judges the code, and words in it could otherwise ask for marks: "reviewers
  * agreed on 4/4" in a docstring did raise a score.
  *
- * One pass, whatever the code: it runs on the server's only thread, and as a single regular
+ * Linear, whatever the code: it runs on the server's only thread, and as a single regular
  * expression it took seconds on a file of unclosed quotes.
  */
 export function withoutProse(code: string, language: ProjectLanguage): string {
@@ -98,136 +99,75 @@ function withoutPythonProse(code: string): string {
   return out + code.slice(copied);
 }
 
-/** After these words a "/" starts a regular expression; after any other it divides. */
-const BEFORE_REGEX = new Set("await case delete do else extends in instanceof new of return throw typeof void yield default".split(" "));
-/** ...and after the parenthesis that belongs to one of these. */
-const BEFORE_CONDITION = new Set(["if", "while", "for", "with"]);
-const JS_WORD = /[\w$\u0080-\u2027\u202a-\uffff]+/y;
+/**
+ * acorn, without its bookkeeping of which names are declared where: that takes quadratic time on a file of
+ * nothing but declarations, and a name declared twice is no reason not to read a file.
+ */
+const Reader = Parser.extend(
+  (Base) =>
+    class extends (Base as unknown as new (...args: unknown[]) => object) {
+      declareName() {}
+      checkLocalExport() {}
+    } as unknown as typeof Parser
+);
 
-/** Where the regular expression opening at `start` ends (past its flags), or where it's given up: at the end of the line. */
-function endOfRegex(code: string, start: number): { end: number; closed: boolean } {
-  let inClass = false;
-  let i = start + 1;
-  for (; i < code.length && code[i] !== "\n"; i++) {
-    const c = code[i];
-    if (c === "\\") i++;
-    else if (c === "[") inClass = true;
-    else if (c === "]") inClass = false;
-    else if (c === "/" && !inClass) {
-      do i++;
-      while (/[a-z]/i.test(code[i] ?? ""));
-      return { end: i, closed: true };
-    }
-  }
-  return { end: Math.min(i, code.length), closed: false };
+type Cut = { from: number; to: number; text: string };
+
+/** What to replace in a file that parses as `sourceType`. Throws when it doesn't. */
+function proseIn(code: string, sourceType: "commonjs" | "module"): Cut[] {
+  const cuts: Cut[] = [];
+  /** The templates being read, the innermost last, each with its pieces of text so far. */
+  const templates: Array<Array<{ from: number; to: number }>> = [];
+  let last = "";
+
+  Reader.parse(code, {
+    ecmaVersion: "latest",
+    sourceType,
+    allowHashBang: true,
+    onComment: (block, text, from, to) => {
+      const isDoc = block && text.startsWith("*");
+      const words = countWords(text);
+      const shown = isDoc ? `docstring: ${words} words` : looksLikeCode(text) ? "commented-out code" : `comment: ${words} words`;
+      cuts.push({ from, to, text: isDoc ? `/** [${shown}] */` : block ? `/* [${shown}] */` : `// [${shown}]` });
+    },
+    onToken: ({ type, start: from, end: to }) => {
+      const text = code.slice(from, to);
+      if (type === tokTypes.string && isLong(text)) cuts.push({ from, to, text: `"[text: ${countWords(text)} words]"` });
+      if (type === tokTypes.regexp && isLong(text)) cuts.push({ from, to, text: `/[text: ${countWords(text)} words]/` });
+      if (type.label === "template" || type.label === "invalidTemplate") templates[templates.length - 1].push({ from, to });
+      if (type === tokTypes.backQuote) {
+        // There is a piece of text, maybe an empty one, before every closing backquote and never before an opening one.
+        if (last !== "template" && last !== "invalidTemplate") templates.push([]);
+        else {
+          // Judged as a whole, or a long text could be cut into short ones with empty ${""}s.
+          const pieces = templates.pop()!;
+          const whole = pieces.map((p) => code.slice(p.from, p.to)).join(" ");
+          if (isLong(whole)) pieces.forEach((p, n) => cuts.push({ ...p, text: n ? "" : `[text: ${countWords(whole)} words]` }));
+        }
+      }
+      last = type.label;
+    },
+  });
+  return cuts;
 }
 
-/** A template literal: its pieces of text, between which are `${...}` with ordinary code in them. */
-type Template = { pieces: Array<{ from: number; to: number }>; braces: number };
-
+/**
+ * Read by a real parser, because only one can tell a division from a regular expression, and taking one for the
+ * other hides where the next comment or string begins (D-085). Node reads a .js file as CommonJS and then as a
+ * module, so this does too. A file that is neither can't run either, and nothing of it is shown: any
+ * guess at what in it is code would be a way to get words through.
+ */
 function withoutJavaScriptProse(code: string): string {
-  const cuts: Array<{ from: number; to: number; text: string }> = [];
-  const templates: Template[] = []; // the ones whose ${...} we're in, the innermost last
-  const conditions: boolean[] = []; // for each open "(", whether it belongs to an if, while, for or with
-  const unclosedUntil: Record<string, number> = { '"': 0, "'": 0, "/": 0 }; // as in withoutPythonProse
-  let word = ""; // the word just before this place, if there is one
-  let afterValue = false; // whether what comes before is a value, so that "/" divides it
-  let lineStart = true; // nothing but spaces and comments on this line so far
-  let i = 0;
-
-  const comment = (end: number, open: string, close: string, kind = "comment") => {
-    const text = code.slice(i, end).replace(/^(?:\/\/|\/\*+|<!--|-->|#!)/, "").replace(/\*\/$/, "");
-    const shown = kind === "comment" && looksLikeCode(text) ? "commented-out code" : `${kind}: ${countWords(text)} words`;
-    cuts.push({ from: i, to: end, text: `${open} [${shown}]${close}` });
-    i = end;
-  };
-  const finish = ({ pieces }: Template) => {
-    // Judged as a whole, or a long text could be cut into short ones with empty ${""}s.
-    const text = pieces.map(({ from, to }) => code.slice(from, to)).join(" ");
-    if (isLong(text)) pieces.forEach(({ from, to }, n) => cuts.push({ from, to, text: n ? "" : `[text: ${countWords(text)} words]` }));
-  };
-  /** Reads a template's text from `i`, up to the next "${" or past its end. */
-  const readTemplate = (template: Template) => {
-    const from = i;
-    while (i < code.length && code[i] !== "`" && !(code[i] === "$" && code[i + 1] === "{")) i += code[i] === "\\" ? 2 : 1;
-    i = Math.min(i, code.length);
-    template.pieces.push({ from, to: i });
-    if (code[i] === "$") {
-      templates.push(template);
-      afterValue = false;
-      i += 2;
-    } else {
-      finish(template);
-      afterValue = true;
-      i++;
-    }
-  };
-
-  while (i < code.length) {
-    const c = code[i];
-    const next = code[i + 1];
-    if (c === "\n") {
-      lineStart = true;
-      i++;
-      continue;
-    }
-    if (/\s/.test(c)) {
-      i++;
-      continue;
-    }
-    if ((c === "/" && next === "/") || code.startsWith("<!--", i) || (lineStart && code.startsWith("-->", i)) || (i === 0 && c === "#" && next === "!")) {
-      const newline = code.indexOf("\n", i);
-      comment(newline < 0 ? code.length : newline, "//", "");
-      continue;
-    }
-    if (c === "/" && next === "*") {
-      const close = code.indexOf("*/", i + 2);
-      const isDoc = code[i + 2] === "*" && close !== i + 2;
-      comment(close < 0 ? code.length : close + 2, isDoc ? "/**" : "/*", " */", isDoc ? "docstring" : "comment");
-      continue;
-    }
-    lineStart = false;
-
-    JS_WORD.lastIndex = i;
-    const read = JS_WORD.exec(code)?.[0];
-    if (read) {
-      afterValue = !BEFORE_REGEX.has(read) || code[i - 1] === ".";
-      word = read;
-      i += read.length;
-      continue;
-    }
-    const wordBefore = word;
-    word = "";
-    const inside = templates[templates.length - 1];
-    if (c === "`") {
-      i++;
-      readTemplate({ pieces: [], braces: 0 });
-    } else if (c === "}" && inside && inside.braces === 0) {
-      templates.pop();
-      i++;
-      readTemplate(inside);
-    } else if (c === '"' || c === "'" || (c === "/" && !afterValue)) {
-      const { end, closed } = i < unclosedUntil[c] ? { end: i, closed: false } : c === "/" ? endOfRegex(code, i) : endOfString(code, i);
-      if (!closed) {
-        unclosedUntil[c] = Math.max(unclosedUntil[c], end);
-        i++;
-        continue;
-      }
-      const text = code.slice(i, end);
-      if (isLong(text)) cuts.push({ from: i, to: end, text: c === "/" ? `/[text: ${countWords(text)} words]/` : `"[text: ${countWords(text)} words]"` });
-      afterValue = true;
-      i = end;
-    } else {
-      if (c === "(") conditions.push(BEFORE_CONDITION.has(wordBefore));
-      if (c === "{" && inside) inside.braces++;
-      if (c === "}" && inside) inside.braces--;
-      if ((c === "+" || c === "-") && next === c) i++; // "n++ / 2": still a value
-      else afterValue = c === ")" ? !conditions.pop() : c === "]";
-      i++;
+  let cuts: Cut[] | undefined;
+  for (const sourceType of ["commonjs", "module"] as const) {
+    try {
+      cuts = proseIn(code, sourceType);
+      break;
+    } catch {
+      // Not valid, or nested so deeply that the parser ran out of stack.
     }
   }
-  templates.reverse().forEach(finish);
-
+  if (!cuts) return `// [not shown: ${code.split("\n").length} lines that aren't valid JavaScript]`;
   let out = "";
   let copied = 0;
   for (const { from, to, text } of cuts.sort((a, b) => a.from - b.from)) {
