@@ -86,8 +86,8 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 `verify_agent` 20/20, `verify_coding_assistant` 13/13, `verify_resume_isolation` 32/32, the scoring script's gradings and
 attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
 test green. `verify_openrouter`, the scoring
-script and `verify_resume_isolation` ran before the assistant's prompt change, which none of them checks; the other four
-live scripts ran after it. Spend $0.72 of a cap raised to $0.75.
+script and `verify_resume_isolation` ran before the assistant's prompt change; the other four live scripts
+ran after it. Only the scoring script's played rounds use that prompt, and they weren't played again. Spend $0.72 of a cap raised to $0.75.
 
 ## 2026-12-23
 
