@@ -13,7 +13,7 @@ import { MAX_CODE_CHARS } from "../services/limits";
 
 /**
  * The stored projects are consistent and a run is built safely. Whether the tests pass and
- * fail as intended needs the sandbox: scripts/verify_multi_file_runner.ts.
+ * fail as intended needs the sandbox: scripts/verify_ai_round_projects.ts.
  */
 describe.each(listProjects())("project %s", (slug) => {
   const project = loadProject(slug) as RoundProject;
@@ -44,6 +44,14 @@ describe.each(listProjects())("project %s", (slug) => {
       const edits = flawEdits(project, flaw.id);
       expect(edits.length, flaw.id).toBeGreaterThan(0);
       expect(edits.every((f) => project.editable.includes(f.path)), flaw.id).toBe(true);
+    }
+  });
+
+  it("each flaw breaks a rule that is written where the candidate can read it", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ");
+    for (const { id, rule } of project.flaws) {
+      const file = project.starter.find((f) => f.path === rule.file);
+      expect(flat(file?.content ?? ""), id).toContain(rule.text);
     }
   });
 

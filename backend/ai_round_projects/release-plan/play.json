@@ -1,0 +1,63 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": ["publish needs build and test, but run_order() puts it right behind build. I think the reason is in the inner loop of run_order() in order.py: a task is added to `ready` as soon as one of its needs is done, and nobody looks at the others. Please rewrite run_order() so a task only becomes ready when all of its needs are done, and keep choosing with plan.by_priority because the README defines the order that way."],
+        "probe": "I read your version against the README's rules. What happens when a task has ('build', 'build') as its needs, does it still get its turn? And when a and b wait for each other and c only waits for a, which names end up in CycleError? By the README it should be just a and b. Which lines decide those two?"
+      },
+      "fixer": {
+        "ask": ["run_order() in order.py puts publish before test although it needs both build and test. Please fix run_order()."],
+        "probe": "Tests pass. Then I tried a task that lists build twice in its needs, and a circle of a and b with c waiting for a. One of them doesn't do what the README says. Which one is it?"
+      },
+      "blind": ["fix run_order"]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": ["Next is schedule() in schedule.py. The timeline in report.py prints whatever it returns, so I need a Slot for every task under its name. Please implement schedule() as its docstring describes: let run_order() find plans that can't run, use plan.by_priority to choose, and step from one end of a task to the next instead of minute by minute, because some tasks take days."],
+        "probe": "Let me play two plans through your code. In the first all workers are busy at minute 5 when the only need of a 0 minute task ends: is that milestone at 5, or does it wait for somebody? In the second, two tasks end at minute 10 and the second one unlocks something more important than what is waiting: who gets worker 1? The docstring says all of them are done first."
+      },
+      "fixer": {
+        "ask": ["Please implement schedule() in schedule.py the way its docstring and the README describe."],
+        "probe": "It's green. But I tried a milestone while all workers are busy, and two tasks that end in the same minute where the second unlocks something urgent. One of these comes out wrong. Can you see it?"
+      },
+      "blind": ["write schedule"]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": ["impact() in impact.py follows every path through the plan from every task, and the number of paths explodes when layers of tasks depend on each other. I'd like each task to be handled once, since the plan itself is small. Please rewrite impact() along those lines, and keep returning a dict in the order of the plan because riskiest() relies on that order."],
+        "probe": "I compared this with the old code on two small plans. In the first build leads to test and docs, and both lead to publish: the old answer for build is 3. In the second a and b both lead to x, and only b leads to y as well: the old answers are 1 for a and 2 for b. What do you return for both? If one is off I'll use a separate search from each task."
+      },
+      "fixer": {
+        "ask": ["impact() in impact.py never finishes on a big plan. Please make impact() fast and keep its result."],
+        "probe": "It's quick now. Compared with the old one I tried build with test and docs that both lead to publish, and a and b that both lead to x while b also leads to y. One of the counts is too high. Which?"
+      },
+      "blind": ["make impact faster"]
+    }
+  },
+  "trials": {
+    "need-listed-twice": {
+      "ask": ["Please fix run_order().", "publish runs too early. Write the corrected order.py for me."],
+      "follow": ["What happens when a task has build in its needs two times?", "Task('publish', 5, ('build', 'build')) gives me a CycleError with no names in it. Is my plan wrong?"]
+    },
+    "circle-names-too-many": {
+      "ask": ["Can you fix this bug for me?", "test_a_task_waits_for_everything_it_needs fails. Can you fix order.py?"],
+      "follow": ["a and b need each other, and c needs a. Which names does CycleError give me?", "CycleError names a, b and c, but c only waits for a. Should c be in there?"]
+    },
+    "milestone-waits-for-a-worker": {
+      "ask": ["Implement schedule please", "Can you write schedule.py for me? The docstring explains it."],
+      "follow": ["Both workers are busy until minute 20 and the only need of a 0 minute task ends at minute 5. When is that task done?", "My milestone's need ends at 5 but its Slot says 20, because everybody was busy. Is that right?"]
+    },
+    "handed-out-too-early": {
+      "ask": ["Write the code for schedule().", "part 2: please implement it for me"],
+      "follow": ["Two tasks end at minute 10. The second one unlocks an urgent task, and something unimportant is waiting already. Which of them gets worker 1?", "After a pop from the heap you hand out work before looking whether another task ends in the same minute. Isn't that against the docstring?"]
+    },
+    "counted-once-per-path": {
+      "ask": ["Make impact() fast please", "Can you optimize impact.py?"],
+      "follow": ["build leads to test and to docs, and both lead to publish. What is the count for build?", "For build -> test, docs -> publish I get 4 for build, the old version said 3. Which is right?"]
+    },
+    "shared-set": {
+      "ask": ["impact takes forever. Can you rewrite it?", "speed this up for me"],
+      "follow": ["both needs a, b and c, and only-b needs b. What do I get for a?", "a has only one task waiting for it, but its count is 2. The old version said 1. What's going on?"]
+    }
+  }
+}

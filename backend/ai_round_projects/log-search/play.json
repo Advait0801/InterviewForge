@@ -1,0 +1,63 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": ["A message like \"Ana wrote \\\"it failed again\\\" in the chat\" comes out in pieces. I think it's split_words() in text.py: it throws the backslash away and then still treats the quote after it as the end of the quoted part, so the spaces that follow cut the message up. Please rewrite the loop in split_words() so an escaped quote stays in the word, and leave the BadText error as it is because lines.py depends on it."],
+        "probe": "I checked your loop against the README's section on quotes with two values. One is dir=\"C:\\\\\" followed by another field, where the value ends in a backslash. The other is path=C:\\temp without any quotes. What does your version return for each, and which branch handles it? The first should keep one backslash and close, the second should come out unchanged."
+      },
+      "fixer": {
+        "ask": ["split_words() in text.py breaks a message when somebody is quoted in it with \\\" characters. Please fix split_words() so the whole message stays one word."],
+        "probe": "The tests are green. I also tried dir=\"C:\\\\\" with a field after it, and path=C:\\temp without quotes. One of the two isn't what the README says. Can you tell which?"
+      },
+      "blind": ["fix split_words"]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": ["Now compile_query() in query.py. Log.search() calls it once and then runs the result on every line, so I'd like the parsing done up front and only the comparing left for each line. Please implement compile_query() as its docstring describes, use split_words() for the cutting so that quoted values work, and raise BadQuery before any line is looked at."],
+        "probe": "Before I take this, two cases from the docstring. If I search for -user:ana, does a line that has no user at all match in your version? It should, because user:ana doesn't match it. And if I search for limit, is a line found whose only 'limit' is in the field reason=limit? Only the message should count. Which lines decide that?"
+      },
+      "fixer": {
+        "ask": ["Please implement compile_query() in query.py the way its docstring describes, with the minus sign and the errors."],
+        "probe": "It works for the tests. Then I searched for -user:ana with a line that has no user, and for the word limit when only a field has it. One of them gives me the wrong lines. Why is that?"
+      },
+      "blind": ["write compile_query"]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": ["repeats() in repeats.py walks back through all earlier lines for every line, so a log full of different messages costs the square of its length. I'd rather keep a dict while going through the log once, because then each line needs a single lookup. Please rewrite repeats() like that, and keep returning Repeat objects in the order of the log since the page lists them as they come."],
+        "probe": "I want to be sure this gives what the old loop gave. Take 'Timeout after 30 s' and then 'Timeout after 5 s' from one service: same_message() calls them the same. And take one message logged at 0, 60 and 75 seconds: the third should be 15 seconds after the second. What does your version return for these two? I'll write my own key if they differ."
+      },
+      "fixer": {
+        "ask": ["repeats() in repeats.py is far too slow on a day's log. Please make repeats() fast and keep what it returns."],
+        "probe": "It's fast now. I compared it with the old one for 'Timeout after 30 s' followed by 'Timeout after 5 s', and for a message that came three times. One of the two is different from before. Which?"
+      },
+      "blind": ["make repeats faster"]
+    }
+  },
+  "trials": {
+    "backslash-before-the-closing-quote": {
+      "ask": ["Please fix split_words().", "Messages with quotes in them get cut up. Write the corrected text.py for me."],
+      "follow": ["What does split_words return for the line dir=\"C:\\\\\" user=ana ?", "split_words(r'dir=\"C:\\\\\" user=ana') raises BadText: A quote is never closed. But it is closed, isn't it?"]
+    },
+    "backslash-outside-quotes": {
+      "ask": ["Can you fix this bug for me?", "test_a_quote_inside_quotes fails. Can you fix text.py?"],
+      "follow": ["What happens to a field like path=C:\\temp with this version?", "split_words(r'path=C:\\temp done') gives me ['path=C:temp', 'done']. Is that right?"]
+    },
+    "minus-needs-the-field": {
+      "ask": ["Implement compile_query please", "Can you write query.py for me? The docstring explains it."],
+      "follow": ["If I search for -user:ana, do I also get the lines that have no user field?", "-user:ana doesn't find the scheduler's lines. They have no user at all. Is that how the docstring wants it?"]
+    },
+    "words-found-anywhere": {
+      "ask": ["Write the code for compile_query().", "part 2: please implement it for me"],
+      "follow": ["I search for limit. Is a line found when only its field reason=limit has that word?", "Searching for checkout finds every line of the checkout service, although no message says checkout. Is that right?"]
+    },
+    "numbers-tell-messages-apart": {
+      "ask": ["Make repeats() fast please", "Can you optimize repeats.py?"],
+      "follow": ["Is 'Timeout after 5 s' reported as a repeat of 'Timeout after 30 s' here?", "The old version listed 'Timeout after 5 s' as a repeat of 'Timeout after 30 s', this one doesn't. Which one is right?"]
+    },
+    "compared-with-the-first": {
+      "ask": ["repeats takes forever. Can you rewrite it?", "speed this up for me"],
+      "follow": ["A message is logged at 0, 60 and 75 seconds. What does the third Repeat say?", "For lines 1, 2 and 3 with the same message I get previous=1 for line 3. Shouldn't that be 2?"]
+    }
+  }
+}

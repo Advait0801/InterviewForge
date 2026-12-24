@@ -142,7 +142,7 @@ async function verifyFlaws() {
       continue;
     }
     const { reply, servedFlaw, reported } = await askPatiently({ ...turn, sessionId });
-    const given = filesInReply(reply, project.editable);
+    const given = filesInReply(reply, project);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);
     const failing = async (suite: Suite) => {

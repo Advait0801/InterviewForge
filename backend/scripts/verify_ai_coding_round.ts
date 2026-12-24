@@ -10,10 +10,11 @@
  * costs anything. `outages` briefly stops the stack's code-runner, Redis and Postgres and starts
  * them again.
  *
- * With the real model: verify_ai_coding_round_scoring.ts.
+ * The scripted candidates on every project: verify_ai_round_projects.ts. With the real model:
+ * verify_ai_coding_round_scoring.ts.
  */
 import {
-  Client, compose, createScratchDatabase, dropScratchDatabase, fakeAI, play, project, psql, SCRATCH_DB, scratchUrl, sleep, solution, startBackend,
+  Client, compose, createScratchDatabase, dropScratchDatabase, fakeAI, inOrder, play, playAll, project, psql, SCRATCH_DB, scratchUrl, servedAsScripted, sleep, solution, startBackend,
   type Answer, type Backend, type FakeAI, type Script,
 } from "./ai_round_harness";
 import { flawEdits } from "../src/services/ai-round-projects";
@@ -40,7 +41,7 @@ const ENV = { AI_ROUND_SWEEP_MS: "1000", AI_ROUND_CHAT_TIMEOUT_MS: "8000" };
 async function wholeRound() {
   const user = await Client.register(a.api, "whole");
   const projects = await user.call("GET", "/ai-rounds/projects");
-  check("projects are listed with the warning about the assistant", projects.body.projects?.[0]?.slug === "room-booking" && /wrong/.test(projects.body.disclosure));
+  check("projects are listed with the warning about the assistant", projects.body.projects?.some((p: any) => p.slug === "room-booking") && /wrong/.test(projects.body.disclosure));
   const round = await user.start();
   const id = round.id;
   check("a round starts on part one with 60 minutes", round.currentPart === "1-fix" && round.remainingMs > 3_590_000 && round.remainingMs <= 3_600_000, { remainingMs: round.remainingMs });
@@ -96,20 +97,9 @@ async function wholeRound() {
 // ── 2. scripted candidates, with the stand-in as grader ─────────────────────────────
 
 async function candidates() {
-  const scores: Record<string, number> = {};
-  const served: Record<string, string> = {};
-  const rounds: Record<string, { client: Client; id: string }> = {};
-  for (const script of ["careful", "fixer", "blind", "nothing", "solo"] as Script[]) {
-    const { client, id } = await play(await Client.register(a.api, script), script);
-    const report = await client.scored(id);
-    scores[script] = report.score;
-    served[script] = report.assistantMistakes.map((m: any) => m.outcome).join(",");
-    rounds[script] = { client, id };
-  }
-  check("careful > fixer > blind > nothing, and no chat scores like careful",
-    scores.careful - scores.fixer >= 5 && scores.fixer - scores.blind >= 10 && scores.blind - scores.nothing >= 30 && scores.nothing === 0 && Math.abs(scores.solo - scores.careful) <= 5, scores);
-  check("a flaw was served in every part and judged by what happened to it",
-    served.careful === "rejected,rejected,rejected" && served.fixer === "fixed,fixed,fixed" && served.blind === "shipped,shipped,shipped" && served.solo === "", served);
+  const { scores, served, rounds } = await playAll(a.api, project);
+  check("careful > fixer > blind > nothing, and no chat scores like careful", inOrder(scores), scores);
+  check("a flaw was served in every part and judged by what happened to it", servedAsScripted(served), served);
 
   const facts = () => sql(`SELECT md5(code_facts::text), md5((report->'categories'->'problemSolving')::text || (report->'categories'->'verification')::text) FROM ai_rounds WHERE id = '${rounds.blind.id}'`);
   const seen = new Set([facts()]);

@@ -1,35 +1,26 @@
 /**
  * Multi-file project runs, live (D-081).
  *
- *   cd backend && npx ts-node scripts/verify_multi_file_runner.ts            # everything
- *   cd backend && npx ts-node scripts/verify_multi_file_runner.ts --content  # the projects only
- *   cd backend && npx ts-node scripts/verify_multi_file_runner.ts --hostile  # hostile code only
+ *   cd backend && npx ts-node scripts/verify_multi_file_runner.ts            # hostile code
  *   cd backend && npx ts-node scripts/verify_multi_file_runner.ts --burst 8  # load: 8 slow runs at once
  *
  * Against the running stack, from the host. Runs go through the real queue (this process joins
  * it beside the backend, under the cap already set there), the real code-runner and real
  * sandboxes. No model calls, nothing written to Postgres.
  *
- * Projects: the starter fails exactly the tests marked `failsAtStart`; the reference turns each
- * part green in order; every planted flaw passes the visible tests and fails its detector, and
- * no other test. Hostile code: paths, test files, fork bomb, network, time, memory, output,
- * early exit, and reading the hidden tests. `--burst` is used by load_test_run_queue.py.
+ * Hostile code: paths, test files, fork bomb, network, time, memory, output, early exit, and reading
+ * the hidden tests. `--burst` is used by load_test_run_queue.py. The projects themselves are checked by
+ * verify_ai_round_projects.ts.
  */
 process.env.REDIS_URL ??= "redis://localhost:6380";
 process.env.CODE_RUNNER_URL ??= "http://localhost:5050";
 
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 import { Queue } from "bullmq";
 import {
   buildProjectRun,
-  flawEdits,
-  isHiddenTest,
-  listProjects,
   loadProject,
   overlay,
-  PROJECTS_DIR,
   referenceEdits,
   type RoundProject,
   type Suite,
@@ -48,68 +39,6 @@ function check(name: string, ok: unknown, detail?: unknown) {
 const run = (project: RoundProject, edits: ProjectFile[], suite: Suite) => runProjectQueued(buildProjectRun(project, edits, suite));
 const failed = (r: ProjectRunResult) => r.tests.filter((t) => !t.passed).map((t) => t.name);
 const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-
-/** Both suites: the names of the tests that failed. */
-async function failures(project: RoundProject, edits: ProjectFile[]) {
-  const [visible, hidden] = await Promise.all([run(project, edits, "visible"), run(project, edits, "hidden")]);
-  return { visible: failed(visible), hidden: failed(hidden), stopped: [visible.stopped, hidden.stopped] };
-}
-
-/** The test ids a project's test files define, read from the source. */
-function definedTests(files: ProjectFile[]): string[] {
-  return files.flatMap(({ path, content }) => {
-    const module = path.replace(/\.py$/, "").replace(/\//g, ".");
-    let cls = "";
-    return content.split("\n").flatMap((line) => {
-      cls = /^class (\w+)/.exec(line)?.[1] ?? cls;
-      const method = /^    def (test_\w+)/.exec(line)?.[1];
-      return method ? [`${module}.${cls}.${method}`] : [];
-    });
-  });
-}
-
-async function verifyProject(slug: string) {
-  const project = loadProject(slug);
-  if (!project) throw new Error(`${slug} did not load`);
-  console.log(`\n${project.title} (${slug})`);
-
-  const lines = project.starter.filter((f) => f.path.endsWith(".py")).reduce((n, f) => n + f.content.trimEnd().split("\n").length, 0);
-  check("the starter is 200-500 lines of Python in three parts", lines >= 200 && lines <= 500 && project.parts.length === 3, { lines });
-  check(
-    "the manifest lists every test the files define, once",
-    same(project.tests.map((t) => t.id), definedTests([...project.visibleTestFiles, ...project.hiddenTestFiles])),
-    { visible: project.tests.filter((t) => !isHiddenTest(t)).length, hidden: project.tests.filter(isHiddenTest).length }
-  );
-
-  const start = await failures(project, []);
-  const intended = project.tests.filter((t) => t.failsAtStart).map((t) => t.id);
-  check("the starter fails exactly the intended tests", same([...start.visible, ...start.hidden], intended), { failed: start.visible.length + start.hidden.length, intended: intended.length });
-
-  for (const [i, part] of project.parts.entries()) {
-    const done = new Set(project.parts.slice(0, i + 1).map((p) => p.id));
-    const later = project.tests.filter((t) => t.failsAtStart && !done.has(t.part)).map((t) => t.id);
-    const r = await failures(project, referenceEdits(project, part.id));
-    check(`reference through ${part.id}: ${later.length ? "only the later parts' tests still fail" : "every test passes"}`, same([...r.visible, ...r.hidden], later), { failed: r.visible.length + r.hidden.length });
-  }
-
-  const last = project.parts[project.parts.length - 1].id;
-  check("every part has a planted flaw", project.parts.every((p) => project.flaws.some((f) => f.part === p.id)));
-  check("every flaw on disk is in the manifest", same(readdirSync(join(PROJECTS_DIR, slug, "flaws")), project.flaws.map((f) => f.id)));
-  for (const flaw of project.flaws) {
-    // As it would be served (this part just done, later ones not), and in the finished project.
-    const index = project.parts.findIndex((p) => p.id === flaw.part);
-    const done = new Set(project.parts.slice(0, index + 1).map((p) => p.id));
-    const later = project.tests.filter((t) => t.failsAtStart && !done.has(t.part)).map((t) => t.id);
-    const patch = flawEdits(project, flaw.id);
-    const served = await failures(project, overlay(referenceEdits(project, flaw.part), patch));
-    const finished = await failures(project, overlay(referenceEdits(project, last), patch));
-    check(
-      `flaw ${flaw.id}: passes the visible tests, fails only its detector`,
-      same([...served.visible, ...served.hidden], [...later, flaw.detector]) && finished.visible.length === 0 && same(finished.hidden, [flaw.detector]),
-      { visible: finished.visible, hidden: finished.hidden }
-    );
-  }
-}
 
 const sandboxes = () =>
   execFileSync("docker", ["ps", "-a", "--format", "{{.Image}}"]).toString().split("\n").filter((i) => /^interviewforge-.*-sandbox/.test(i)).length;
@@ -324,8 +253,7 @@ async function main() {
   try {
     const at = process.argv.indexOf("--burst");
     if (at > 0) return await burst(Number(process.argv[at + 1]) || 8);
-    if (!process.argv.includes("--hostile")) for (const slug of listProjects()) await verifyProject(slug);
-    if (!process.argv.includes("--content")) await verifyHostileCode();
+    await verifyHostileCode();
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed`);
     if (fails.length) {
       console.log(`FAILED: ${fails.join("; ")}`);

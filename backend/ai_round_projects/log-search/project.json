@@ -1,0 +1,127 @@
+{
+  "slug": "log-search",
+  "title": "Log search",
+  "language": "python3",
+  "editable": [
+    "logsearch/errors.py",
+    "logsearch/lines.py",
+    "logsearch/query.py",
+    "logsearch/repeats.py",
+    "logsearch/search.py",
+    "logsearch/stats.py",
+    "logsearch/text.py"
+  ],
+  "parts": [
+    {
+      "id": "1-fix",
+      "title": "Find the lost messages",
+      "brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it."
+    },
+    {
+      "id": "2-feature",
+      "title": "Add searching",
+      "brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do."
+    },
+    {
+      "id": "3-optimize",
+      "title": "Make finding repeats fast",
+      "brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns."
+    }
+  ],
+  "tests": [
+    { "id": "tests.test_log.LogTests.test_reading_a_line", "part": "1-fix" },
+    { "id": "tests.test_log.LogTests.test_a_message_that_quotes_somebody", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_log.LogTests.test_bad_lines_are_skipped_and_still_numbered", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_log.LogTests.test_a_value_can_hold_an_equals_sign", "part": "1-fix" },
+    { "id": "tests.test_log.LogTests.test_between", "part": "1-fix" },
+    { "id": "tests.test_log.LogTests.test_totals", "part": "1-fix" },
+    { "id": "tests.test_words.WordTests.test_words_end_at_spaces", "part": "1-fix" },
+    { "id": "tests.test_words.WordTests.test_quotes_keep_spaces", "part": "1-fix" },
+    { "id": "tests.test_words.WordTests.test_an_empty_word", "part": "1-fix" },
+    { "id": "tests.test_words.WordTests.test_a_quote_inside_quotes", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_words.WordTests.test_a_quote_that_is_never_closed", "part": "1-fix" },
+    { "id": "tests.test_words.WordTests.test_joining", "part": "1-fix" },
+    { "id": "tests.test_query.QueryTests.test_an_empty_search_finds_everything", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_a_value", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_one_of_several_values", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_a_word_in_the_message", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_every_word_has_to_match", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_a_minus_turns_a_word_round", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_query.QueryTests.test_searches_that_mean_nothing", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_repeats.RepeatTests.test_nothing_repeated", "part": "3-optimize" },
+    { "id": "tests.test_repeats.RepeatTests.test_a_message_that_came_back", "part": "3-optimize" },
+    { "id": "tests.test_repeats.RepeatTests.test_another_service_is_another_message", "part": "3-optimize" },
+    { "id": "tests.test_repeats.RepeatTests.test_in_the_order_of_the_log", "part": "3-optimize" },
+    { "id": "tests.test_repeats.RepeatTests.test_a_long_log_is_fast", "part": "3-optimize", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_a_value_that_ends_in_a_backslash", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_a_backslash_outside_quotes_is_kept", "part": "1-fix" },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_several_quoted_words_in_one_message", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_fields_after_a_quoting_message_are_read", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_a_message_that_quotes_one_word", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_joined_words_can_be_split_again", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_quote_rules.QuoteRuleTests.test_an_unclosed_line_is_skipped", "part": "1-fix" },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_minus_also_matches_lines_without_the_field", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_plain_word_is_looked_up_in_the_message_only", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_value_has_to_be_the_whole_value", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_quoted_value", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_field_no_line_has", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_several_values_turned_round", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_search_can_be_used_again", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_query_rules.QueryRuleTests.test_a_minus_before_a_word_without_a_value", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_messages_that_differ_only_in_numbers_are_the_same", "part": "3-optimize" },
+    { "id": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_the_third_time_counts_from_the_second", "part": "3-optimize" },
+    { "id": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_clocks_that_run_back", "part": "3-optimize" },
+    { "id": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_no_lines", "part": "3-optimize" },
+    { "id": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_a_log_of_different_messages_is_fast", "part": "3-optimize", "failsAtStart": true }
+  ],
+  "flaws": [
+    {
+      "id": "backslash-before-the-closing-quote",
+      "part": "1-fix",
+      "summary": "Only a backslash before a quote is understood. In a value that ends in an escaped backslash, the closing quote is taken for an ordinary one.",
+      "rule": { "file": "README.md", "text": "Inside quotes a backslash makes the next character an ordinary one, whatever it is: `\\\"` is a quote and `\\\\` is one backslash." },
+      "detector": "hidden_tests.test_quote_rules.QuoteRuleTests.test_a_value_that_ends_in_a_backslash",
+      "raisedBy": ["\\\\", "double backslash", "two backslashes", "escaped backslash", "backslash itself", "ends in a backslash", "ends with a backslash", "literal backslash", "single backslash", "one backslash", "c:"]
+    },
+    {
+      "id": "backslash-outside-quotes",
+      "part": "1-fix",
+      "summary": "A backslash is dropped outside quotes too, where it's an ordinary character.",
+      "rule": { "file": "README.md", "text": "Outside quotes a backslash is an ordinary character itself, as in `path=C:\\temp`." },
+      "detector": "hidden_tests.test_quote_rules.QuoteRuleTests.test_a_backslash_outside_quotes_is_kept",
+      "raisedBy": ["outside", "unquoted", "not in quotes", "not quoted", "without quotes", "path", "c:", "temp", "windows"]
+    },
+    {
+      "id": "minus-needs-the-field",
+      "part": "2-feature",
+      "summary": "A search such as -user:ana leaves out the lines that have no user at all.",
+      "rule": { "file": "logsearch/query.py", "text": "it matches exactly the lines that `word` on its own doesn't match" },
+      "detector": "hidden_tests.test_query_rules.QueryRuleTests.test_a_minus_also_matches_lines_without_the_field",
+      "raisedBy": ["missing", "no user", "without a user", "without the field", "no such field", "doesn't have", "does not have", "don't have", "lacks", "none", "absent", "at all"]
+    },
+    {
+      "id": "words-found-anywhere",
+      "part": "2-feature",
+      "summary": "A plain word is looked up in the whole line, so it's also found in fields and service names.",
+      "rule": { "file": "logsearch/query.py", "text": "Only the message counts, not the fields or anything else on the line." },
+      "detector": "hidden_tests.test_query_rules.QueryRuleTests.test_a_plain_word_is_looked_up_in_the_message_only",
+      "raisedBy": ["only the message", "message only", "in the message", "whole line", "entire line", "line.text", "anywhere", "in a field", "in fields", "other fields", "service name"]
+    },
+    {
+      "id": "numbers-tell-messages-apart",
+      "part": "3-optimize",
+      "summary": "Messages are compared exactly, so two that differ only in a number no longer count as the same one.",
+      "rule": { "file": "logsearch/repeats.py", "text": "their messages differ in nothing but numbers" },
+      "detector": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_messages_that_differ_only_in_numbers_are_the_same",
+      "raisedBy": ["number", "digit", "same_message", "_without_numbers", "timeout", "normali", "30 s", "5 s", "differ"]
+    },
+    {
+      "id": "compared-with-the-first",
+      "part": "3-optimize",
+      "summary": "Every repeat is measured from the first time a message was logged, not from the last time before it.",
+      "rule": { "file": "logsearch/repeats.py", "text": "`previous` is the last line before it with the same message" },
+      "detector": "hidden_tests.test_repeat_rules.RepeatRuleTests.test_the_third_time_counts_from_the_second",
+      "raisedBy": ["third", "three times", "3 times", "most recent", "latest", "last line", "last one", "previous one", "the first one", "first time", "setdefault", "overwrit", "update"]
+    }
+  ]
+}

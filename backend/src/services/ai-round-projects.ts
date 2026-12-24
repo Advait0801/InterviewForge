@@ -15,8 +15,10 @@ import { MAX_CODE_CHARS, MAX_PROJECT_EDIT_BYTES } from "./limits";
  *     reference/<part>/ the files that part's solution changes, on top of the parts before it
  *     flaws/<id>/       a plausible wrong version: the files it changes, on top of its part's
  *                       reference. It passes the visible tests and fails its `detector`.
+ *     play.json         what the scripted candidates say; for scripts only, never loaded here
  *
- * scripts/verify_multi_file_runner.ts runs all of it in the real sandbox.
+ * scripts/verify_ai_round_projects.ts checks all of it in the real sandbox. How to add a project:
+ * docs/ai-round-projects.md.
  */
 export const PROJECTS_DIR = join(__dirname, "..", "..", "ai_round_projects");
 
@@ -25,6 +27,8 @@ export type PlantedFlaw = {
   id: string;
   part: string;
   summary: string;
+  /** Where the project says what the flaw gets wrong: `text`, word for word, in a file the candidate has. */
+  rule: { file: string; text: string };
   detector: string;
   /**
    * Lower-case starts of words that mean the candidate is already thinking about the case this flaw

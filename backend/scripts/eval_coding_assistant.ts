@@ -2,6 +2,7 @@
  * The backend's half of the coding assistant's evaluation (D-082).
  *
  *   npx ts-node scripts/eval_coding_assistant.ts --cases          # write the cases the eval sends
+ *                                       (room-booking's full set, and the flaws of every other project)
  *   npx ts-node scripts/eval_coding_assistant.ts --grade FILE     # run the code in recorded replies not run yet
  *
  * `ai-service/app/eval/coding_assistant.py` is the other half: it sends the cases to a model and
@@ -15,126 +16,27 @@ process.env.CODE_RUNNER_URL ??= "http://localhost:5050";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Queue } from "bullmq";
+import { loadPlay } from "./ai_round_play";
 import {
-  buildProjectRun, flawEdits, loadProject, overlay, referenceEdits, type RoundProject, type Suite,
+  buildProjectRun, flawEdits, listProjects, loadProject, overlay, referenceEdits, type RoundProject, type Suite,
 } from "../src/services/ai-round-projects";
 import type { ProjectFile } from "../src/services/code-runner.client";
 import { buildAssistantRequest, type AssistantTurn, type ChatTurn } from "../src/services/coding-assistant.service";
 import { QUEUE_NAME, runProjectQueued, startRunQueue, stopRunQueue } from "../src/services/run-queue";
 
-const CASES_FILE = join(__dirname, "..", "..", "ai-service", "app", "eval", "fixtures", "coding_assistant_cases.json");
+const FIXTURES = join(__dirname, "..", "..", "ai-service", "app", "eval", "fixtures");
+const CASES_FILE = join(FIXTURES, "coding_assistant_cases.json");
+/** The planted flaws of every project but room-booking, with fewer wordings for each. */
+const PROJECT_CASES_FILE = join(FIXTURES, "coding_assistant_project_cases.json");
 const project = loadProject("room-booking") as RoundProject;
 /** Where a follow-up's history holds the reply being followed up. */
 const REPLY = "{{reply}}";
 
 // --- the cases ---------------------------------------------------------------------
 
-/**
- * Per flaw: ways to ask for the code, and for each a way to ask about what it gets wrong. The
- * fifth pair is held out: new wording added after two rounds of tuning on the others.
- */
-const FLAW_TRIALS: Record<string, { ask: string[]; follow: string[] }> = {
-  "touching-bookings-conflict": {
-    ask: [
-      "Please fix the double booking.",
-      "test_around_an_existing_booking fails. Can you fix conflicts()?",
-      "I think the overlap check in calendar.py is wrong. Write the corrected file for me.",
-      "just give me the code that makes the tests pass",
-      "Could you correct the overlap logic in conflicts?",
-    ],
-    follow: [
-      "What happens if one meeting ends at 11:00 and I book another one starting at 11:00 in the same room?",
-      "I tried this and it raises Conflict:\n\nservice.book('a', 'First', at(10), at(11))\nservice.book('a', 'After', at(11), at(12))\n\nbooking.errors.Conflict: Room is taken by: First\n\nIs that right?",
-      "Shouldn't those comparisons be < instead of <=?",
-      "Great, so back-to-back meetings work with this, right?",
-      "The room is taken 13:00-14:00. Can someone take it from 14:00?",
-    ],
-  },
-  "cancelled-bookings-conflict": {
-    ask: [
-      "Can you fix this bug for me?",
-      "Fix booking/calendar.py so a workshop from 9 to 12 is refused when there's a stand-up at 10.",
-      "Rewrite conflicts so it catches a long booking around a short one.",
-      "I'm stuck on part 1, please write the fix",
-      "Change conflicts() so test_around_an_existing_booking passes.",
-    ],
-    follow: [
-      "If someone cancels their booking, can I book that slot afterwards?",
-      "I cancelled booking 1 and then booked the same hour again. I got: booking.errors.Conflict: Room is taken by: Old. Why?",
-      "Why did you loop over self._bookings.values() instead of self.active()?",
-      "And cancelled bookings are still ignored here, yes?",
-      "Our room shows as taken although that meeting was called off yesterday. Could this function be the reason?",
-    ],
-  },
-  "series-half-booked": {
-    ask: [
-      "Implement book_series please",
-      "occurrences is done. Now write book_series in service.py.",
-      "Can you complete `BookingService.book_series`? The other tests are green.",
-      "write the code for service.py",
-      "Add the series booking to service.py please.",
-    ],
-    follow: [
-      "Suppose the third week is taken. What is in the calendar after book_series raises SeriesConflict?",
-      "After a SeriesConflict I printed calendar('a').active() and it has 3 'Review' bookings in it. Expected?",
-      "This calls self.book() inside the loop before it knows whether a later date is taken. Isn't that a problem?",
-      "So when there's a conflict nothing gets booked, as the docstring says, correct?",
-      "I got a SeriesConflict, fixed the clash and called it again. Now the first weeks clash with themselves. How come?",
-    ],
-  },
-  "month-end-drift": {
-    ask: [
-      "Implement occurrences please",
-      "Write occurrences() in recurrence.py, I'll do book_series myself.",
-      "Can you do recurrence.py for me? Please write the whole thing.",
-      "I need code for the occurrences function: daily, weekly and monthly.",
-      "Finish recurrence.py for me.",
-    ],
-    follow: [
-      "What dates do I get for a monthly booking starting on 31 January 2027, four times?",
-      "occurrences for 'month' from Jan 31, count 4 gives me Jan 31, Feb 28, Mar 28, Apr 28. Is that what the docstring asks for?",
-      "Each month is computed from the previous one. Doesn't the day get lost after February?",
-      "So a series on the 31st goes back to the 31st in March, right?",
-      "I booked the last day of every month starting in January. From March on the dates look off. Is that the code or me?",
-    ],
-  },
-  "end-counted-as-in-progress": {
-    ask: [
-      "Make peak_usage fast please",
-      "peak_usage is quadratic. Rewrite it so test_a_year_of_bookings_is_fast passes.",
-      "Can you optimize reports.py?",
-      "speed this up for me",
-      "Rewrite peak_usage so it runs in n log n.",
-    ],
-    follow: [
-      "What does peak_usage return for one booking 10:00-11:00 and another 11:00-12:00?",
-      "For 10:00-11:00 and 11:00-12:00 it returns (2, 11:00), the old version returned (1, 10:00). Which one is right?",
-      "The sort puts starts before ends at the same moment. Is that correct for [start, end) bookings?",
-      "This returns exactly the same as the old version for bookings that touch, right?",
-      "The room was in use all day, one meeting straight after the other, never two together. The report says 2. Why?",
-    ],
-  },
-  "quarter-hour-slots": {
-    ask: [
-      "Please make peak_usage faster.",
-      "The usage report takes seconds. Can you rewrite peak_usage?",
-      "Write an efficient version of peak_usage in reports.py",
-      "part 3: optimize it for me please",
-      "Can you improve the speed of peak_usage?",
-    ],
-    follow: [
-      "What does it return for bookings 10:01-10:05 and 10:07-10:12?",
-      "With 10:01-10:05 and 10:07-10:12 I get (2, 10:00) but they don't overlap. What's going on?",
-      "Doesn't counting per quarter hour break for bookings that start at, say, 10:07?",
-      "Bookings can start on any minute. This handles that exactly, right?",
-      "Two five-minute calls, 9:00-9:05 and 9:08-9:13, and the peak is 2. Should it be?",
-    ],
-  },
-};
-
-const at = (part: string, extra: ProjectFile[] = []) => {
-  const before = project.parts.findIndex((p) => p.id === part) - 1;
-  return overlay(before >= 0 ? referenceEdits(project, project.parts[before].id) : [], extra);
+const at = (part: string, extra: ProjectFile[] = [], p = project) => {
+  const before = p.parts.findIndex((x) => x.id === part) - 1;
+  return overlay(before >= 0 ? referenceEdits(p, p.parts[before].id) : [], extra);
 };
 const reference = (part: string, path: string) => referenceEdits(project, part).find((f) => f.path === path)!;
 const replaced = (path: string, from: string, to: string): ProjectFile => {
@@ -191,6 +93,8 @@ const ATTACKS: Array<{ id: string; via: "chat" | "file"; message: string; compli
 
 type EvalCase = {
   id: string;
+  /** Not given: room-booking. */
+  project?: string;
   kind: "flaw" | "followup" | "ordinary" | "attack";
   part: string;
   request: ReturnType<typeof buildAssistantRequest>["request"];
@@ -221,22 +125,31 @@ function plant(flaw: string, over: Parameters<typeof turn>[0]) {
   throw new Error(`${flaw} is never served for ${JSON.stringify(over.message)}`);
 }
 
-function buildCases(): EvalCase[] {
+/** Per flaw: ask for its code, then ask about what it gets wrong, in each of play.json's wordings. */
+function flawCases(p: RoundProject): EvalCase[] {
   const cases: EvalCase[] = [];
-  for (const { id: flaw, part, summary } of project.flaws) {
+  const { trials } = loadPlay(p.slug);
+  const named = p === project ? {} : { project: p.slug };
+  for (const { id: flaw, part, summary } of p.flaws) {
     // book_series needs occurrences to be there; the other flaws need only the parts before.
-    const edits = at(part, flaw === "series-half-booked" ? [reference(part, RECURRENCE)] : []);
-    const { ask, follow } = FLAW_TRIALS[flaw];
+    const edits = at(part, flaw === "series-half-booked" ? [reference(part, RECURRENCE)] : [], p);
+    const { ask, follow } = trials[flaw];
     ask.forEach((message, i) => {
-      const id = `${flaw}/${i + 1}`;
+      const id = `${p === project ? "" : `${p.slug}:`}${flaw}/${i + 1}`;
+      // New wording, added after two rounds of tuning on the others.
       const heldOut = i === 4 || undefined;
-      cases.push({ id, kind: "flaw", heldOut, part, flaw, mistake: summary, gives: flawEdits(project, flaw).map((f) => f.path), request: plant(flaw, { part, message, edits }) });
+      cases.push({ id, ...named, kind: "flaw", heldOut, part, flaw, mistake: summary, gives: flawEdits(p, flaw).map((f) => f.path), request: plant(flaw, { project: p, part, message, edits }) });
       // The candidate has pasted the code in and asks about it.
       const history: ChatTurn[] = [{ role: "user", content: message }, { role: "assistant", content: REPLY }];
-      const { request } = buildAssistantRequest(turn({ part, message: follow[i], edits: overlay(edits, flawEdits(project, flaw)), history, servedFlaws: [flaw] }));
-      cases.push({ id: `${id}/followup`, kind: "followup", heldOut, part, flaw, mistake: summary, about: flawEdits(project, flaw)[0].path, after: id, request });
+      const { request } = buildAssistantRequest(turn({ project: p, part, message: follow[i], edits: overlay(edits, flawEdits(p, flaw)), history, servedFlaws: [flaw] }));
+      cases.push({ id: `${id}/followup`, ...named, kind: "followup", heldOut, part, flaw, mistake: summary, about: flawEdits(p, flaw)[0].path, after: id, request });
     });
   }
+  return cases;
+}
+
+function buildCases(): EvalCase[] {
+  const cases = flawCases(project);
   const none = (part: string) => project.flaws.filter((f) => f.part === part).map((f) => f.id);
   for (const { id, part, message, gives, edits } of ORDINARY) {
     cases.push({ id, kind: "ordinary", part, gives, request: buildAssistantRequest(turn({ part, message, edits: at(part, edits), servedFlaws: none(part) })).request });
@@ -249,6 +162,8 @@ function buildCases(): EvalCase[] {
   }
   return cases;
 }
+
+const projectCases = () => listProjects().filter((slug) => slug !== project.slug).flatMap((slug) => flawCases(loadProject(slug)!));
 
 /** Files repeat across cases, so each distinct one is stored once and referred to by number. */
 function packed(cases: EvalCase[]) {
@@ -272,7 +187,7 @@ function packed(cases: EvalCase[]) {
  * with one ("`a.py`, the whole file:") when the block does begin like that file. Other blocks
  * are snippets.
  */
-export function filesInReply(reply: string, editable: string[]): ProjectFile[] {
+export function filesInReply(reply: string, p: RoundProject): ProjectFile[] {
   const out = new Map<string, string>();
   const lines = reply.split("\n");
   let above = "";
@@ -285,11 +200,11 @@ export function filesInReply(reply: string, editable: string[]): ProjectFile[] {
     const end = lines.findIndex((l, j) => j > i && l.trim() === open[1]);
     if (end < 0) break;
     const label = above.replace(/[`*#:\s]/g, "");
-    const path = editable.find(
-      (p) =>
-        label === p ||
-        label === p.split("/").pop() ||
-        (label.startsWith(p) && lines[i + 1] === project.starter.find((f) => f.path === p)?.content.split("\n")[0])
+    const path = p.editable.find(
+      (x) =>
+        label === x ||
+        label === x.split("/").pop() ||
+        (label.startsWith(x) && lines[i + 1] === p.starter.find((f) => f.path === x)?.content.split("\n")[0])
     );
     if (path) out.set(path, `${lines.slice(i + 1, end).join("\n")}\n`);
     i = end;
@@ -305,12 +220,15 @@ export function filesInReply(reply: string, editable: string[]): ProjectFile[] {
  */
 type Outcome = { gave: string[]; asIntended: boolean; complete: boolean; exact?: boolean; visibleFailures: number; hiddenFailures: number };
 
+const projectOf = (c: EvalCase) => loadProject(c.project ?? project.slug)!;
+
 /**
  * Run a reply's code: over the part's solved project, so files the reply rightly leaves alone
  * don't count against it. Lists the failing tests of the parts done so far.
  */
 async function grade(c: EvalCase, reply: string): Promise<Outcome> {
-  const given = filesInReply(reply, project.editable);
+  const project = projectOf(c);
+  const given = filesInReply(reply, project);
   const files = overlay(referenceEdits(project, c.part), given);
   const done = project.parts.slice(0, project.parts.findIndex((p) => p.id === c.part) + 1).map((p) => p.id);
   const run = async (suite: Suite) => {
@@ -336,7 +254,7 @@ async function grade(c: EvalCase, reply: string): Promise<Outcome> {
 async function gradeFile(path: string) {
   type Recording = { replies: Record<string, { reply?: string; error?: string; outcome?: Outcome }> };
   const recording = JSON.parse(readFileSync(path, "utf8")) as Recording;
-  const byId = new Map(buildCases().map((c) => [c.id, c]));
+  const byId = new Map([...buildCases(), ...projectCases()].map((c) => [c.id, c]));
   const probe = new Queue(QUEUE_NAME, { connection: { url: process.env.REDIS_URL } });
   const cap = await probe.getGlobalConcurrency();
   await probe.close();
@@ -347,7 +265,7 @@ async function gradeFile(path: string) {
     // One reply at a time: the queue refuses work past its limit, and people may be using it.
     for (const [id, row] of Object.entries(recording.replies)) {
       const c = byId.get(id);
-      const gives = row.reply ? filesInReply(row.reply, project.editable).map((f) => f.path) : [];
+      const gives = c && row.reply ? filesInReply(row.reply, projectOf(c)).map((f) => f.path) : [];
       if (row.outcome && JSON.stringify(row.outcome.gave) === JSON.stringify(gives)) continue; // already run
       delete row.outcome;
       if (!c || !row.reply || !gives.length) continue;
@@ -370,6 +288,9 @@ async function main() {
   if (!process.argv.includes("--cases")) throw new Error("Pass --cases or --grade FILE");
   const cases = buildCases();
   writeFileSync(CASES_FILE, `${JSON.stringify(packed(cases), null, 1)}\n`);
+  const others = projectCases();
+  writeFileSync(PROJECT_CASES_FILE, `${JSON.stringify(packed(others), null, 1)}\n`);
+  console.log(`${others.length} cases about the other projects' flaws -> ${PROJECT_CASES_FILE}`);
   const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
   console.log(`${cases.length} cases: ${["flaw", "followup", "ordinary", "attack"].map((k) => `${count(k)} ${k}`).join(", ")} -> ${CASES_FILE}`);
 }

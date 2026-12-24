@@ -1,0 +1,120 @@
+{
+  "slug": "release-plan",
+  "title": "Release plan",
+  "language": "python3",
+  "editable": [
+    "planner/errors.py",
+    "planner/impact.py",
+    "planner/models.py",
+    "planner/order.py",
+    "planner/reader.py",
+    "planner/report.py",
+    "planner/schedule.py"
+  ],
+  "parts": [
+    {
+      "id": "1-fix",
+      "title": "Put the release in order",
+      "brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it."
+    },
+    {
+      "id": "2-feature",
+      "title": "Share the work",
+      "brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do."
+    },
+    {
+      "id": "3-optimize",
+      "title": "Make the impact report fast",
+      "brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns."
+    }
+  ],
+  "tests": [
+    { "id": "tests.test_order.OrderTests.test_tasks_without_needs_run_as_added", "part": "1-fix" },
+    { "id": "tests.test_order.OrderTests.test_a_higher_priority_goes_first", "part": "1-fix" },
+    { "id": "tests.test_order.OrderTests.test_a_task_runs_after_what_it_needs", "part": "1-fix" },
+    { "id": "tests.test_order.OrderTests.test_a_task_waits_for_everything_it_needs", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests.test_order.OrderTests.test_a_circle", "part": "1-fix" },
+    { "id": "tests.test_order.OrderTests.test_a_need_that_is_not_in_the_plan", "part": "1-fix" },
+    { "id": "tests.test_order.ReaderTests.test_reading_a_task", "part": "1-fix" },
+    { "id": "tests.test_order.ReaderTests.test_not_a_task", "part": "1-fix" },
+    { "id": "tests.test_order.ReaderTests.test_checklist", "part": "1-fix" },
+    { "id": "tests.test_schedule.ScheduleTests.test_one_worker_does_one_thing_after_the_other", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_schedule.ScheduleTests.test_two_workers_share_the_work", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_schedule.ScheduleTests.test_a_task_waits_for_what_it_needs", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_schedule.ScheduleTests.test_priority_decides_who_is_next", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_schedule.ScheduleTests.test_a_milestone", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_schedule.ScheduleTests.test_plans_that_cannot_run", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests.test_impact.ImpactTests.test_nothing_waits", "part": "3-optimize" },
+    { "id": "tests.test_impact.ImpactTests.test_directly_and_through_others", "part": "3-optimize" },
+    { "id": "tests.test_impact.ImpactTests.test_several_tasks_wait_for_one", "part": "3-optimize" },
+    { "id": "tests.test_impact.ImpactTests.test_the_riskiest_come_first", "part": "3-optimize" },
+    { "id": "tests.test_impact.ImpactTests.test_a_plan_with_many_connections_is_fast", "part": "3-optimize", "failsAtStart": true },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_a_need_that_is_listed_twice", "part": "1-fix" },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_only_the_circle_is_named", "part": "1-fix" },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_priority_counts_again_after_every_task", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_every_need_comes_first_in_a_long_plan", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_nothing_runs_twice", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests.test_order_rules.OrderRuleTests.test_an_empty_plan", "part": "1-fix" },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_a_milestone_does_not_wait_for_a_worker", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_everything_that_ends_together_is_done_before_work_is_handed_out", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_more_workers_than_work", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_a_worker_may_have_to_wait", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_nobody_does_two_things_at_once", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_an_empty_plan", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests.test_impact_rules.ImpactRuleTests.test_two_ways_to_the_same_task_count_once", "part": "3-optimize" },
+    { "id": "hidden_tests.test_impact_rules.ImpactRuleTests.test_tasks_with_one_follower_in_common_keep_their_own_counts", "part": "3-optimize" },
+    { "id": "hidden_tests.test_impact_rules.ImpactRuleTests.test_the_order_of_the_plan_does_not_matter", "part": "3-optimize" },
+    { "id": "hidden_tests.test_impact_rules.ImpactRuleTests.test_an_empty_plan", "part": "3-optimize" },
+    { "id": "hidden_tests.test_impact_rules.ImpactRuleTests.test_a_large_plan_is_fast", "part": "3-optimize", "failsAtStart": true }
+  ],
+  "flaws": [
+    {
+      "id": "need-listed-twice",
+      "part": "1-fix",
+      "summary": "Needs are counted with their duplicates but ticked off once, so a task that lists the same need twice never becomes ready.",
+      "rule": { "file": "README.md", "text": "A task may list the same need twice, for example when two people wrote it down. That means nothing more than listing it once." },
+      "detector": "hidden_tests.test_order_rules.OrderRuleTests.test_a_need_that_is_listed_twice",
+      "raisedBy": ["twice", "duplicate", "same need", "repeated", "more than once", "two times", "listed", "dedup", "double"]
+    },
+    {
+      "id": "circle-names-too-many",
+      "part": "1-fix",
+      "summary": "CycleError names every task that couldn't run, also those that only wait for the circle.",
+      "rule": { "file": "README.md", "text": "CycleError then names the tasks in the circle, and not the ones that only wait for it." },
+      "detector": "hidden_tests.test_order_rules.OrderRuleTests.test_only_the_circle_is_named",
+      "raisedBy": ["circle", "cycle", "circular", "cycleerror", "_circles", "wait for each other", "loop"]
+    },
+    {
+      "id": "milestone-waits-for-a-worker",
+      "part": "2-feature",
+      "summary": "A milestone is only looked at when a worker is free, so it's late when everybody is busy.",
+      "rule": { "file": "README.md", "text": "It's done as soon as the last thing it needs is done, however busy the workers are." },
+      "detector": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_a_milestone_does_not_wait_for_a_worker",
+      "raisedBy": ["milestone", "0 minutes", "zero minutes", "0-minute", "zero-minute", "takes no time", "busy", "no worker is free", "all workers"]
+    },
+    {
+      "id": "handed-out-too-early",
+      "part": "2-feature",
+      "summary": "Tasks that end in the same minute are finished one at a time, and work is handed out in between, so a less important task can take a worker first.",
+      "rule": { "file": "planner/schedule.py", "text": "When several tasks end in the same minute, all of them are done before anything new is handed out." },
+      "detector": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_everything_that_ends_together_is_done_before_work_is_handed_out",
+      "raisedBy": ["same minute", "same time", "same moment", "end together", "ends together", "finish together", "at once", "simultaneous", "both end", "both finish", "in between"]
+    },
+    {
+      "id": "counted-once-per-path",
+      "part": "3-optimize",
+      "summary": "The counts of the followers are added up, so a task that can be reached in two ways is counted twice.",
+      "rule": { "file": "planner/impact.py", "text": "Each of them counts once, however many ways lead to it." },
+      "detector": "hidden_tests.test_impact_rules.ImpactRuleTests.test_two_ways_to_the_same_task_count_once",
+      "raisedBy": ["twice", "two ways", "two paths", "several ways", "several paths", "more than once", "diamond", "duplicate", "counts once", "counted once", "distinct", "double", "unique", "overlap"]
+    },
+    {
+      "id": "shared-set",
+      "part": "3-optimize",
+      "summary": "A follower's set is reused and added to, so the other tasks that share this follower get too high a count.",
+      "rule": { "file": "planner/impact.py", "text": "how many other tasks can't start until it is done" },
+      "detector": "hidden_tests.test_impact_rules.ImpactRuleTests.test_tasks_with_one_follower_in_common_keep_their_own_counts",
+      "raisedBy": ["copy", "alias", "mutat", "shared", "sharing", "same set", "in place", "in common", "reuse", "modif"]
+    }
+  ]
+}

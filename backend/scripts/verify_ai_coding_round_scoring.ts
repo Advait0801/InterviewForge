@@ -48,7 +48,7 @@ function check(name: string, ok: unknown, detail?: unknown) {
 async function playAll(): Promise<Saved[]> {
   const out: Saved[] = [];
   for (const script of ORDER) {
-    const { client, id } = await play(await Client.register(API, script), script, PAUSE);
+    const { client, id } = await play(await Client.register(API, script), script, { pause: PAUSE });
     await sleep(PAUSE);
     const report = await client.scored(id);
     const row = JSON.parse(psql("interviewforge", `SELECT json_build_object('facts', code_facts, 'cost', llm_cost_usd, 'calls', llm_calls) FROM ai_rounds WHERE id = '${id}'`));
