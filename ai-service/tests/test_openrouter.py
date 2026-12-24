@@ -64,6 +64,38 @@ def test_a_failing_main_model_hands_over(openrouter, ask, trouble):
     assert openrouter.models == [MAIN, FALLBACK], "one try each: no hidden retries"
 
 
+@pytest.mark.parametrize("how", ["plain", "streamed", "post"])
+def test_a_network_blip_is_waited_out_on_the_same_model(monkeypatch, how):
+    """Both models are behind one address, so moving on wouldn't help."""
+    import socket
+    import threading
+
+    from fake_openrouter import FakeOpenRouter
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    monkeypatch.setattr("app.llm.openrouter.RECONNECT_SECONDS", (0.2, 0.6))
+    monkeypatch.setattr(config, "OPENROUTER_BASE_URL", f"http://127.0.0.1:{port}/api/v1")
+    monkeypatch.setattr("app.rag.embeddings.ATTEMPTS", 1)
+    started = []
+
+    def come_back():
+        started.append(FakeOpenRouter(port))
+
+    timer = threading.Timer(0.3, come_back)
+    timer.start()
+    try:
+        if how == "post":
+            assert EmbeddingService().embed(["abc"]) == [[3.0, 1.0]]
+        else:
+            assert (plain if how == "plain" else streamed)() == {"question": "ok"}
+        assert len(started[0].requests) == 1 and started[0].models[0] in (MAIN, config.EMBEDDING_MODEL)
+    finally:
+        timer.join()
+        started[0].close()
+
+
 def test_padding_does_not_keep_a_silent_stream_alive(openrouter):
     """OpenRouter sends comments while it waits, so a socket timeout alone would never fire."""
     openrouter.script.update({MAIN: {"pad": 3, "text": "late"}, FALLBACK: GOOD})
@@ -88,6 +120,12 @@ def test_a_stream_never_switches_after_text_was_shown(openrouter, then):
             asyncio.run(read())
         assert caught.value.kind == {"error": "failed", "hang": "timeout"}[then]
     assert "".join(seen) == "Once upon" and openrouter.models == [MAIN]
+
+
+def test_an_opening_brace_is_not_text(openrouter):
+    """The JSON parser yields `{}` for it; nobody has seen anything, so the fallback may answer."""
+    openrouter.script.update({MAIN: {"pieces": ["{"], "then": "error"}, FALLBACK: GOOD})
+    assert streamed() == {"question": "from the fallback"}
 
 
 def test_a_slow_reader_is_not_a_slow_model(openrouter):
@@ -324,6 +362,26 @@ def test_a_synchronous_call_shares_its_time_between_both_models(openrouter):
         chains.invoke_text("p", label="rerank", timeout=0.3)
     assert time.monotonic() - began < 0.8
     assert MAIN not in chains._cooldowns, "the reranker's tight limit says nothing about the model"
+
+
+@pytest.mark.parametrize("how", ["rerank", "embedding", "plain"])
+def test_padding_does_not_keep_a_silent_answer_alive(openrouter, monkeypatch, how):
+    """Every byte restarts a socket's timeout, so the client's own limit never fires."""
+    monkeypatch.setattr("app.rag.embeddings.ATTEMPTS", 1)
+    openrouter.script.update({m: {"drip": 3} for m in (MAIN, FALLBACK, config.EMBEDDING_MODEL)})
+    ask = {"rerank": lambda: chains.invoke_text("p", label="rerank", timeout=0.5),
+           "embedding": lambda: EmbeddingService().embed(["a"]), "plain": plain}[how]
+    began = time.monotonic()
+    with pytest.raises(ModelError) as caught:
+        ask()
+    assert caught.value.kind == "timeout" and time.monotonic() - began < 1.8
+
+
+def test_a_synchronous_call_reports_its_real_cost(openrouter):
+    openrouter.script[MAIN] = {"text": "[1, 0]"}
+    chains.invoke_text("p", label="rerank", timeout=1)
+    snap = observability.snapshot()
+    assert snap["estimatedCostUsd"] == USAGE["cost"] and snap["costReportedCalls"] == 1
 
 
 def test_no_test_can_reach_a_provider():

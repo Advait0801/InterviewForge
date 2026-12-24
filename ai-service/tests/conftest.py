@@ -106,6 +106,7 @@ def _no_provider(monkeypatch):
     monkeypatch.setattr(config, "LLM_MODEL", "main/model")
     monkeypatch.setattr(config, "LLM_FALLBACK_MODEL", "fallback/model")
     monkeypatch.setattr(chains, "_cooldowns", {})
+    monkeypatch.setattr("app.llm.openrouter.RECONNECT_SECONDS", (0, 0))
 
 
 @pytest.fixture

@@ -45,7 +45,7 @@ class FakeOpenRouter:
     | "drop"} after the pieces. "usage": None leaves the usage out.
     """
 
-    def __init__(self):
+    def __init__(self, port=0):
         self.requests, self.script = [], {}
         fake = self
 
@@ -63,7 +63,7 @@ class FakeOpenRouter:
                 except (BrokenPipeError, ConnectionResetError):
                     fake.requests[-1]["left"] = True
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/api/v1"
@@ -81,6 +81,17 @@ class FakeOpenRouter:
         if isinstance(plan, list):  # one behaviour per request
             plan = plan.pop(0) if len(plan) > 1 else plan[0]
         time.sleep(plan.get("hang", 0))
+        if plan.get("drip"):  # a plain answer that never comes, with OpenRouter's padding meanwhile
+            http.send_response(200)
+            http.send_header("Content-Type", "application/json")
+            http.send_header("Connection", "close")
+            http.end_headers()
+            for _ in range(int(plan["drip"] * 20)):
+                http.wfile.write(b" ")
+                http.wfile.flush()
+                time.sleep(0.05)
+            http.close_connection = True
+            return
         if "error" in plan:
             status, payload, headers = ERRORS[plan["error"]]
             return self.send(http, status, payload, headers)

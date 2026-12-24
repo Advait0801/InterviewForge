@@ -12,12 +12,13 @@ What this layer guarantees:
 """
 from __future__ import annotations
 
+import asyncio
 import concurrent.futures
 import contextvars
 import json
 import logging
 import threading
-from typing import Any, AsyncIterator, Callable, Dict, List, Mapping, Optional, TypeVar
+from typing import Any, AsyncIterator, Awaitable, Callable, Dict, List, Mapping, Optional, TypeVar
 
 import httpx
 import openai
@@ -33,6 +34,9 @@ T = TypeVar("T")
 
 # Sent with every request. Checked live on all four endpoints by scripts/verify_openrouter.py.
 PRIVACY = {"data_collection": "deny"}
+
+# Waits before connecting again, when no connection could be made.
+RECONNECT_SECONDS = (0.5, 1.5)
 
 # What a user may read for each way a call can fail.
 _PUBLIC = {
@@ -116,6 +120,8 @@ def model_error(exc: BaseException) -> Optional[ModelError]:
     if isinstance(exc, openai.APIError):
         body = exc.body if isinstance(exc.body, Mapping) else {}
         response = getattr(exc, "response", None)
+        if isinstance(exc, openai.APIConnectionError):  # its own text never says what went wrong
+            return ModelError("failed", detail=f"no connection: {type(exc.__cause__).__name__}: {exc.__cause__}"[:300])
         code = getattr(exc, "status_code", None) or body.get("code")
         return _error_from(code, str(body.get("message") or exc.message), body.get("metadata"), getattr(response, "headers", None))
     if isinstance(exc, (httpx.HTTPError, json.JSONDecodeError)):
@@ -142,6 +148,24 @@ def require_key() -> str:
     return config.OPENROUTER_API_KEY
 
 
+def _never_connected(exc: BaseException) -> bool:
+    """No request left, so nothing was billed and asking again is safe."""
+    return isinstance(exc, openai.APIConnectionError) and isinstance(exc.__cause__, httpx.ConnectError)
+
+
+async def _connecting(send: Callable[[], Awaitable[T]]) -> T:
+    """`send()`, tried again only when the connection itself failed: the fallback model is behind
+    the same address, so a network blip would otherwise fail both."""
+    for wait in RECONNECT_SECONDS:
+        try:
+            return await send()
+        except openai.APIConnectionError as exc:
+            if not _never_connected(exc):
+                raise
+            await asyncio.sleep(wait)
+    return await send()
+
+
 # --- chat --------------------------------------------------------------------------------
 
 
@@ -158,13 +182,17 @@ class OpenRouterChat(ChatOpenAI):
             raise ModelError("failed", detail=f"empty answer, finish_reason {choices[0].get('finish_reason')}")
         return super()._create_chat_result(body, generation_info)
 
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> ChatResult:
+        ask = super()._agenerate
+        return await _connecting(lambda: ask(*args, **kwargs))
+
     async def _astream(self, messages: List[Any], stop: Optional[List[str]] = None, run_manager: Any = None,
                        **kwargs: Any) -> AsyncIterator[ChatGenerationChunk]:
         # Found once, here: later pieces may be read from another task (Starlette's).
         call = active_call()
         payload = self._get_request_payload(messages, stop=stop, **{**kwargs, "stream": True})
         wrote = False
-        async with await self.async_client.create(**payload) as response:
+        async with await _connecting(lambda: self.async_client.create(**payload)) as response:
             async for chunk in response:
                 body = chunk.model_dump()
                 # The last chunk carries the usage beside an empty choice.
@@ -195,7 +223,7 @@ def chat_model(model: str, temperature: Optional[float] = None) -> OpenRouterCha
         api_key=require_key(),
         base_url=config.OPENROUTER_BASE_URL,
         timeout=config.LLM_TIMEOUT_SECONDS,
-        max_retries=0,  # the fallback model is the retry
+        max_retries=0,  # the fallback model is the retry (and see _connecting)
         extra_body=extra,
         **({} if temperature is None else {"temperature": temperature}),
     )
@@ -226,7 +254,9 @@ def post(path: str, body: Dict[str, Any], *, timeout: float, call: LLMCall) -> D
     """One JSON request to an endpoint without a chat model behind it, bounded and accounted for."""
 
     def send() -> Dict[str, Any]:
-        client = openai.OpenAI(api_key=require_key(), base_url=config.OPENROUTER_BASE_URL, max_retries=0, timeout=timeout)
+        # `retries` here means failed connections only, like _connecting.
+        http = httpx.Client(transport=httpx.HTTPTransport(retries=len(RECONNECT_SECONDS)), timeout=timeout)
+        client = openai.OpenAI(api_key=require_key(), base_url=config.OPENROUTER_BASE_URL, max_retries=0, http_client=http)
         with client:
             return client.post(path, cast_to=object, body={**body, "provider": PRIVACY})  # type: ignore[return-value]
 
