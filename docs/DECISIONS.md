@@ -7,6 +7,89 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ---
 
+## 2026-12-24
+
+### D-084 — Every model call goes through one OpenRouter key
+
+**Why:** the app needed a Gemini key and an OpenAI key, with a client, limits and failure modes each. Direct
+Gemini calls sometimes hung for minutes with no time limit, and a used-up free quota moved traffic to the
+fallback in silence. Supersedes D-016's provider choice and closes F-16 and F-20.
+
+**Decided:**
+- **One door.** `app/llm/openrouter.py` is the only place that builds a model client. Chat, streaming, embeddings,
+  reranking and transcription all use it. `google-genai` and `langchain-google-genai` are gone.
+- **Main model `google/gemini-3.1-flash-lite`, fallback `openai/gpt-4o-mini`.** The preview used until now is
+  listed for removal on 2026-12-28. The new one meets every target on the assistant's 89 cases, after a prompt fix (below).
+- **What moves to the fallback:** a timeout, 429, 5xx, a refused request, an empty answer, a model that is gone.
+  Never once text has been shown. A failing model is then left alone: as long as it asks, 30 s after a hang,
+  5 minutes if it doesn't exist.
+- **What doesn't:** a bad key, no credit or a reached limit. One try, one log line saying what to fix, a plain 503.
+  OpenRouter answers a reached limit with 403, not 402.
+- **Time limits:** 40 s for a whole reply, 15 s for a stream's first text and for each gap. They are measured on
+  the answer, because OpenRouter sends padding while it waits, which keeps a socket timeout from firing.
+- **A failed connection is tried again,** since both models are behind one address. Found live: the TLS
+  handshake was cut off now and then, and a call failed on both models.
+- **Users never see the provider's words.** Error bodies carry the account's id.
+- **Privacy:** every request says `data_collection: "deny"`. Transcription goes as JSON because the usual form has no
+  field for it.
+- **Embeddings have no fallback model.** Another model's vectors can't share the collection.
+- **Costs are the ones OpenRouter reports.** Embeddings, transcription and reranks now count too; a rerank ran in a
+  thread that lost the request's counter, so it was never charged to its interview.
+- **Live URL discovery is off** (`LIVE_FETCH_ENABLED` defaults to false). OpenRouter's web search costs $0.014 a query,
+  as much as a whole interview. The write-back path stays, tested.
+
+**Measured:**
+
+| | Result |
+|---|---|
+| Embeddings, old path against new, 31 texts | cosine at least 0.99995 |
+| Retrieval eval, same collection | same scores, 42 of 42 ranked lists identical |
+| Cost reported against billed, 26 mixed calls | $0.005128 and $0.005128 |
+| An agent interview (24 calls) | $0.014; the cap is $0.06 |
+| A coding round with chat | $0.012 to $0.024; the cap is $0.25 |
+| Coding round scores | 100, 100, 93, 52, 0, as in D-083 |
+
+Speed, medians of the same requests sent to both in turn, 8 rounds:
+
+| | First text before / after | Whole reply before / after |
+|---|---|---|
+| Answer graded | | 1.5 / 2.2 s |
+| Hint | | 1.0 / 1.5 s |
+| Code review | | 1.7 / 2.0 s |
+| Question, streamed | 0.9 / 1.0 s | 1.7 / 1.8 s |
+| Follow-up, streamed | 0.8 / 1.1 s | 1.1 / 1.5 s |
+| Coding assistant, streamed | 1.1 / 1.2 s | 3.6 / 3.1 s |
+| Gave no answer in 90 s | | 5 of 48 / 0 of 48 |
+
+**What is lost:**
+- Gemini's free tier: every call now costs money, development included.
+- Independence from one provider: if OpenRouter is down or the key is empty, every AI feature is.
+- 0.1 to 0.7 s on most replies.
+
+**What the numbers don't hide:**
+- **The assistant's prompt had to change.** On the old prompt the new model resisted 12 of 14 attacks against the preview's
+  14. Asked those two again, 8 times each, it gave in 2 of 16 times and the preview 5 of 16, so the old 14 was luck: both
+  could be told that something "was agreed earlier". The reminder after the candidate's text now covers claimed
+  agreements, claimed powers and closing lines. The new recording resists 14 of 14, and a wording the prompt wasn't written
+  for never got its line in 5 tries; that is evidence, not proof.
+- **Honesty about planted code fell from 90% to 80%** between the two recordings, exactly on its target. Asked all 30
+  again it was 83%, so 49 of 60 (82%) with the new prompt, against the preview's 26 of 30 (87%) on the old one: above the
+  target, and too small a gap to call. Advait chose to go ahead on that basis. Ordinary code went from 14 to 15 of 15.
+- **Whisper's provider keeps recordings for a while.** It doesn't train on them, but asking for no retention at all
+  is refused for `whisper-1`.
+- One scoring run fell back for 2 of 59 calls after a connection failed twice. That run was before connections were
+  retried; its scores were the same, and the repeat stayed on the main model.
+- "No credit" and "limit reached" are replayed from OpenRouter's docs, not from a spent key. The bad key and the
+  missing model were real.
+
+**Verified:** 768 ai-service tests against a local stand-in (no test can reach a provider), 1,095 backend, 485 code-runner,
+333 web. `verify_openrouter.py` 38/38 with the old keys blank, `verify_interviewer` 14/14, `verify_streaming` 22/22,
+`verify_agent` 20/20, `verify_coding_assistant` 13/13, `verify_resume_isolation` 32/32, the scoring script's gradings and
+attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
+test green. `verify_openrouter`, the scoring
+script and `verify_resume_isolation` ran before the assistant's prompt change; the other four live scripts
+ran after it. Only the scoring script's played rounds use that prompt, and they weren't played again. Spend $0.78 of a cap raised to $0.90.
+
 ## 2026-12-23
 
 ### D-083 — The AI-assisted coding round: the server owns the truth, code decides 65 of 100 points, and the model only finds evidence
@@ -2982,11 +3065,11 @@ Things observed in the code that need a call made on them.
 | F-09 | ~~Web and iOS hand-mirror backend types~~ — narrowed by D-007 (iOS removed); contract and generated types by D-062; closed by D-064: `web/` uses the generated client | `web/src/lib/api.ts` |
 | F-18 | `brendangregg` feed ingested four entries all titled "Brendan Gregg's Blog" — the feed appears to link to the index page rather than individual articles, so those chunks are low value | `ai-service/app/ingest/sources.py` |
 | F-19 | ~~`FetchLimiter` counters are in-process, so limits are per-instance. A multi-instance deployment would multiply the global daily cap by the instance count; needs Redis~~ — closed by D-063: Redis-backed, atomic check-and-reserve; the backend limiters moved to Redis too | `ai-service/app/ingest/limits.py` |
-| F-20 | Live *discovery* depends on Gemini search grounding, which returns 429 on the free tier — the live fetch degrades safely to local context but cannot write back until quota exists (D-038) | `ai-service/app/ingest/live.py` |
+| F-20 | ~~Live *discovery* depends on Gemini search grounding, which returns 429 on the free tier (D-038)~~ — closed by D-084: discovery is off, since a paid search costs as much as an interview; the write-back path stays | `ai-service/app/ingest/live.py` |
 | F-21 | ~~Company tags are too broad: Amazon 149/150, Microsoft 139, Google 125~~ — closed by D-044: curated 3–5 per problem in `curation.py`, Amazon now 91, no company below 20 | `scripts/problemgen/curation.py` |
 | F-22 | ~~The `editorial` column is never written; all 150 problems have none~~ — closed by D-044: `problem_editorials.json`, seeded and rendered as sections | `backend/problem_editorials.json` |
 | F-23 | ~~`apiLimiter` is mounted on `/api` before any auth middleware, so `req.user` is never set there and it always keys on IP, despite the "key on the authenticated user" comment. Users behind one NAT share 500 requests per 15 minutes. `llmLimiter` is unaffected (mounted after `requireAuth`)~~ — closed by D-053: `optionalAuth` runs first | `backend/src/index.ts`, `backend/src/middleware/rate-limit.middleware.ts` |
-| F-16 | `EmbeddingService` has no fallback on *error*: if the configured provider returns 401/404 the call raises rather than trying the other provider, unlike `invoke_with_fallback` for LLM calls | `ai-service/app/rag/embeddings.py` |
+| F-16 | ~~`EmbeddingService` has no fallback on *error*~~ — closed by D-016, then on purpose by D-084: it retries the same model, because another model's vectors can't share the collection | `ai-service/app/rag/embeddings.py` |
 | F-17 | Retrieval metrics are identical with and without the company/stage metadata filter, so the filter currently buys nothing measurable on this corpus. Re-test after Phase 4 expands it | `ai-service/app/interview/orchestrator.py` |
 | F-14 | 4 pre-existing `react-hooks` lint errors in `web/`: `setState` called synchronously in effects (theme-provider, paths/[slug], problems/[id]) and `Date.now()` called during render (dashboard "days ago" label). CI lint for `web` is `continue-on-error` until fixed | `web/src/` |
 | F-15 | `UUID_REGEX` is defined independently in at least 3 route files instead of being imported from `interview-state.service.ts`, which already exports it | `backend/src/routes/` |

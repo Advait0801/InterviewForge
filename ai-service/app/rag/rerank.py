@@ -20,7 +20,6 @@ original first-stage order untouched.
 """
 from __future__ import annotations
 
-import concurrent.futures
 import json
 import logging
 import os
@@ -44,16 +43,6 @@ EXCERPT_CHARS = int(os.getenv("RERANK_EXCERPT_CHARS", "400"))
 # which would stall an interview mid-question. Past this the first-stage ranking
 # is used instead: a slightly worse ordering is always better than a stalled UI.
 TIMEOUT_SECONDS = float(os.getenv("RERANK_TIMEOUT_SECONDS", "5.0"))
-
-# A module-level pool, deliberately NOT a `with` block. ThreadPoolExecutor's
-# context manager calls shutdown(wait=True) on exit, which blocks until the
-# worker finishes -- so wrapping the call in `with` makes the timeout useless
-# and actively worse (measured: p50 976ms but max 20s, because every timed-out
-# call was then waited on anyway). Abandoning the future is the whole point.
-_POOL = concurrent.futures.ThreadPoolExecutor(
-    max_workers=int(os.getenv("RERANK_POOL_WORKERS", "4")),
-    thread_name_prefix="rerank",
-)
 
 
 def _parse_order(raw: Any, valid: int) -> List[int]:
@@ -87,35 +76,16 @@ def rerank(query: str, hits: List[Dict[str, Any]], *, keep: int) -> List[Dict[st
         return hits[:keep] if keep > 0 else hits
 
     try:
-        from app.llm.chains import _get_llm
+        from app.llm.chains import invoke_text
 
         candidates = "\n".join(
             f"{i}: {str(h.get('text', ''))[:EXCERPT_CHARS]}" for i, h in enumerate(hits)
         )
         prompt = RERANK_PROMPT.format(query=query, candidates=candidates, keep=keep)
 
-        def _call():
-            # Instrumented here rather than relying on invoke_with_fallback:
-            # the reranker deliberately bypasses that wrapper (it needs its own
-            # timeout and must never fail the request), which meant the single
-            # highest-volume LLM path was invisible to cost accounting.
-            from app.core import config as cfg
-            from app.core.observability import timed
-
-            with timed("rerank", "gemini", cfg.GEMINI_MODEL) as call:
-                result = _get_llm(None).invoke(prompt)
-                call.input_tokens = len(prompt) // 4
-                call.output_tokens = len(str(getattr(result, "content", result))) // 4
-                return result
-
-        future = _POOL.submit(_call)
-        try:
-            raw = future.result(timeout=TIMEOUT_SECONDS)
-        except concurrent.futures.TimeoutError:
-            # Abandon the in-flight call rather than waiting on it.
-            future.cancel()
-            log.warning("rerank exceeded %.1fs; keeping first-stage ranking", TIMEOUT_SECONDS)
-            return hits[:keep]
+        # The limit covers both models: one that fails at once leaves the fallback the rest of
+        # it, one that hangs leaves nothing, and the first-stage ranking is used.
+        raw = invoke_text(prompt, label="rerank", timeout=TIMEOUT_SECONDS)
 
         order = _parse_order(raw, len(hits))
         if not order:

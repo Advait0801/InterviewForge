@@ -5,8 +5,10 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
 from app.core import config
+from app.api.streaming import llm_error
 from app.rag.service import RAGService
 from app.llm.chains import _get_llm, invoke_with_fallback
+from app.llm.openrouter import ModelError
 
 router = APIRouter(prefix="/api/rag", tags=["rag"])
 
@@ -46,22 +48,16 @@ class QueryRequest(BaseModel):
     where: Optional[Dict[str, Any]] = None
 
 
-_rag_answer_chain = None
-
-
-def _get_rag_answer_chain():
-    global _rag_answer_chain
-    if _rag_answer_chain is None:
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", (
-                "You are InterviewForge, a technical interviewer. "
-                "Use the following retrieved context to answer the user's query. "
-                "If the context is insufficient, say what is missing and answer from general knowledge."
-            )),
-            ("human", "## Retrieved context\n{context}\n\n## User query\n{query}"),
-        ])
-        _rag_answer_chain = prompt | _get_llm() | StrOutputParser()
-    return _rag_answer_chain
+def rag_answer_chain(model: Optional[str] = None):
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", (
+            "You are InterviewForge, a technical interviewer. "
+            "Use the following retrieved context to answer the user's query. "
+            "If the context is insufficient, say what is missing and answer from general knowledge."
+        )),
+        ("human", "## Retrieved context\n{context}\n\n## User query\n{query}"),
+    ])
+    return prompt | _get_llm(model) | StrOutputParser()
 
 
 @router.post("/ingest")
@@ -70,6 +66,8 @@ def ingest(req: IngestRequest):
     try:
         res = rag.ingest_documents([d.model_dump() for d in req.documents])
         return res
+    except ModelError as exc:  # the embedding failed; Chroma is fine
+        raise llm_error(exc)
     except Exception as e:
         # Chroma could be temporarily unavailable (restart, network blip, etc.)
         global _rag_service
@@ -83,6 +81,8 @@ async def query(req: QueryRequest):
     top_k = req.top_k or config.RAG_TOP_K
     try:
         retrieved = rag.retrieve(req.query, top_k=top_k, where=req.where)
+    except ModelError as exc:
+        raise llm_error(exc)
     except Exception as e:
         global _rag_service
         _rag_service = None
@@ -93,18 +93,9 @@ async def query(req: QueryRequest):
 
     context = "\n\n---\n\n".join([h["text"] for h in retrieved["hits"]])
 
-    answer = await invoke_with_fallback(
-        lambda provider: (
-            ChatPromptTemplate.from_messages([
-                ("system", (
-                    "You are InterviewForge, a technical interviewer. "
-                    "Use the following retrieved context to answer the user's query. "
-                    "If the context is insufficient, say what is missing and answer from general knowledge."
-                )),
-                ("human", "## Retrieved context\n{context}\n\n## User query\n{query}"),
-            ]) | _get_llm(provider) | StrOutputParser()
-        ),
-        {"context": context, "query": req.query},
-    )
+    try:
+        answer = await invoke_with_fallback(rag_answer_chain, {"context": context, "query": req.query})
+    except Exception as exc:
+        raise llm_error(exc)
 
     return {"retrieval": retrieved, "answer": answer}

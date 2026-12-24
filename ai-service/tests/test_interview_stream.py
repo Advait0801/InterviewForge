@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("fastapi.testclient")
 
 from fastapi.testclient import TestClient
+from app.llm.openrouter import ModelError
 
 QUESTION = 'Tell me about "a time" you scaled a system.'
 REQUEST = {"company": "amazon", "stage": "behavioral", "difficulty": "medium"}
@@ -135,7 +136,7 @@ def test_a_provider_failing_before_any_token_is_a_real_http_status(client, inter
     monkeypatch.setattr(
         interview,
         "astream_with_fallback",
-        FakeStream(_partials(), fail_at=0, error=RuntimeError("429 quota exceeded")),
+        FakeStream(_partials(), fail_at=0, error=ModelError("rate_limited")),
     )
     response = client.post("/api/interview/next-question/stream", json=REQUEST)
     assert response.status_code == 429
@@ -167,7 +168,7 @@ def test_a_failure_mid_stream_ends_with_an_error_event(client, interview, monkey
     assert events[-1] == {
         "type": "error",
         "status": 503,
-        "detail": "LLM unavailable: 503 upstream",
+        "detail": "LLM unavailable: The model's answer couldn't be used. Please try again.",
         "usage": {"calls": 0, "costUsd": 0.0},  # what was spent before failing (D-067)
     }
     assert not any(e["type"] == "done" for e in events)
@@ -298,25 +299,21 @@ def test_a_client_that_stops_reading_stops_the_provider(interview, monkeypatch):
 
 
 class _Chain:
-    def __init__(self, partials, fail_at=None, error="429 quota exceeded"):
-        self.partials, self.fail_at, self.error = partials, fail_at, error
+    def __init__(self, partials, fail_at=None):
+        self.partials, self.fail_at = partials, fail_at
 
     async def astream(self, payload):
         for index, partial in enumerate(self.partials):
             if self.fail_at == index:
-                raise RuntimeError(self.error)
+                raise ModelError("failed")
             yield partial
 
 
 @pytest.fixture
-def providers(monkeypatch):
-    from app.core import config, observability
+def providers():
+    from app.core import observability
     from app.llm import chains
 
-    monkeypatch.setattr(config, "GEMINI_API_KEY", "g")
-    monkeypatch.setattr(config, "OPENAI_API_KEY", "o")
-    monkeypatch.setattr(config, "LLM_PROVIDER_ORDER", ["gemini", "openai"])
-    monkeypatch.setattr(chains, "_provider_cooldowns", {"gemini": 0.0, "openai": 0.0})
     observability.reset()
     return chains
 
@@ -325,30 +322,30 @@ async def _collect(gen):
     return [p async for p in gen]
 
 
-def test_stream_falls_back_when_the_first_provider_fails_before_any_output(providers):
+def test_stream_falls_back_when_the_main_model_fails_before_any_output(providers):
     built = []
 
-    def factory(provider):
-        built.append(provider)
-        return _Chain([{"question": "a"}, {"question": "ab"}], fail_at=0 if provider == "gemini" else None)
+    def factory(model):
+        built.append(model)
+        return _Chain([{"question": "a"}, {"question": "ab"}], fail_at=0 if model == "main/model" else None)
 
     out = asyncio.run(_collect(providers.astream_with_fallback(factory, {"x": "y"})))
 
-    assert built == ["gemini", "openai"]
+    assert built == ["main/model", "fallback/model"]
     assert out[-1] == {"question": "ab"}
 
 
-def test_stream_never_switches_provider_after_output_was_yielded(providers):
+def test_stream_never_switches_model_after_output_was_yielded(providers):
     """Splicing two models' text together would be worse than failing."""
     built = []
 
-    def factory(provider):
-        built.append(provider)
+    def factory(model):
+        built.append(model)
         return _Chain([{"question": "a"}, {"question": "ab"}], fail_at=1)
 
-    with pytest.raises(RuntimeError, match="429"):
+    with pytest.raises(ModelError):
         asyncio.run(_collect(providers.astream_with_fallback(factory, {"x": "y"})))
-    assert built == ["gemini"]
+    assert built == ["main/model"]
 
 
 def test_a_cancelled_stream_is_still_recorded_for_cost(providers):

@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.llm.chains import code_review_chain, invoke_with_fallback
+from app.api.streaming import llm_error
 from app.api.schemas import CodeReviewOutput, documented
 
 router = APIRouter(prefix="/api/code-review", tags=["code-review"])
@@ -13,14 +14,6 @@ class CodeReviewRequest(BaseModel):
     problem_title: str = Field(..., description="Problem title.")
     problem_description: str = Field(..., description="Problem statement.")
     problem_difficulty: str = Field(default="medium", description="easy, medium, or hard.")
-
-
-def _raise_llm_http_error(exc: Exception) -> None:
-    text = str(exc)
-    lowered = text.lower()
-    if "429" in lowered or "quota" in lowered or "rate limit" in lowered or "resourceexhausted" in lowered:
-        raise HTTPException(status_code=429, detail=f"LLM rate limited: {text}")
-    raise HTTPException(status_code=503, detail=f"LLM unavailable: {text}")
 
 
 @router.post("/review", responses=documented(CodeReviewOutput))
@@ -42,6 +35,6 @@ async def review_code(req: CodeReviewRequest):
             },
         )
     except Exception as exc:
-        _raise_llm_http_error(exc)
+        raise llm_error(exc)
 
     return result

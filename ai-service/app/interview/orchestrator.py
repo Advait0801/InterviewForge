@@ -8,7 +8,8 @@ from app.rag.service import RAGService
 
 log = logging.getLogger(__name__)
 
-LIVE_FALLBACK_ENABLED = os.getenv("LIVE_FETCH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+# Off: nothing discovers URLs any more (app/ingest/live.py discover_urls, D-084).
+LIVE_FALLBACK_ENABLED = os.getenv("LIVE_FETCH_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
 
 def build_retrieval_query(

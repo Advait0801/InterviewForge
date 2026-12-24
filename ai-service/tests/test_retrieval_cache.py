@@ -16,8 +16,6 @@ from app.rag.service import RAGService
 class VecEmbedder:
     """Maps known texts to fixed vectors so similarity is under the test's control."""
 
-    active_provider = "openai"
-
     def __init__(self, table=None):
         self.table = table or {}
         self.calls = []
@@ -137,7 +135,7 @@ def test_a_different_embedding_model_is_a_different_partition(monkeypatch, kind,
     install(monkeypatch, make_store(kind))
     rag = rag_factory()
     rag.retrieve("q", top_k=2, where=WHERE)
-    monkeypatch.setattr(config, "OPENAI_EMBEDDING_MODEL", "text-embedding-3-large")
+    monkeypatch.setattr(config, "EMBEDDING_MODEL", "openai/text-embedding-3-large")
     assert rag.retrieve("q", top_k=2, where=WHERE)["cache"]["tier"] == "miss"
 
 

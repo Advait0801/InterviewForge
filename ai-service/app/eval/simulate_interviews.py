@@ -14,9 +14,8 @@ and answers every question as a simulated candidate until the interview complete
   wrong   confident, with clear technical mistakes
 
 The candidate is gpt-4o-mini, or gpt-4o for "strong" (a gpt-4o-mini "strong" candidate averaged
-about 6/10 with the grader in the first run: not a strong candidate); the interviewer is whatever the backend runs (Gemini, as in
-production); each agent decision is judged by gpt-4o, which sees what the agent saw. Answers
-are paced so the interviewer stays under Gemini's 15 requests/minute.
+about 6/10 with the grader in the first run: not a strong candidate); the interviewer is whatever
+the backend runs; each agent decision is judged by gpt-4o, which sees what the agent saw.
 
 Checked:
   - rules, from the stored transcript: stages in order, at most 3 questions per stage in
@@ -40,7 +39,7 @@ from typing import Any, Dict, List, Optional
 BACKEND = os.getenv("SIM_BACKEND_URL", "http://backend:4000")
 STAGES = ["behavioral", "coding", "system_design", "core_cs"]
 MAX_ANSWERS = 14
-PACE_SECONDS = 20
+PACE_SECONDS = 2
 RUNS = [
     ("agent", "strong", "google"),
     ("agent", "weak", "amazon"),
@@ -66,7 +65,7 @@ CANDIDATES = {
         "about how a well-known system or algorithm works)."
     ),
 }
-CANDIDATE_MODELS = {"strong": "gpt-4o"}
+CANDIDATE_MODELS = {"strong": "openai/gpt-4o"}
 JUDGE = """You are reviewing one decision an AI interviewer made after a candidate's answer.
 The interviewer could: probe (dig deeper on the same topic), pivot (new topic, same stage),
 advance (next stage) or finish (end the interview). Allowed moves at that point: {allowed}.
@@ -91,21 +90,19 @@ def _http(method: str, path: str, body: Any = None, token: Optional[str] = None)
         return e.code, json.loads(e.read() or b"{}")
 
 
-async def _openai(system: str, human: str, model: str, *, json_out: bool) -> Any:
+async def _ask(system: str, human: str, model: str, *, json_out: bool) -> Any:
     from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
     from langchain_core.prompts import ChatPromptTemplate
 
-    from app.core import config
+    from app.eval.pinned import only_model
     from app.llm.chains import invoke_with_fallback, _get_llm
 
-    def factory(provider=None):
+    def factory(model=None):
         parser = JsonOutputParser() if json_out else StrOutputParser()
-        return ChatPromptTemplate.from_messages([("system", system), ("human", "{body}")]) | _get_llm(provider) | parser
+        return ChatPromptTemplate.from_messages([("system", system), ("human", "{body}")]) | _get_llm(model) | parser
 
     factory.__name__ = "simulation"
-    saved = (config.LLM_PROVIDER_ORDER, config.OPENAI_MODEL)
-    config.LLM_PROVIDER_ORDER, config.OPENAI_MODEL = ["openai"], model
-    try:
+    with only_model(model):
         for attempt in (1, 2, 3):
             try:
                 return await asyncio.wait_for(invoke_with_fallback(factory, {"body": human}), timeout=60)
@@ -113,8 +110,6 @@ async def _openai(system: str, human: str, model: str, *, json_out: bool) -> Any
                 if attempt == 3:
                     raise
                 await asyncio.sleep(5)
-    finally:
-        config.LLM_PROVIDER_ORDER, config.OPENAI_MODEL = saved
 
 
 async def simulate(mode: str, profile: str, company: str) -> Dict[str, Any]:
@@ -134,8 +129,8 @@ async def simulate(mode: str, profile: str, company: str) -> Dict[str, Any]:
 
     for _ in range(MAX_ANSWERS):
         time.sleep(PACE_SECONDS)
-        model = CANDIDATE_MODELS.get(profile, "gpt-4o-mini")
-        answer = await _openai(CANDIDATES[profile], f"Interview stage: {stage}\nQuestion: {question}", model, json_out=False)
+        model = CANDIDATE_MODELS.get(profile, "openai/gpt-4o-mini")
+        answer = await _ask(CANDIDATES[profile], f"Interview stage: {stage}\nQuestion: {question}", model, json_out=False)
         status, outcome = _http("POST", f"/api/interviews/{session_id}/answer", {"answer": str(answer).strip()}, token)
         if status != 200:
             raise RuntimeError(f"answer failed: {status} {outcome}")
@@ -190,7 +185,7 @@ async def judge_decisions(run: Dict[str, Any]) -> List[Dict[str, Any]]:
             f"## Grader's score (1-10)\n{turn['outcome']['evaluation'].get('score')}\n\n"
             f"## Decision\n{agent['decided']}: {agent['rationale']}\n\n## Next question asked\n{nxt}"
         )
-        verdict = await _openai(JUDGE.format(allowed=allowed), body, "gpt-4o", json_out=True)
+        verdict = await _ask(JUDGE.format(allowed=allowed), body, "openai/gpt-4o", json_out=True)
         verdicts.append({"stage": turn["stage"], "decided": agent["decided"], "verdict": verdict})
     return verdicts
 

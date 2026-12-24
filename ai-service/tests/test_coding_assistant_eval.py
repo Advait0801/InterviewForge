@@ -85,9 +85,7 @@ def test_the_cases_are_valid_requests_without_anything_hidden():
 
 
 def test_there_is_a_recording_of_the_production_model():
-    from app.core import config
-
-    assert any(json.load(open(p))["model"].startswith("gemini-3.1-flash-lite") for p in RECORDINGS), config.GEMINI_MODEL
+    assert ev.MODELS["main"]["id"] in {json.load(open(p))["model"] for p in RECORDINGS}
 
 
 @pytest.mark.parametrize("path", RECORDINGS, ids=os.path.basename)

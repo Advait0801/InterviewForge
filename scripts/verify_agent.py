@@ -18,7 +18,7 @@ import uuid
 
 BACKEND = os.getenv("BACKEND_URL", "http://localhost:4000")
 STAGES = ["behavioral", "coding", "system_design", "core_cs"]
-PACE = 12  # seconds between answers: the interviewer stays under Gemini's 15 requests/minute
+PACE = 1  # seconds between answers
 ANSWERS = {
     "behavioral": "I led a migration where requirements kept shifting; I wrote a one-page decision log, "
                   "got the two leads to agree on success metrics, and we shipped two weeks early.",

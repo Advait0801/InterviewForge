@@ -54,7 +54,21 @@ def fresh_limiter(monkeypatch):
     monkeypatch.setattr(L, "limiter", FetchLimiter())
     import app.ingest.live as live
     monkeypatch.setattr(live, "limiter", L.limiter)
+    # Off by default since nothing discovers URLs (D-084); the path itself must keep working.
+    monkeypatch.setattr(orch, "LIVE_FALLBACK_ENABLED", True)
     yield
+
+
+def test_live_fetch_is_off_until_something_can_discover_urls(monkeypatch):
+    import subprocess
+    import sys
+
+    import app.ingest.live as live
+
+    default = subprocess.run([sys.executable, "-c", "import app.interview.orchestrator as o; print(o.LIVE_FALLBACK_ENABLED)"],
+                             capture_output=True, text=True, env={"PATH": "", "PYTHONPATH": "."})
+    assert default.stdout.strip() == "False", default.stderr
+    assert live.discover_urls("anything") == []
 
 
 def test_confident_retrieval_does_not_trigger_a_fetch(monkeypatch):

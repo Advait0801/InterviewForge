@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.core.observability import current_usage
+from app.llm.openrouter import model_error
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +31,15 @@ class IncompleteOutput(Exception):
 
 
 def llm_error(exc: Exception) -> HTTPException:
-    text = str(exc)
-    lowered = text.lower()
-
-    if "429" in lowered or "quota" in lowered or "rate limit" in lowered or "resourceexhausted" in lowered:
-        return HTTPException(status_code=429, detail=f"LLM rate limited: {text}")
-
-    return HTTPException(status_code=503, detail=f"LLM unavailable: {text}")
+    """The response for a failed generation. Its text is for users: what the provider said, or
+    what an unreadable answer held, goes to the log."""
+    error = model_error(exc)
+    if error is None:
+        logger.warning(json.dumps({"event": "llm_output_unusable", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}))
+        return HTTPException(status_code=503, detail="LLM unavailable: The model's answer couldn't be used. Please try again.")
+    if error.kind == "rate_limited":
+        return HTTPException(status_code=429, detail=f"LLM rate limited: {error}")
+    return HTTPException(status_code=503, detail=f"LLM unavailable: {error}")
 
 
 def sse(event: dict) -> bytes:

@@ -15,8 +15,10 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.llm.openrouter import ModelError
 from app.resume.parser import ResumeParseError, parse_resume_pdf
 from app.resume.store import ResumeStore
+from app.api.streaming import llm_error
 from app.api.schemas import ResumeIngestResponse, ResumePurgeResponse, documented
 
 log = logging.getLogger(__name__)
@@ -86,6 +88,8 @@ def ingest_resume(req: IngestResumeRequest):
         # and purging on the way out would be what destroyed it.
         global _store
         _store = None
+        if isinstance(exc, ModelError):
+            raise llm_error(exc)
         raise HTTPException(status_code=503, detail=f"Resume indexing failed: {exc}")
 
     if stats.chunk_count == 0:

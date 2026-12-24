@@ -112,8 +112,6 @@ def fresh_pass(rag: RAGService, items, mode: str, k: int) -> List[Dict[str, Any]
             "ms": ms, "stages": result["stages"], "sources": sources, "degraded": degraded,
             "ndcg": ndcg_at_k(sources, set(item["q"].relevant_sources), k),
         })
-        if mode == "routed" and "rerank" in result["stages"]:
-            time.sleep(4.2)  # Gemini free tier: 15 requests/minute
         if (n + 1) % 21 == 0:
             print(f"  [{mode}] fresh {n + 1}/{len(items)}", flush=True)
     return out

@@ -1,5 +1,4 @@
-import math
-import re
+import asyncio
 import time
 from typing import AsyncIterator, Callable, Dict, List, Optional, TypeVar
 
@@ -8,92 +7,76 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
 from langchain_core.language_models.chat_models import BaseChatModel
 from app.core import config
+from app.core.observability import LLMCall, timed
+from app.llm.openrouter import ModelError, chat_model, model_error, report, require_key, run_within
 
 T = TypeVar("T")
-_provider_cooldowns: dict[str, float] = {"gemini": 0.0, "openai": 0.0}
 
-def _has_provider(provider: str) -> bool:
-    if provider == "gemini":
-        return bool(config.GEMINI_API_KEY)
-    if provider == "openai":
-        return bool(config.OPENAI_API_KEY)
-    return False
-
-
-def _provider_available_now(provider: str) -> bool:
-    return _has_provider(provider) and time.time() >= _provider_cooldowns.get(provider, 0.0)
+# Models to leave alone until a time: rate limited, hanging, or gone.
+_cooldowns: dict[str, float] = {}
+RATE_LIMIT_COOLDOWN_SECONDS = 60.0  # when the response doesn't say
+MISSING_MODEL_COOLDOWN_SECONDS = 300.0
+# After a call that ran out its whole limit, so the rest of the same turn doesn't wait again.
+TIMEOUT_COOLDOWN_SECONDS = 30.0
 
 
-def _available_providers() -> List[str]:
-    configured = [provider for provider in config.LLM_PROVIDER_ORDER if provider in {"openai", "gemini"}]
-    preferred = [provider for provider in configured if _provider_available_now(provider)]
-    if preferred:
-        return preferred
-    return [provider for provider in configured if _has_provider(provider)]
+def _models() -> List[str]:
+    """The models to try, in order: the main one, then the fallback, minus any cooling down.
+    If all of them are, all are tried: an answer that might fail beats a certain refusal."""
+    configured = list(dict.fromkeys(m for m in (config.LLM_MODEL, config.LLM_FALLBACK_MODEL) if m))
+    ready = [m for m in configured if time.time() >= _cooldowns.get(m, 0.0)]
+    return ready or configured
 
 
-def _get_llm(provider: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:
-    """Return a configured provider, or the first available provider in env order.
-    `temperature` None keeps the provider's default."""
-    options = {} if temperature is None else {"temperature": temperature}
-    if provider == "gemini" and config.GEMINI_API_KEY:
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(
-            model=config.GEMINI_MODEL,
-            google_api_key=config.GEMINI_API_KEY,
-            **options,
-        )
-    if provider == "openai" and config.OPENAI_API_KEY:
-        from langchain_openai import ChatOpenAI
-        return ChatOpenAI(
-            model=config.OPENAI_MODEL,
-            api_key=config.OPENAI_API_KEY,
-            **options,
-        )
-    if provider is None:
-        providers = _available_providers()
-        if providers:
-            return _get_llm(providers[0], temperature)
-    raise RuntimeError("No LLM provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY.")
-
-
-def _should_fallback(exc: Exception) -> bool:
-    text = str(exc).lower()
-    return (
-        "resourceexhausted" in text
-        or "quota" in text
-        or "rate limit" in text
-        or "429" in text
-    )
-
-
-def _extract_retry_seconds(exc: Exception) -> int:
-    """How long the provider asks us to stay away: "retry in 23.5s", "4h2m12.8s" (a daily quota) or
-    "812ms". Reading only the first number made a used-up day a 4-second pause, so every call
-    waited out the client's own retries before falling back."""
-    match = re.search(r"retry in ((?:[0-9.]+\s*(?:ms|h|m|s)\s*)+|[0-9]+)", str(exc).lower())
-    if not match:
-        return 60
-    found = re.findall(r"([0-9]+(?:\.[0-9]+)?)\s*(ms|h|m|s)?", match.group(1))
-    scale = {"h": 3600, "m": 60, "s": 1, "ms": 0.001, "": 1}
-    return max(1, math.ceil(sum(float(n) * scale[unit] for n, unit in found)))
-
-
-def _model_for(provider: str) -> str:
-    return config.GEMINI_MODEL if provider == "gemini" else config.OPENAI_MODEL
+def _get_llm(model: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:
+    """A chat model by its OpenRouter id, or the one that would be tried first.
+    `temperature` None keeps the client's default."""
+    return chat_model(model or _models()[0], temperature)
 
 
 def _estimate_tokens(payload: dict, result: object) -> tuple[int, int]:
-    """Rough token counts from character length.
-
-    LangChain does not surface usage metadata uniformly across providers, and
-    adding a tokeniser per provider is not worth it for a cost estimate. ~4
-    characters per token is the usual approximation; this is used for
-    order-of-magnitude cost reporting, not billing.
-    """
+    """Rough token counts from character length (~4 per token), for a call whose real usage
+    never arrived. Order of magnitude only."""
     inp = sum(len(str(v)) for v in payload.values()) // 4
     out = len(str(result)) // 4
     return inp, out
+
+
+def _estimate_if_unreported(call: LLMCall, payload: dict, result: object) -> None:
+    if call.reported_cost_usd is None:
+        call.input_tokens, call.output_tokens = _estimate_tokens(payload, result)
+
+
+def _next_after(exc: Exception, label: str, model: str, following: Optional[str], *, short_limit: bool = False) -> None:
+    """What to do about a failed attempt: returns if `following` should be tried next, raises a
+    ModelError otherwise. An exception that isn't a model call failing is raised as it is.
+    `short_limit`: the caller's own limit is tighter than usual, so passing it says little."""
+    error = model_error(exc)
+    if error is None:
+        raise exc
+    # Every model is behind the same key and credit, so another one would only fail again.
+    going_on = following is not None and error.kind != "account"
+    report(error, chain=label, model=model, then=f"trying {following}" if going_on else "")
+    if error.kind == "rate_limited":
+        wait = RATE_LIMIT_COOLDOWN_SECONDS if error.retry_after is None else error.retry_after
+        _cooldowns[model] = time.time() + wait
+    elif error.kind == "missing_model":
+        _cooldowns[model] = time.time() + MISSING_MODEL_COOLDOWN_SECONDS
+    elif error.kind == "timeout" and not short_limit:
+        _cooldowns[model] = time.time() + TIMEOUT_COOLDOWN_SECONDS
+    if not going_on:
+        raise error from exc
+
+
+def _attempts(label: str) -> List[tuple[str, Optional[str]]]:
+    """(model, the one after it) pairs."""
+    try:
+        require_key()
+    except ModelError as error:
+        report(error, chain=label, model=config.LLM_MODEL)
+        raise
+    models = _models()
+    return list(zip(models, [*models[1:], None]))
 
 
 async def invoke_with_fallback(
@@ -102,33 +85,31 @@ async def invoke_with_fallback(
     *,
     chain_name: Optional[str] = None,
 ) -> T:
-    """Invoke a chain, failing over between providers, with cost/latency recorded.
+    """Invoke a chain on the main model, then the fallback, with cost and latency recorded.
+
+    Each attempt gets LLM_TIMEOUT_SECONDS. Anything that is the provider's failure moves on: a
+    timeout, a rate limit, a 5xx, a model that is gone, an empty answer. Raises ModelError.
 
     `chain_name` defaults to the factory's own name, so every existing call site
     gets per-chain metrics without being touched -- and a new chain is labelled
     correctly by default rather than landing in an "unknown" bucket.
     """
-    from app.core.observability import timed
-
     label = chain_name or getattr(chain_factory, "__name__", "unknown")
-    last_error: Optional[Exception] = None
-    providers = _available_providers()
-    for idx, provider in enumerate(providers):
+    for model, following in _attempts(label):
         try:
-            chain = chain_factory(provider)
-            with timed(label, provider, _model_for(provider)) as call:
-                result = await chain.ainvoke(payload)
-                call.input_tokens, call.output_tokens = _estimate_tokens(payload, result)
+            chain = chain_factory(model)
+            with timed(label, model) as call:
+                try:
+                    async with asyncio.timeout(config.LLM_TIMEOUT_SECONDS):
+                        result = await chain.ainvoke(payload)
+                except TimeoutError:
+                    _estimate_if_unreported(call, payload, "")  # the prompt was read, and is billed
+                    raise
+                _estimate_if_unreported(call, payload, result)
             return result
         except Exception as exc:
-            last_error = exc
-            if provider == "gemini" and _should_fallback(exc):
-                _provider_cooldowns["gemini"] = time.time() + _extract_retry_seconds(exc)
-            if not _should_fallback(exc) or idx == len(providers) - 1:
-                raise
-    if last_error:
-        raise last_error
-    raise RuntimeError("No LLM provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY.")
+            _next_after(exc, label, model, following)
+    raise AssertionError("unreachable: the last attempt returns or raises")
 
 
 async def astream_with_fallback(
@@ -139,44 +120,77 @@ async def astream_with_fallback(
 ) -> AsyncIterator[object]:
     """`invoke_with_fallback`, streamed: yields the chain's growing partial output.
 
-    A provider can only be swapped before anything has been yielded; once the caller has
+    A model can only be swapped before anything has been yielded; once the caller has
     shown text from one model, switching to another would splice two different answers
-    together, so a later failure is raised as-is. Closing the generator early (a client
-    disconnect) propagates into the provider's stream and stops generation; the call is
-    recorded with what was produced so far, so cancelled streams still show up in cost.
+    together, so a later failure is raised as-is. Empty partials (a JSON parser's first `{}`)
+    aren't yielded, so they don't count as text. The first piece and every gap between pieces
+    have their own time limits. Closing the generator early (a client disconnect) propagates into
+    the provider's stream; the call is recorded with what was produced so far, so cancelled
+    streams still show up in cost.
     """
-    from app.core.observability import timed
-
     label = chain_name or getattr(chain_factory, "__name__", "unknown")
-    providers = _available_providers()
-    if not providers:
-        raise RuntimeError("No LLM provider configured. Set GEMINI_API_KEY or OPENAI_API_KEY.")
-    for idx, provider in enumerate(providers):
+    for model, following in _attempts(label):
         yielded = False
         try:
-            chain = chain_factory(provider)
-            with timed(label, provider, _model_for(provider)) as call:
+            chain = chain_factory(model)
+            with timed(label, model) as call:
                 last: object = None
+                billed = True  # also when the client leaves: the provider finishes the answer
+                stream = chain.astream(payload)
                 try:
-                    async for partial in chain.astream(payload):
+                    limit = config.LLM_FIRST_TEXT_TIMEOUT_SECONDS
+                    deadline = time.monotonic() + limit
+                    while True:
+                        try:
+                            async with asyncio.timeout(max(0.0, deadline - time.monotonic())):
+                                partial = await stream.__anext__()
+                        except StopAsyncIteration:
+                            break
+                        if not partial:
+                            continue  # still waiting: the deadline stands
                         # A JSON parser yields the whole object so far; a text parser yields
                         # only the new piece, so those are added up for the cost estimate.
                         last = (last or "") + partial if isinstance(partial, str) else partial
                         yielded = True
                         yield partial
+                        # From here, so the time a slow reader took isn't held against the model.
+                        deadline = time.monotonic() + config.LLM_STREAM_GAP_TIMEOUT_SECONDS
+                except Exception as exc:
+                    billed = yielded or isinstance(exc, TimeoutError)
+                    raise
                 finally:
-                    call.input_tokens, call.output_tokens = _estimate_tokens(payload, last or "")
+                    if billed:
+                        _estimate_if_unreported(call, payload, last or "")
+                    await stream.aclose()
+                if not yielded:
+                    raise ModelError("failed", detail="the answer held nothing the chain could read")
             return
         except Exception as exc:
-            if yielded:
-                raise
-            if provider == "gemini" and _should_fallback(exc):
-                _provider_cooldowns["gemini"] = time.time() + _extract_retry_seconds(exc)
-            if not _should_fallback(exc) or idx == len(providers) - 1:
-                raise
+            _next_after(exc, label, model, None if yielded else following)
 
 
-def question_generation_chain(provider: Optional[str] = None):
+def invoke_text(prompt: str, *, label: str, timeout: float) -> str:
+    """One plain prompt, synchronously, with the same fallback and accounting. `timeout` covers
+    every attempt together. For the callers outside the event loop: reranking and indexing."""
+    deadline = time.monotonic() + timeout
+    for model, following in _attempts(label):
+        try:
+            with timed(label, model) as call:
+                try:
+                    llm = _get_llm(model)
+                    result = run_within(max(0.0, deadline - time.monotonic()), lambda: llm.invoke(prompt))
+                except TimeoutError:
+                    _estimate_if_unreported(call, {"prompt": prompt}, "")
+                    raise
+                text = str(getattr(result, "content", result))
+                _estimate_if_unreported(call, {"prompt": prompt}, text)
+            return text
+        except Exception as exc:
+            _next_after(exc, label, model, following if time.monotonic() < deadline else None, short_limit=True)
+    raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def question_generation_chain(model: Optional[str] = None):
     """
     Inputs: context, topic, difficulty
     Output: a single interview question string
@@ -194,10 +208,10 @@ def question_generation_chain(provider: Optional[str] = None):
             "## Difficulty\n{difficulty}"
         )),
     ])
-    return prompt | _get_llm(provider) | StrOutputParser()
+    return prompt | _get_llm(model) | StrOutputParser()
 
 
-def evaluation_chain(provider: Optional[str] = None):
+def evaluation_chain(model: Optional[str] = None):
     """
     Inputs: question, answer, context
     Output: structured evaluation (markdown with score, strengths, weaknesses, suggestions)
@@ -219,10 +233,10 @@ def evaluation_chain(provider: Optional[str] = None):
             "## Reference Context\n{context}"
         )),
     ])
-    return prompt | _get_llm(provider) | StrOutputParser()
+    return prompt | _get_llm(model) | StrOutputParser()
 
 
-def followup_chain(provider: Optional[str] = None):
+def followup_chain(model: Optional[str] = None):
     """
     Inputs: question, answer, evaluation
     Output: a follow-up question string
@@ -242,7 +256,7 @@ def followup_chain(provider: Optional[str] = None):
             "## Evaluation\n{evaluation}"
         )),
     ])
-    return prompt | _get_llm(provider) | StrOutputParser()
+    return prompt | _get_llm(model) | StrOutputParser()
 
 
 class StructuredQuestionOutput(BaseModel):
@@ -352,7 +366,7 @@ def persona_instructions(persona: Optional[str]) -> str:
     return PERSONAS[persona] + "\n\n"
 
 
-def structured_question_chain(provider: Optional[str] = None):
+def structured_question_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=StructuredQuestionOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -369,10 +383,10 @@ def structured_question_chain(provider: Optional[str] = None):
             "## Retrieved context\n{context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def resume_grounded_question_chain(provider: Optional[str] = None):
+def resume_grounded_question_chain(model: Optional[str] = None):
     """Question generation that blends company context with the candidate's resume.
 
     A separate chain rather than an extra variable on `structured_question_chain`
@@ -411,10 +425,10 @@ def resume_grounded_question_chain(provider: Optional[str] = None):
             "## Candidate resume context (the candidate's own experience)\n{resume_context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def structured_evaluation_chain(provider: Optional[str] = None):
+def structured_evaluation_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=StructuredEvaluationOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -431,10 +445,10 @@ def structured_evaluation_chain(provider: Optional[str] = None):
             "## Reference context\n{context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def structured_followup_chain(provider: Optional[str] = None):
+def structured_followup_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=StructuredFollowupOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -451,10 +465,10 @@ def structured_followup_chain(provider: Optional[str] = None):
             "## Evaluation summary\n{evaluation}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def voice_explanation_rubric_chain(provider: Optional[str] = None):
+def voice_explanation_rubric_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=VoiceRubricOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -468,7 +482,7 @@ def voice_explanation_rubric_chain(provider: Optional[str] = None):
             "## Optional Context\n{context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class HintOutput(BaseModel):
@@ -499,7 +513,7 @@ HINT_LEVELS: Dict[int, str] = {
 }
 
 
-def hint_chain(provider: Optional[str] = None):
+def hint_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=HintOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -521,7 +535,7 @@ def hint_chain(provider: Optional[str] = None):
             "## Reference context\n{context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class ChallengeOutput(BaseModel):
@@ -532,7 +546,7 @@ class ChallengeOutput(BaseModel):
     reason: str = Field(description="One short sentence explaining the decision.")
 
 
-def challenge_chain(provider: Optional[str] = None):
+def challenge_chain(model: Optional[str] = None):
     """Grounded challenge (D-066): does the answer contradict the retrieved context?
 
     Pushing back on a correct answer is far worse than missing a wrong one, so the prompt
@@ -563,7 +577,7 @@ def challenge_chain(provider: Optional[str] = None):
             "## Reference context\n{context}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class ChallengeVerdict(BaseModel):
@@ -571,7 +585,7 @@ class ChallengeVerdict(BaseModel):
     reason: str = Field(description="One short sentence.")
 
 
-def challenge_verify_chain(provider: Optional[str] = None):
+def challenge_verify_chain(model: Optional[str] = None):
     """Second look at a suspected contradiction, from the two quotes alone (D-066).
 
     The first pass sees the whole answer and context and tends to read "a different choice
@@ -588,7 +602,7 @@ def challenge_verify_chain(provider: Optional[str] = None):
         )),
         ("human", "## Claim\n{claim}\n\n## Passage\n{evidence}"),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class AgentStep(BaseModel):
@@ -601,13 +615,13 @@ class AgentStep(BaseModel):
     rationale: str = Field(default="", description="decide only: why this move, in one sentence.")
 
 
-def agent_step_chain(provider: Optional[str] = None):
+def agent_step_chain(model: Optional[str] = None):
     """One step of the interviewer agent (D-067): search the corpus, or decide the next move.
 
-    A JSON step, not native tool calling: Gemini now requires a `thought_signature` on
-    function-call turns that langchain-google-genai 2.0.0 drops, so returning a tool result
-    fails with a 400. The loop in app/interview/agent.py runs the tool and feeds the
-    observation back as text, which works the same on every provider."""
+    A JSON step, not native tool calling: Gemini wants a `thought_signature` back on
+    function-call turns, which the pinned clients drop (D-067). The loop in
+    app/interview/agent.py runs the tool and feeds the observation back as text, which works
+    the same on every model."""
     parser = JsonOutputParser(pydantic_object=AgentStep)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -644,10 +658,10 @@ def agent_step_chain(provider: Optional[str] = None):
             "## Your steps so far this turn\n{scratchpad}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions(), persona_instructions="")
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def coding_assistant_chain(provider: Optional[str] = None):
+def coding_assistant_chain(model: Optional[str] = None):
     """
     Inputs: system (the whole system message), messages (("human" | "ai", text) pairs)
     Output: markdown text, not JSON: replies are mostly whole source files, which don't
@@ -657,10 +671,10 @@ def coding_assistant_chain(provider: Optional[str] = None):
     the cost estimate, which counts the payload, sees the whole prompt.
     """
     prompt = ChatPromptTemplate.from_messages([("system", "{system}"), MessagesPlaceholder("messages")])
-    return prompt | _get_llm(provider) | StrOutputParser()
+    return prompt | _get_llm(model) | StrOutputParser()
 
 
-def _coding_round_chain(output: type[BaseModel], provider: Optional[str]):
+def _coding_round_chain(output: type[BaseModel], model: Optional[str]):
     """Inputs: system (the whole system message, without the format), material (the human message).
     Temperature 0, because the same round should get the same grade."""
     parser = JsonOutputParser(pydantic_object=output)
@@ -668,21 +682,21 @@ def _coding_round_chain(output: type[BaseModel], provider: Optional[str]):
         ("system", "{system}\n\nReturn valid JSON only.\n{format_instructions}"),
         ("human", "{material}"),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider, temperature=0) | parser
+    return prompt | _get_llm(model, temperature=0) | parser
 
 
-def coding_round_quality_chain(provider: Optional[str] = None):
+def coding_round_quality_chain(model: Optional[str] = None):
     """Grade a finished coding round's change against a fixed scale (D-083)."""
     from app.interview.coding_round import QualityOutput
 
-    return _coding_round_chain(QualityOutput, provider)
+    return _coding_round_chain(QualityOutput, model)
 
 
-def coding_round_chat_chain(provider: Optional[str] = None):
+def coding_round_chat_chain(model: Optional[str] = None):
     """Label each of the candidate's messages, with quotes; the points are worked out from them by rule (D-083)."""
     from app.interview.coding_round import ChatLabels
 
-    return _coding_round_chain(ChatLabels, provider)
+    return _coding_round_chain(ChatLabels, model)
 
 
 class InterviewReportOutput(BaseModel):
@@ -695,7 +709,7 @@ class InterviewReportOutput(BaseModel):
     recommendations: List[str] = Field(description="Actionable next-step recommendations for the candidate.")
 
 
-def interview_report_chain(provider: Optional[str] = None):
+def interview_report_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=InterviewReportOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -709,10 +723,10 @@ def interview_report_chain(provider: Optional[str] = None):
             "## Interview Conversation\n{conversation}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
-def system_design_analysis_chain(provider: Optional[str] = None):
+def system_design_analysis_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=SystemDesignAnalysisOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -727,7 +741,7 @@ def system_design_analysis_chain(provider: Optional[str] = None):
             "## Candidate Explanation\n{explanation}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class CodeReviewOutput(BaseModel):
@@ -740,7 +754,7 @@ class CodeReviewOutput(BaseModel):
     summary: str = Field(description="One short paragraph summarizing the review.")
 
 
-def code_review_chain(provider: Optional[str] = None):
+def code_review_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=CodeReviewOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -758,7 +772,7 @@ def code_review_chain(provider: Optional[str] = None):
             "## Code\n```\n{code}\n```"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser
 
 
 class RecommendationOutput(BaseModel):
@@ -772,7 +786,7 @@ class RecommendationOutput(BaseModel):
     )
 
 
-def recommendation_chain(provider: Optional[str] = None):
+def recommendation_chain(model: Optional[str] = None):
     parser = JsonOutputParser(pydantic_object=RecommendationOutput)
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
@@ -789,4 +803,4 @@ def recommendation_chain(provider: Optional[str] = None):
             "## Recent focus (optional)\n{recent_notes}"
         )),
     ]).partial(format_instructions=parser.get_format_instructions())
-    return prompt | _get_llm(provider) | parser
+    return prompt | _get_llm(model) | parser

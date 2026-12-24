@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.interview import coding_assistant as assistant
 from app.interview.coding_assistant import SourceFile, code_block, is_cut_off, with_prepared_files
 from tests.test_interview_stream import FakeStream, _drive, _parse
+from app.llm.openrouter import ModelError
 
 PATH = "/api/coding-assistant/chat/stream"
 CODE = 'def f():\n    """{braces} and ```fences```"""\n    return 1\n'
@@ -70,7 +71,7 @@ def test_text_streams_as_deltas_and_done_repeats_it(client, stream):
 
 
 def test_a_provider_failing_first_is_a_status_and_later_an_error_event(client, stream):
-    stream(["a"], fail_at=0, error=RuntimeError("429 quota"))
+    stream(["a"], fail_at=0, error=ModelError("rate_limited"))
     assert client.post(PATH, json=REQUEST).status_code == 429
     stream(["a", "b", "c"], fail_at=2)
     events, _ = _reply(client, REQUEST)
@@ -163,7 +164,7 @@ def _messages(body):
             return super()._call(messages, *args, **kwargs)
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(chains, "_get_llm", lambda provider=None: Recorder(responses=["ok"]))
+        patch.setattr(chains, "_get_llm", lambda model=None: Recorder(responses=["ok"]))
         assert chains.coding_assistant_chain().invoke(build_payload(CodingAssistantRequest(**body))) == "ok"
     return seen["messages"]
 
@@ -256,13 +257,10 @@ def test_a_fence_in_the_code_cannot_end_the_block():
 # --- cost ---------------------------------------------------------------------------
 
 
-def test_a_text_stream_is_costed_whole_not_by_its_last_piece(monkeypatch):
-    from app.core import config, observability
+def test_a_text_stream_is_costed_whole_not_by_its_last_piece():
+    from app.core import observability
     from app.llm import chains
 
-    monkeypatch.setattr(config, "GEMINI_API_KEY", "g")
-    monkeypatch.setattr(config, "LLM_PROVIDER_ORDER", ["gemini"])
-    monkeypatch.setattr(chains, "_provider_cooldowns", {"gemini": 0.0, "openai": 0.0})
     observability.reset()
 
     class Chain:

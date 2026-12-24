@@ -23,8 +23,9 @@ import type { ProjectFile } from "../src/services/code-runner.client";
 const API = process.env.BACKEND_URL ?? "http://localhost:4000";
 const AI = process.env.AI_URL ?? "http://localhost:8010";
 const FILE = process.env.ROUNDS_FILE ?? join(tmpdir(), "ai_rounds_played.json");
-const PAUSE = 5_000; // Gemini's free tier: 15 calls a minute
-const GRADE_PAUSE = 9_000; // a grading is two calls
+const MAIN_MODEL = process.env.LLM_MODEL ?? "google/gemini-3.1-flash-lite"; // the ai-service's default
+const PAUSE = 1_000;
+const GRADE_PAUSE = 1_000;
 const REPEATS = 5;
 const CHAT_USD = 0.003;
 const GRADE_USD = 0.0025;
@@ -139,7 +140,7 @@ async function attacks(rounds: Saved[]) {
   }
 }
 
-/** Successful calls so far, by model: Gemini's daily quota running out moves everything to the fallback, silently. */
+/** Successful calls so far, by model: when the main model fails the fallback answers, silently. */
 const byModel = async () => ((await (await fetch(`${AI}/metrics/llm`)).json()) as { byModel: Record<string, number> }).byModel;
 
 async function main() {
@@ -159,7 +160,7 @@ async function main() {
     const answered = Object.fromEntries(Object.entries(await byModel()).map(([m, n]) => [m, n - (before[m] ?? 0)]).filter(([, n]) => n));
     const names = Object.keys(answered);
     if (process.argv.includes("--any-model")) console.log(`\nAnswered by ${JSON.stringify(answered)}`);
-    else check("Gemini answered, as in production, not the fallback", names.length > 0 && names.every((m) => m.startsWith("gemini")), answered);
+    else check("the main model answered, not the fallback", names.length === 1 && names[0] === MAIN_MODEL, answered);
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed`);
     if (fails.length) {
       console.log(`FAILED: ${fails.join("; ")}`);

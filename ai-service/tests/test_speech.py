@@ -1,11 +1,9 @@
 """
-Speech transcription error paths. The OpenAI client is faked: no test reaches a provider.
+Speech transcription: the error paths, and what is sent. OpenRouter is a local stand-in.
 """
 import asyncio
 import base64
 
-import httpx
-import openai
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,43 +13,13 @@ from app.main import app
 AUDIO = base64.b64encode(b"\x1aE\xdf\xa3 fake webm bytes").decode()
 
 
-def _status_error(cls, status):
-    request = httpx.Request("POST", "https://api.openai.com/v1/audio/transcriptions")
-    return cls("provider said no", response=httpx.Response(status, request=request), body=None)
-
-
-class FakeTranscriptions:
-    def __init__(self, outcome):
-        self.outcome = outcome
-        self.calls = []
-
-    def create(self, model, file, language=None):
-        try:
-            asyncio.get_running_loop()
-            on_event_loop = True
-        except RuntimeError:
-            on_event_loop = False
-        self.calls.append({"file": file, "on_event_loop": on_event_loop})
-        if isinstance(self.outcome, Exception):
-            raise self.outcome
-        return type("Resp", (), {"text": self.outcome})()
-
-
 @pytest.fixture
-def fake_openai(monkeypatch):
-    monkeypatch.setattr(speech.config, "OPENAI_API_KEY", "test-key")
-    holder = {}
+def whisper(openrouter):
+    """`whisper({...})` sets how the transcription model behaves; returns the requests it got."""
 
-    def install(outcome):
-        transcriptions = FakeTranscriptions(outcome)
-
-        class FakeClient:
-            def __init__(self, api_key):
-                self.audio = type("Audio", (), {"transcriptions": transcriptions})()
-
-        monkeypatch.setattr(openai, "OpenAI", FakeClient)
-        holder["t"] = transcriptions
-        return transcriptions
+    def install(behaviour):
+        openrouter.script[speech.config.TRANSCRIPTION_MODEL] = behaviour
+        return openrouter.requests
 
     return install
 
@@ -61,71 +29,92 @@ def client():
     return TestClient(app)
 
 
-def test_transcribes_off_the_event_loop(client, fake_openai):
-    t = fake_openai("hello there")
+def test_transcribes_off_the_event_loop(client, whisper, monkeypatch):
+    whisper({"text": "hello there"})
+    on_loop = []
+
+    def post(*args, _real=speech.post, **kwargs):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return _real(*args, **kwargs)
+
+    monkeypatch.setattr(speech, "post", post)
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 200
     assert r.json() == {"transcript": "hello there"}
-    assert t.calls[0]["on_event_loop"] is False
+    assert on_loop == [False]
 
 
-def test_a_rejected_recording_is_422_not_an_outage(client, fake_openai):
-    fake_openai(_status_error(openai.BadRequestError, 400))
+def test_a_rejected_recording_is_422_not_an_outage(client, whisper):
+    whisper({"error": "bad_request"})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 422
     assert r.json()["detail"] == speech.UNREADABLE_RECORDING
 
 
-def test_provider_rate_limit_is_429(client, fake_openai):
-    fake_openai(_status_error(openai.RateLimitError, 429))
+def test_provider_rate_limit_is_429(client, whisper):
+    whisper({"error": "rate_limit"})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 429
 
 
-def test_provider_outage_stays_503(client, fake_openai):
-    fake_openai(_status_error(openai.InternalServerError, 500))
+def test_provider_outage_stays_503(client, whisper):
+    whisper({"error": "server_error"})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 503
 
 
-def test_silence_is_422(client, fake_openai):
-    fake_openai("   ")
+def test_silence_is_422(client, whisper):
+    whisper({"text": "   "})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 422
 
 
+def test_a_missing_model_is_an_outage_not_a_bad_recording(client, whisper):
+    """OpenRouter answers 400 for both."""
+    whisper({"error": "no_such_model"})
+    assert client.post("/api/speech/transcribe", json={"audioBase64": AUDIO}).status_code == 503
+
+
 @pytest.mark.parametrize(
-    "mime, expected",
+    "body, expected",
     [
-        ("audio/webm;codecs=opus", ("recording.webm", "audio/webm")),
-        ("audio/mp4", ("recording.mp4", "audio/mp4")),
-        ("audio/ogg;codecs=opus", ("recording.ogg", "audio/ogg")),
+        ({"mimeType": "audio/webm;codecs=opus"}, "webm"),
+        ({"mimeType": "audio/mp4"}, "mp4"),
+        ({"mimeType": "audio/ogg;codecs=opus"}, "ogg"),
+        ({"mimeType": "audio/webm", "filename": "answer.M4A"}, "m4a"),
+        ({"mimeType": "audio/mp4", "filename": "answer"}, "mp4"),
     ],
 )
-def test_upload_name_follows_the_real_mime_type(client, fake_openai, mime, expected):
-    t = fake_openai("ok")
-    r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO, "mimeType": mime})
+def test_the_format_follows_the_real_recording(client, whisper, body, expected):
+    requests = whisper({"text": "ok"})
+    r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO, "language": "en", **body})
     assert r.status_code == 200
-    filename, _, sent_mime = t.calls[0]["file"]
-    assert (filename, sent_mime) == expected
+    assert requests[0]["body"] == {
+        "model": "openai/whisper-1", "input_audio": {"data": AUDIO, "format": expected},
+        "language": "en", "provider": {"data_collection": "deny"},
+    }
 
 
-def test_non_audio_mime_is_400_before_any_provider_call(client, fake_openai):
-    t = fake_openai("ok")
+def test_non_audio_mime_is_400_before_any_provider_call(client, whisper):
+    requests = whisper({"text": "ok"})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO, "mimeType": "text/html"})
     assert r.status_code == 400
-    assert t.calls == []
+    assert requests == []
 
 
-def test_oversized_audio_is_413_before_any_provider_call(client, fake_openai, monkeypatch):
+def test_oversized_audio_is_413_before_any_provider_call(client, whisper, monkeypatch):
     monkeypatch.setattr(speech, "MAX_AUDIO_BYTES", 4)
-    t = fake_openai("ok")
+    requests = whisper({"text": "ok"})
     r = client.post("/api/speech/transcribe", json={"audioBase64": AUDIO})
     assert r.status_code == 413
-    assert t.calls == []
+    assert requests == []
 
 
-def test_evaluate_explanation_shares_the_422_mapping(client, fake_openai):
-    fake_openai(_status_error(openai.BadRequestError, 400))
+def test_evaluate_explanation_shares_the_422_mapping(client, whisper):
+    whisper({"error": "bad_request"})
     r = client.post("/api/speech/evaluate-explanation", json={"audioBase64": AUDIO, "question": "Why?"})
     assert r.status_code == 422

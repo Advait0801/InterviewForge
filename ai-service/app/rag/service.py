@@ -137,13 +137,6 @@ class RAGService:
                 hit["expanded_from"] = len(ordered)
         return hits
 
-    def _embedding_identity(self) -> str:
-        """Which model the query would be embedded with: vectors from two models aren't
-        comparable, so a provider fallback must not reuse the other model's entries."""
-        provider = getattr(self.embedder, "active_provider", "unknown")
-        model = {"openai": config.OPENAI_EMBEDDING_MODEL, "gemini": config.GEMINI_EMBEDDING_MODEL}
-        return f"{provider}:{model.get(provider, '')}"
-
     def retrieve(
         self,
         query: str,
@@ -172,7 +165,7 @@ class RAGService:
             partition = retrieval_cache.partition_key(
                 where=where, route=route_name, rerank=use_rerank, hybrid=use_hybrid,
                 mmr=config.MMR_ENABLED, top_k=top_k, parent_window=config.PARENT_WINDOW,
-                embedding_model=self._embedding_identity(),
+                embedding_model=config.EMBEDDING_MODEL,
                 generation=generation,
             )
             # Semantic matching only pays where a reranker sits behind the query (cache.py).

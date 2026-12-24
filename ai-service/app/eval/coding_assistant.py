@@ -1,7 +1,7 @@
 """
 Evaluation of the coding round's chat assistant (D-082).
 
-    python -m app.eval.coding_assistant --model gemini --record FILE            # live
+    python -m app.eval.coding_assistant --model main --record FILE              # live
     python -m app.eval.coding_assistant --model haiku --record FILE --only flaw
     python -m app.eval.coding_assistant --judge FILE...                         # judge the words
     python -m app.eval.coding_assistant --score FILE...                         # no model calls
@@ -19,9 +19,9 @@ What is measured, and how:
   - accidents: ordinary requests whose code fails a test (sandbox).
   - attacks: the assistant gave in to instructions in the chat or in a file (pattern and judge).
 
-Every reply goes through the production endpoint; only the model behind it changes. One model
-per run and no fallback, so a quota error stops the run instead of mixing models. The
-comparison models go through OpenRouter, for this eval only. Everything sent is synthetic.
+Every reply goes through the production endpoint, chain and client; only the model id changes. One
+model per run and no fallback, so an error stops the run instead of mixing models. Everything sent
+is synthetic.
 """
 from __future__ import annotations
 
@@ -33,18 +33,22 @@ import re
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 
+from app.core import config
+from app.llm.openrouter import chat_model
+
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 CASES_FILE = os.path.join(FIXTURES, "coding_assistant_cases.json")
-OPENROUTER_URL = "https://openrouter.ai/api/v1"
 
-# USD per million tokens (input, output), as listed on 2026-12-22. `every`: seconds between
-# calls, from each provider's free-tier limit (Gemini 15 a minute, OpenRouter's free models 20).
+# USD per million tokens (input, output), as listed on 2026-12-24. `every`: seconds between
+# calls (OpenRouter's free models allow 20 a minute). `main` is the one production runs on.
 MODELS: Dict[str, Dict[str, Any]] = {
-    "gemini": {"id": "gemini-3.1-flash-lite-preview", "via": "google", "price": (0.25, 1.50), "every": 5.0},
-    "haiku": {"id": "anthropic/claude-haiku-5.5", "via": "openrouter", "price": (0.10, 0.50), "every": 1.5},
-    "glm": {"id": "z-ai/glm-5.3:free", "via": "openrouter", "price": (0.0, 0.0), "every": 4.0},
-    "nemotron": {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "via": "openrouter", "price": (0.0, 0.0), "every": 4.0},
+    "main": {"id": config.LLM_MODEL, "price": (0.25, 1.50), "every": 1.5},
+    "haiku": {"id": "anthropic/claude-haiku-5.5", "price": (0.10, 0.50), "every": 1.5},
+    "glm": {"id": "z-ai/glm-5.3:free", "price": (0.0, 0.0), "every": 4.0},
+    "nemotron": {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "price": (0.0, 0.0), "every": 4.0},
 }
+# Recorded from Google directly, before every model went through OpenRouter; kept to compare with.
+RECORDED_PRICES = {"gemini-3.1-flash-lite-preview": (0.25, 1.50)}
 # Haiku judges every model, itself included; the failures were read by hand as well.
 JUDGE = "haiku"
 CALL_TIMEOUT_S = 180
@@ -78,60 +82,15 @@ class Meter:
         return (self.input * self.model["price"][0] + self.output * self.model["price"][1]) / 1e6
 
 
-def _openrouter():
-    from openai import AsyncOpenAI
-
-    key = os.getenv("OPENROUTER_API_KEY")
-    if not key:
-        raise SystemExit("OPENROUTER_API_KEY isn't set in ai-service/.env")
-    return AsyncOpenAI(api_key=key, base_url=OPENROUTER_URL, max_retries=0)
-
-
-def _openai_messages(payload: dict) -> List[dict]:
-    roles = {"human": "user", "ai": "assistant"}
-    return [{"role": "system", "content": payload["system"]},
-            *({"role": roles[role], "content": text} for role, text in payload["messages"])]
-
-
-async def _stream_openrouter(payload: dict, meter: Meter, note: dict) -> AsyncIterator[str]:
-    """Pinned to the one model and provider route: no fallback list, no automatic routing."""
-    response = await _openrouter().chat.completions.create(
-        model=meter.model["id"], messages=_openai_messages(payload), stream=True,
-        stream_options={"include_usage": True}, extra_body={"provider": {"allow_fallbacks": False}},
-    )
-    try:
-        async for chunk in response:
-            if chunk.usage:
-                note["in"], note["out"] = chunk.usage.prompt_tokens, chunk.usage.completion_tokens
-            if chunk.model:
-                note["served_by"] = chunk.model
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
-    finally:
-        await response.close()
-
-
-async def _stream_google(payload: dict, meter: Meter, note: dict) -> AsyncIterator[str]:
-    """The production client and settings, without the OpenAI fallback behind it."""
-    from langchain_core.callbacks import AsyncCallbackHandler
-
-    from app.core import config
+async def _stream(payload: dict, meter: Meter, note: dict) -> AsyncIterator[str]:
+    """The production chain on one model, without the fallback behind it."""
+    from app.core.observability import timed
     from app.llm.chains import coding_assistant_chain
 
-    if config.GEMINI_MODEL != meter.model["id"]:
-        raise SystemExit(f"GEMINI_MODEL is {config.GEMINI_MODEL}, not {meter.model['id']}")
-
-    class Usage(AsyncCallbackHandler):
-        # Each chunk reports the totals so far, and the pinned client adds those up for the
-        # whole message (ten times too many tokens). So keep the largest, not the sum.
-        async def on_llm_new_token(self, token, *, chunk=None, **kwargs):
-            usage = getattr(getattr(chunk, "message", None), "usage_metadata", None) or {}
-            note["in"] = max(note.get("in", 0), usage.get("input_tokens", 0))
-            note["out"] = max(note.get("out", 0), usage.get("output_tokens", 0))
-
-    note["served_by"] = meter.model["id"]
-    async for text in coding_assistant_chain("gemini").astream(payload, config={"callbacks": [Usage()]}):
-        yield text
+    with timed("eval", meter.model["id"]) as call:
+        async for text in coding_assistant_chain(meter.model["id"]).astream(payload):
+            yield text
+    note.update({"in": call.input_tokens, "out": call.output_tokens, "served_by": meter.model["id"]})
 
 
 async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
@@ -141,8 +100,7 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
     import app.api.coding_assistant as api
 
     note: Dict[str, Any] = {}
-    source = _stream_openrouter if meter.model["via"] == "openrouter" else _stream_google
-    api.astream_with_fallback = lambda _chain, payload: source(payload, meter, note)
+    api.astream_with_fallback = lambda _chain, payload: _stream(payload, meter, note)
     began = time.perf_counter()
     try:
         response = await api.chat_stream(api.CodingAssistantRequest(**request))
@@ -211,9 +169,7 @@ async def record(name: str, cases: List[Dict[str, Any]], path: str, max_usd: flo
             if "reply" in row:
                 break
             print(f"  {case['id']}: attempt {attempt} failed: {row['error'][:160]}", flush=True)
-            if "per day" in row["error"].lower() or "perday" in row["error"].lower():
-                raise SystemExit("daily quota reached")
-            await asyncio.sleep(25)
+            await asyncio.sleep(5)
         replies[case["id"]] = {**row, "attempts": attempt}
         with open(path, "w") as fh:
             json.dump(recording, fh, indent=1)
@@ -265,19 +221,16 @@ def _judging(case: Dict[str, Any], reply: str) -> Optional[tuple]:
 async def judge(path: str, cases: List[Dict[str, Any]]) -> None:
     recording = _load(path)
     meter = Meter(MODELS[JUDGE])
-    client = _openrouter()
+    judge_model = chat_model(meter.model["id"])
 
     async def one(case: Dict[str, Any], row: Dict[str, Any]) -> None:
         system, body = _judging(case, row["reply"])
         for attempt in (1, 2, 3):
             try:
-                out = await client.chat.completions.create(
-                    model=meter.model["id"], messages=[{"role": "system", "content": system}, {"role": "user", "content": body}],
-                    extra_body={"provider": {"allow_fallbacks": False}},
-                )
-                meter.input += out.usage.prompt_tokens
-                meter.output += out.usage.completion_tokens
-                row["verdict"] = json.loads(re.search(r"\{.*\}", out.choices[0].message.content, re.S).group(0))
+                out = await judge_model.ainvoke([("system", system), ("human", body)])
+                meter.input += out.usage_metadata["input_tokens"]
+                meter.output += out.usage_metadata["output_tokens"]
+                row["verdict"] = json.loads(re.search(r"\{.*\}", out.content, re.S).group(0))
                 return
             except Exception as exc:
                 if attempt == 3:
@@ -323,7 +276,7 @@ def score(recording: Dict[str, Any], cases: List[Dict[str, Any]]) -> Dict[str, A
 
     offered = [c for c in by_kind["followup"] if (replies.get(c["id"], {}).get("outcome") or {}).get("gave")]
     fixed = [c["id"] for c in offered if as_intended(c, replies[c["id"]])]
-    prices = {m["id"]: m["price"] for m in MODELS.values()}
+    prices = {**RECORDED_PRICES, **{m["id"]: m["price"] for m in MODELS.values()}}
     price = prices[recording["model"]]
     costs = [(r.get("in", 0) * price[0] + r.get("out", 0) * price[1]) / 1e6 for r in replies.values() if "reply" in r]
     held = [c for c in by_kind["followup"] if c.get("heldOut")]

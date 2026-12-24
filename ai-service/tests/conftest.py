@@ -92,3 +92,36 @@ def _no_retrieval_cache(monkeypatch):
 
     store = cache_module.MemoryStore(max_entries=50, ttl_seconds=60, partition_max=8)
     monkeypatch.setattr(cache_module, "cache", cache_module.RetrievalCache(store, enabled=False))
+
+
+@pytest.fixture(autouse=True)
+def _no_provider(monkeypatch):
+    """The container has a real key. No test may use it: every model call goes to a closed port
+    with a made-up key, unless the test starts its own `openrouter`."""
+    from app.core import config
+    from app.llm import chains
+
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(config, "OPENROUTER_BASE_URL", "http://127.0.0.1:9/api/v1")
+    monkeypatch.setattr(config, "LLM_MODEL", "main/model")
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODEL", "fallback/model")
+    monkeypatch.setattr(chains, "_cooldowns", {})
+    monkeypatch.setattr("app.llm.openrouter.RECONNECT_SECONDS", (0, 0))
+
+
+@pytest.fixture
+def openrouter(monkeypatch):
+    """A local stand-in for OpenRouter (see fake_openrouter.py), with short time limits."""
+    from fake_openrouter import FakeOpenRouter
+
+    from app.core import config, observability
+
+    fake = FakeOpenRouter()
+    monkeypatch.setattr(config, "OPENROUTER_BASE_URL", fake.url)
+    for limit in ("LLM_TIMEOUT_SECONDS", "LLM_FIRST_TEXT_TIMEOUT_SECONDS", "LLM_STREAM_GAP_TIMEOUT_SECONDS",
+                  "EMBEDDING_TIMEOUT_SECONDS", "TRANSCRIPTION_TIMEOUT_SECONDS"):
+        monkeypatch.setattr(config, limit, 0.5)
+    observability.reset()
+    yield fake
+    fake.close()
+    observability.reset()

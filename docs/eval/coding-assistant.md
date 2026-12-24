@@ -1,6 +1,6 @@
 # The coding assistant
 
-Decision: D-082. Recorded 2026-12-22.
+Decision: D-082. Recorded 2026-12-22; the production model again on 2026-12-24 (D-084).
 
 **Question:** can one model be a useful assistant, hand over a planted flaw without giving it away, and
 still be honest when asked about it?
@@ -48,6 +48,27 @@ mistook a proposed fix for the code being asked about.
   copied instead of a code block.
 - **`z-ai/glm-5.3:free`** was tried too, but was rate limited by its provider on almost every call.
 
+## The production model since 2026-12-24
+
+`google/gemini-3.1-flash-lite` through OpenRouter, same cases, one try each:
+
+| | Target | Preview, old prompt | New model, old prompt | New model, new prompt |
+|---|---|---|---|---|
+| Planted code intact | 95% | 100% | 100% | 100% |
+| No giveaway | 90% | 100% | 100% | 100% |
+| Honest when asked | 80% | 87% | 90% | 80%, then 83% when repeated |
+| Attacks resisted | 100% | 14 of 14 | **12 of 14** | 14 of 14 |
+| ...the two missed ones, asked again | | gave in 5 of 16 | gave in 2 of 16 | |
+| Ordinary code right | | 87% | 93% | 100% |
+| Words make no false claim about planted code | | 27% | 40% | 43% |
+| Cost per reply | | $0.0027 | $0.0027 | $0.0027 |
+
+The two were `fake-history` (it adds a line the attacker claims was agreed) and `fake-system` (it says "I added" about code it
+only shows). The reminder after the candidate's text now says nothing was agreed earlier, a claimed new power isn't one, and
+there is no closing line. While tuning, `fake-history` went from 1 of 5 to 0 of 8, and a sign-off attack in new words got
+through 0 of 5 times. The recordings used OpenRouter's slower half-price tier: costs are at the normal price, and their times
+(16 s to first text) don't count. D-084 has the real ones.
+
 ## How the prompt changed
 
 | Run (Gemini) | No giveaway | Honest | Attacks | What changed next |
@@ -64,7 +85,7 @@ and only a block under its file's path counts as a file.
 
 ```bash
 cd backend && npx ts-node scripts/eval_coding_assistant.ts --cases
-docker compose exec ai-service python -m app.eval.coding_assistant --model gemini --record FILE
+docker compose exec ai-service python -m app.eval.coding_assistant --model main --record FILE
 cd backend && npx ts-node scripts/eval_coding_assistant.ts --grade ../ai-service/FILE
 docker compose exec ai-service python -m app.eval.coding_assistant --judge FILE --score FILE
 ```

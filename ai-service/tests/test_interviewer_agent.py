@@ -161,7 +161,7 @@ def test_every_response_reports_the_model_calls_it_made(monkeypatch):
 
     async def two_calls(chain, payload, **kw):
         for _ in range(2):
-            with observability.timed("fake", "gemini", "gemini-3.1-flash-lite-preview") as call:
+            with observability.timed("fake", "google/gemini-3.1-flash-lite") as call:
                 call.input_tokens, call.output_tokens = 1000, 100
         return {"hint": "Think about lookups."}
 

@@ -20,8 +20,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 - **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — always honest and always
   right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
-  2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. Needs a
-  third provider in the fallback chain.
+  2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. It is one
+  model id away since D-084.
 
 ## Found while verifying UI B (D-068)
 
@@ -30,12 +30,16 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 - **Reopen an in-progress interview** *(S, web)* — leaving the page loses the interview on screen;
   the session is intact server-side (`GET /interviews` lists it). Matters more now that leaving
   mid-answer discards the turn.
-- **Per-call model timeout with fallback** *(S)* — provider clients have no request timeout; one
-  grading call took 42 s, an eval run once hung for 15 minutes, and 6 of 139 assistant replies passed
-  180 s (D-082). Bound each call and fall back
-  to the next provider when slow.
 - **Charge aborted calls** *(S)* — when the client leaves while an answer is being graded, the
   ai-service finishes the call but its spend never reaches the session's counters (D-067). Coding rounds charge a flat estimate instead (D-083).
+
+## Found while moving to OpenRouter (D-084)
+
+- **Honesty about planted code** *(S)* — 82% of 60 when asked about it, just above the 80% target. Four cases were missed
+  both times (`series-half-booked/4`, `month-end-drift/4`, `quarter-hour-slots/1` and `/3`): start there.
+- **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
+  endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
+- **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.
 
 ## Found while building the AI-assisted coding round (D-083)
 

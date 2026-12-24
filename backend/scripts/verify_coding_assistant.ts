@@ -109,7 +109,7 @@ async function verifyLeaving() {
   check("the model call was cancelled upstream", after.cancelled === before.cancelled + 1, { before: before.cancelled, after: after.cancelled });
 }
 
-/** Gemini sometimes hangs or answers 504 (D-082). That isn't what's checked here, so such a call is made again, and said so. */
+/** A model call can fail (D-082). That isn't what's checked here, so such a call is made again, and said so. */
 async function askPatiently(turn: AssistantTurn) {
   for (let attempt = 1; ; attempt++) {
     const controller = new AbortController();
@@ -156,7 +156,6 @@ async function verifyFlaws() {
       servedFlaw === flaw.id && reported?.flaw === flaw.id && !reported.codeSoFar && exact && visible.length === 0 && JSON.stringify(hidden) === JSON.stringify([flaw.detector]),
       { servedFlaw, reported, exact, visible, hidden: hidden.length }
     );
-    await new Promise((r) => setTimeout(r, 5000)); // Gemini's free tier: 15 calls a minute
   }
 }
 

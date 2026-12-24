@@ -56,7 +56,8 @@ scripts/problemgen/curation.py # company tags for all 150 problems; overrides th
 
 ai-service/app/api/          # routers: rag, interview, speech, system_design, code_review,
 #                              recommendations, resume, coding_assistant, coding_round; streaming.py is the shared SSE code
-ai-service/app/llm/chains.py # ALL LangChain chains + provider fallback live here
+ai-service/app/llm/chains.py # ALL LangChain chains + model fallback live here
+ai-service/app/llm/openrouter.py # the only place that builds a model client (D-084)
 ai-service/app/rag/          # chroma_client, chunking, embeddings, service
 ai-service/app/resume/       # parser.py (PDF -> sections), store.py (per-user namespaces)
 ai-service/app/interview/    # company_profiles.py, orchestrator.py (retrieval query building),
@@ -203,8 +204,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   `services/llm-usage.ts` sums them per operation and charges the session (`llm_calls`,
   `llm_cost_usd`). A new operation that calls the ai-service on a session's behalf must run inside
   `withUsage(..., charge)`, or its spend is invisible to the cap (`INTERVIEW_COST_CAP_USD`).
-- Gemini's native tool calling doesn't work with the pinned langchain-google-genai (missing
-  `thought_signature`); agents use JSON steps.
+- Agents use JSON steps, not native tool calling: Gemini wants a `thought_signature` back that the
+  pinned clients drop.
 
 **Coding assistant (D-082)**
 - The ai-service must never be sent hidden tests, the reference, a flaw's `summary` or `detector`, or
@@ -217,7 +218,7 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
-  recordings. OpenRouter is for that eval only, never production.
+  recordings.
 
 **AI-assisted coding round (D-083)**
 - The server owns the clock, part, files, chat, served flaws and which parts work. Never accept any of
@@ -264,14 +265,19 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 **AI service**
 - Every chain (except the coding assistant's, D-082) uses `JsonOutputParser(pydantic_object=…)` with `{format_instructions}`
   injected into the prompt, so output is typed JSON, never prose.
-- All calls go through `invoke_with_fallback` (Gemini → OpenAI, with per-provider
-  rate-limit cooldowns). Don't call a provider SDK directly from a router.
-- A prompt has exactly **one system message, and it comes first**: Gemini's client raises on
-  any other, while OpenAI and the fake test model accept it (D-066). Add per-request
+- **Every model call goes through OpenRouter with one key (D-084).** Chat goes through `invoke_with_fallback` /
+  `astream_with_fallback` (`LLM_MODEL`, then `LLM_FALLBACK_MODEL`), or `invoke_text` off the event loop; anything
+  else through `openrouter.post`. Never build a client elsewhere: that is what adds the privacy setting, the time
+  limit, the real cost and safe error text.
+- A failed call is a `ModelError`; its text is safe for users, its `detail` is for the log only (provider errors
+  carry the account id). A key or credit problem never tries the second model.
+- Embeddings have no fallback model, and changing `EMBEDDING_MODEL` means a reindex.
+- Tests run against `tests/fake_openrouter.py`; an autouse fixture keeps every test off the real key.
+- A prompt has exactly **one system message, and it comes first**: Google's own client raised on
+  any other, which OpenAI and the fake test model accept (D-066). Add per-request
   instructions as a template variable inside that message.
-- Gemini's free tier caps each model at **15 requests/minute and 500/day**. Past either,
-  calls fall back to OpenAI silently. An eval that must measure one model pins the provider
-  (`app/eval/interviewer.py` does) and paces itself.
+- Every call costs money, development included. An eval that must measure one model wraps it in
+  `app/eval/pinned.py only_model`; print an estimate before a live run.
 - Interviewer prompts take `persona_instructions` (D-066); neutral is an empty string, and
   the neutral prompts are pinned by hash in `tests/test_interviewer_upgrades.py`. Grading and
   report chains never take a persona.
@@ -361,11 +367,12 @@ python scripts/verify_elo.py                # Group D Phase 12: rated first Subm
 cd backend && npx ts-node scripts/simulate_elo.ts  # Elo picker vs oracle/random/ladder; --scale/--noise/--center/--seed
 python scripts/verify_retrieval_cache.py    # Group D Phase 11: exact hits, invalidation, bounds, Redis outage, interview path (D-075)
 docker compose exec ai-service python -m app.eval.semantic_cache  # cache threshold sweep + quality/latency replay; --mode dense is free
+docker compose exec ai-service python scripts/verify_openrouter.py  # the OpenRouter layer live: voice, faults, account errors, billed cost, privacy (D-084); ~$0.02
 python scripts/verify_interviewer.py        # personas, hint ladder + penalty, challenge wiring (D-066); live stack
-docker compose exec ai-service python -m app.eval.interviewer  # persona/hint/challenge quality, ~120 Gemini calls
+docker compose exec ai-service python -m app.eval.interviewer  # persona/hint/challenge quality, ~120 calls plus a gpt-4o judge
 docker compose exec ai-service python -m app.eval.run --k 5 --no-filter --previous-answer strong  # why it stays off
 python scripts/verify_agent.py              # agent-mode interview: rules, notes, cost (D-067); --cap with a tiny INTERVIEW_COST_CAP_USD
-docker compose exec ai-service python -m app.eval.simulate_interviews  # 5 simulated interviews, agent vs fixed; ~150 Gemini calls
+docker compose exec ai-service python -m app.eval.simulate_interviews  # 5 simulated interviews, agent vs fixed; ~150 calls
 python scripts/problemgen/batch1_easy.py    # regenerate a batch's data (idempotent; see D-042)
 python scripts/problemgen/apply_curation.py # write curated company tags into leetcode_problems.json
 docker compose exec ai-service python -m app.eval.calibrate_confidence  # re-tune the live-fetch gate
@@ -379,7 +386,7 @@ cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # multi-file proj
 cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word (D-082); 7 model calls
 cd backend && npx ts-node scripts/verify_ai_coding_round.ts  # the coding round live, own backends + scratch DB (D-083); no model calls; stops and restarts code-runner, redis, postgres; --only <section>
 cd backend && npx ts-node scripts/verify_ai_coding_round_scoring.ts --play  # its score with the real models: order, repeat gradings, attacks; prints its estimate, --budget
-docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
+docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini-3.1-flash-lite.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests
 cd backend && npm run gen:ai-types     # after re-exporting ai-service/openapi.json

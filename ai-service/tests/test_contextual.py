@@ -70,7 +70,7 @@ def test_document_is_truncated_before_being_sent(monkeypatch):
                 content = "a situating sentence"
             return R()
 
-    monkeypatch.setattr("app.llm.chains._get_llm", lambda provider: FakeLLM())
+    monkeypatch.setattr("app.llm.chains._get_llm", lambda model: FakeLLM())
     monkeypatch.setattr(contextual, "MAX_DOC_CHARS", 100)
     contextual._summarise("D" * 5000, "chunk text")
     assert captured["prompt"].count("D") <= 100
@@ -83,12 +83,12 @@ def test_summary_whitespace_is_normalised(monkeypatch):
                 content = "  a  situating\n\nsentence  "
             return R()
 
-    monkeypatch.setattr("app.llm.chains._get_llm", lambda provider: FakeLLM())
+    monkeypatch.setattr("app.llm.chains._get_llm", lambda model: FakeLLM())
     assert contextual._summarise("doc", "chunk") == "a situating sentence"
 
 
 def test_llm_failure_returns_none_rather_than_raising(monkeypatch):
-    def boom(provider):
+    def boom(model):
         raise RuntimeError("no provider")
 
     monkeypatch.setattr("app.llm.chains._get_llm", boom)

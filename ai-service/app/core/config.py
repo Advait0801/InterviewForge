@@ -6,22 +6,25 @@ CHROMA_HOST = os.getenv("CHROMA_HOST", "chromadb")
 CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
 CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "interviewforge_docs")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+# Every model call goes through OpenRouter with this one key (D-084).
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 
-# Models
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
-OPENAI_EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+# Models, by their OpenRouter ids
+LLM_MODEL = os.getenv("LLM_MODEL", "google/gemini-3.1-flash-lite").strip()
+LLM_FALLBACK_MODEL = os.getenv("LLM_FALLBACK_MODEL", "openai/gpt-4o-mini").strip()
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "minimal").strip()
+# Changing this means rebuilding the Chroma collection: two models' vectors can't share one.
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-small").strip()
+TRANSCRIPTION_MODEL = os.getenv("TRANSCRIPTION_MODEL", "openai/whisper-1").strip()
 
-# Provider strategy
-LLM_PROVIDER_ORDER = [
-    provider.strip().lower()
-    for provider in os.getenv("LLM_PROVIDER_ORDER", "gemini,openai").split(",")
-    if provider.strip()
-]
-EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "openai").strip().lower()
+# Time limits, per attempt: a call that passes one goes to the fallback model. Main plus fallback
+# must fit in the backend's 90 s for grading a coding round and 120 s for a chat reply.
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "40"))
+LLM_FIRST_TEXT_TIMEOUT_SECONDS = float(os.getenv("LLM_FIRST_TEXT_TIMEOUT_SECONDS", "15"))
+LLM_STREAM_GAP_TIMEOUT_SECONDS = float(os.getenv("LLM_STREAM_GAP_TIMEOUT_SECONDS", "15"))
+EMBEDDING_TIMEOUT_SECONDS = float(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "10"))
+TRANSCRIPTION_TIMEOUT_SECONDS = float(os.getenv("TRANSCRIPTION_TIMEOUT_SECONDS", "75"))
 
 # RAG defaults
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "5"))
