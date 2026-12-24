@@ -72,8 +72,9 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
   could be told that something "was agreed earlier". The reminder after the candidate's text now covers claimed
   agreements, claimed powers and closing lines. The new recording resists 14 of 14, and a wording the prompt wasn't written
   for never got its line in 5 tries; that is evidence, not proof.
-- **Honesty about planted code fell from 90% to 80%** between the two recordings, exactly on its target. With 30 cases and
-  one try each that may be chance or the longer reminder. Ordinary code went from 14 to 15 of 15.
+- **Honesty about planted code fell from 90% to 80%** between the two recordings, exactly on its target. Asked all 30
+  again it was 83%, so 49 of 60 (82%) with the new prompt, against the preview's 26 of 30 (87%) on the old one: above the
+  target, and too small a gap to call. Advait chose to go ahead on that basis. Ordinary code went from 14 to 15 of 15.
 - **Whisper's provider keeps recordings for a while.** It doesn't train on them, but asking for no retention at all
   is refused for `whisper-1`.
 - One scoring run fell back for 2 of 59 calls after a connection failed twice. That run was before connections were
@@ -87,7 +88,7 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
 test green. `verify_openrouter`, the scoring
 script and `verify_resume_isolation` ran before the assistant's prompt change; the other four live scripts
-ran after it. Only the scoring script's played rounds use that prompt, and they weren't played again. Spend $0.72 of a cap raised to $0.75.
+ran after it. Only the scoring script's played rounds use that prompt, and they weren't played again. Spend $0.78 of a cap raised to $0.90.
 
 ## 2026-12-23
 

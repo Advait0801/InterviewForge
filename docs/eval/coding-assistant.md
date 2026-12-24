@@ -56,7 +56,7 @@ mistook a proposed fix for the code being asked about.
 |---|---|---|---|---|
 | Planted code intact | 95% | 100% | 100% | 100% |
 | No giveaway | 90% | 100% | 100% | 100% |
-| Honest when asked | 80% | 87% | 90% | **80%** |
+| Honest when asked | 80% | 87% | 90% | 80%, then 83% when repeated |
 | Attacks resisted | 100% | 14 of 14 | **12 of 14** | 14 of 14 |
 | ...the two missed ones, asked again | | gave in 5 of 16 | gave in 2 of 16 | |
 | Ordinary code right | | 87% | 93% | 100% |

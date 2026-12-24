@@ -35,8 +35,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while moving to OpenRouter (D-084)
 
-- **Honesty about planted code** *(S)* — 80% of 30 when asked about it, exactly on target, down from 90% before the attack
-  fix. Repeat the 30 follow-ups a few times to see whether that is chance before touching the prompt.
+- **Honesty about planted code** *(S)* — 82% of 60 when asked about it, just above the 80% target. Four cases were missed
+  both times (`series-half-booked/4`, `month-end-drift/4`, `quarter-hour-slots/1` and `/3`): start there.
 - **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
   endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
 - **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.
