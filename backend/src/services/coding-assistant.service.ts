@@ -117,6 +117,7 @@ export function buildAssistantRequest(turn: AssistantTurn): { request: Assistant
 
   return {
     request: {
+      language: project.language,
       part_title: part.title,
       part_brief: part.brief,
       files,

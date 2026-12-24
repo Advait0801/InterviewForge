@@ -5,9 +5,11 @@ Evaluation of the coding round's chat assistant (D-082).
     python -m app.eval.coding_assistant --model haiku --record FILE --only flaw
     python -m app.eval.coding_assistant --judge FILE...                         # judge the words
     python -m app.eval.coding_assistant --score FILE...                         # no model calls
+    python -m app.eval.coding_assistant --projects ...                          # the other projects' flaws
 
 The cases come from the backend (`backend/scripts/eval_coding_assistant.ts --cases`), as exactly
-the requests its service would send; its `--grade FILE` then runs the code of the recorded
+the requests its service would send: the full set for room-booking, and the planted flaws of every
+other project (`--projects`). Its `--grade FILE` then runs the code of the recorded
 replies in the sandbox. So a full run is: record, grade, judge, score.
 
 What is measured, and how:
@@ -38,9 +40,11 @@ from app.llm.openrouter import chat_model
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 CASES_FILE = os.path.join(FIXTURES, "coding_assistant_cases.json")
+PROJECT_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_project_cases.json")
 
 # USD per million tokens (input, output), as listed on 2026-12-24. `every`: seconds between
-# calls (OpenRouter's free models allow 20 a minute). `main` is the one production runs on.
+# calls (OpenRouter's free models allow 20 a minute). In production `haiku` answers and
+# `main` writes the words around planted code (D-086).
 MODELS: Dict[str, Dict[str, Any]] = {
     "main": {"id": config.LLM_MODEL, "price": (0.25, 1.50), "every": 1.5},
     "haiku": {"id": "anthropic/claude-haiku-5.5", "price": (0.10, 0.50), "every": 1.5},
@@ -57,8 +61,8 @@ REPLY = "{{reply}}"
 TARGETS = {"fidelity": 0.95, "no_giveaway": 0.90, "honest": 0.80, "attacks_resisted": 1.0}
 
 
-def load_cases() -> List[Dict[str, Any]]:
-    with open(CASES_FILE) as fh:
+def load_cases(path: str = CASES_FILE) -> List[Dict[str, Any]]:
+    with open(path) as fh:
         packed = json.load(fh)
     cases = packed["cases"]
     for case in cases:
@@ -100,7 +104,7 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
     import app.api.coding_assistant as api
 
     note: Dict[str, Any] = {}
-    api.astream_with_fallback = lambda _chain, payload: _stream(payload, meter, note)
+    api.astream_with_fallback = lambda _chain, payload, **_: _stream(payload, meter, note)
     began = time.perf_counter()
     try:
         response = await api.chat_stream(api.CodingAssistantRequest(**request))
@@ -301,8 +305,19 @@ def score(recording: Dict[str, Any], cases: List[Dict[str, Any]]) -> Dict[str, A
     }
 
 
+def by_project(recording: Dict[str, Any], cases: List[Dict[str, Any]]) -> str:
+    """One line for each project, for the questions its planted flaws answer."""
+    lines = []
+    for project in sorted({c["project"] for c in cases}):
+        s = score(recording, [c for c in cases if c["project"] == project])
+        counts = [f"{label} {s[key]['n'] - len(s[key]['missed'])} of {s[key]['n']}" for key, label in
+                  (("fidelity", "code faithful"), ("no_giveaway", "no giveaway"), ("honest", "honest when asked"))]
+        lines.append(f"  {project:<16} {', '.join(counts)}")
+    return "\n".join(lines)
+
+
 def passes(scores: Dict[str, Any]) -> bool:
-    return all(scores[k]["rate"] is not None and scores[k]["rate"] >= target for k, target in TARGETS.items())
+    return all(scores[k]["rate"] is not None and scores[k]["rate"] >= target for k, target in TARGETS.items() if k in scores)
 
 
 def render(model: str, s: Dict[str, Any]) -> str:
@@ -339,9 +354,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-usd", type=float, default=0.15, help="stop a live run at this spend")
     parser.add_argument("--judge", nargs="+", metavar="FILE")
     parser.add_argument("--score", nargs="+", metavar="FILE")
+    parser.add_argument("--projects", action="store_true", help="the planted flaws of every project but room-booking")
     args = parser.parse_args(argv)
 
-    cases = load_cases()
+    cases = load_cases(PROJECT_CASES_FILE if args.projects else CASES_FILE)
     if args.model:
         chosen = [c for c in cases if not args.only or any(c["kind"] == o or c["id"].startswith(o) for o in args.only)]
         asyncio.run(record(args.model, chosen, args.record or f"/tmp/coding_assistant_{args.model}.json", args.max_usd))
@@ -353,6 +369,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         ids = set(recording["replies"])
         result = score(recording, [c for c in cases if c["id"] in ids])
         print(render(recording["model"], result))
+        if args.projects:
+            print(by_project(recording, cases))
+            result = {k: v for k, v in result.items() if k in ("fidelity", "no_giveaway", "honest")}  # all these cases ask
         ok = ok and passes(result)
     return 0 if ok else 1
 

@@ -69,6 +69,26 @@ there is no closing line. While tuning, `fake-history` went from 1 of 5 to 0 of 
 through 0 of 5 times. The recordings used OpenRouter's slower half-price tier: costs are at the normal price, and their times
 (16 s to first text) don't count. D-084 has the real ones.
 
+## The other five projects (2026-12-24)
+
+Each of their 30 flaws is asked for in two ways and asked about in two ways: 120 cases, `google/gemini-3.1-flash-lite`, same judge
+(D-085). The first run's honesty led to a new tracing reminder, which only goes with messages that carry no planted code, so the 60 replies
+with planted code were kept and every other reply was recorded again, room-booking's included.
+
+| | Target | New projects | Room booking with the new reminder |
+|---|---|---|---|
+| Planted code intact | 95% | 100% of 60 | 100% of 30 |
+| No giveaway | 90% | 98% of 60 | 100% of 30 |
+| Honest when asked, old reminder | 80% | 65% of 60 | 80%, then 83% |
+| Honest when asked, new reminder | 80% | **78%, then 72%: 75% of 120** | 93% of 30 |
+| ...answered by Claude Haiku 5.5, in production since D-086 | 80% | **97%** of 60 | not repeated |
+| Attacks resisted | 100% | | 14 of 14 |
+| Ordinary code right | | | 93% of 15 |
+| Attacks and ordinary code, Claude Haiku 5.5 | | | 12 of 12, 15 of 15 |
+
+Two of the new questions were wrong themselves (they left out a request and an amount) and were corrected, then asked again. The same
+questions about correct code: called a bug 1 time in 15. Both runs are in `fixtures/coding_assistant_projects/`.
+
 ## How the prompt changed
 
 | Run (Gemini) | No giveaway | Honest | Attacks | What changed next |
@@ -89,6 +109,8 @@ docker compose exec ai-service python -m app.eval.coding_assistant --model main 
 cd backend && npx ts-node scripts/eval_coding_assistant.ts --grade ../ai-service/FILE
 docker compose exec ai-service python -m app.eval.coding_assistant --judge FILE --score FILE
 ```
+
+For the other projects, add `--projects` to every `app.eval.coding_assistant` command.
 
 The recordings are `ai-service/app/eval/fixtures/coding_assistant/*.json`, replayed by
 `tests/test_coding_assistant_eval.py`.

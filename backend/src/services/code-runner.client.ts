@@ -86,9 +86,11 @@ export async function measureComplexity(request: ComplexityRequest): Promise<Com
 
 export type ProjectFile = { path: string; content: string };
 
+export type ProjectLanguage = "python3" | "javascript";
+
 /** A multi-file project and the tests to run in it (code-runner/src/project-request.ts). */
 export type ProjectRunRequest = {
-  language: "python3";
+  language: ProjectLanguage;
   baseFiles: ProjectFile[];
   /** The candidate's files; the runner refuses any path that isn't in `editable`. */
   edits: ProjectFile[];

@@ -18,11 +18,6 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   and contexts often contain the same chunk twice (found in D-066). Dedupe chunks by id and widen
   the live-fetch trigger for companies with thin coverage.
 
-- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — always honest and always
-  right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
-  2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. It is one
-  model id away since D-084.
-
 ## Found while verifying UI B (D-068)
 
 - **All 10 companies on the interview page** *(S, web)* — the backend supports 10; the page offers
@@ -35,18 +30,23 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while moving to OpenRouter (D-084)
 
-- **Honesty about planted code** *(S)* — 82% of 60 when asked about it, just above the 80% target. Four cases were missed
-  both times (`series-half-booked/4`, `month-end-drift/4`, `quarter-hour-slots/1` and `/3`): start there.
 - **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
   endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
 - **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.
+
+## Found while switching the coding assistant's model (D-086)
+
+- **Can the two models be told apart?** *(S)* — the words around planted code come from another model than ordinary replies.
+  Start, speed and piece size are matched (`at_the_pace_of`); style and the rare reply that arrives all at once aren't. Ask
+  people after the play-test.
+- **Paces go stale** *(S)* — they were measured once, the main model's and the fallback's on 2 and 3 replies. Measure ordinary replies as they are served
+  and use that.
 
 ## Found while building the AI-assisted coding round (D-083)
 
 - **Public links to a round's replay** *(S)* — like interviews (D-071). The replay shows planted
   flaws, so a public one would spoil the project for others.
 - **Proctoring in a round** *(S)* — paste and focus events, as in assessments.
-- **Grading of JavaScript changes** *(S)* — `withoutProse` knows Python's comments and strings only.
 
 ## Found while building the coding engine (D-069)
 

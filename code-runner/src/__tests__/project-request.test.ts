@@ -56,6 +56,15 @@ describe("what a project run accepts", () => {
     expect(validateProjectRequest(request({ baseFiles: many }))).toMatch(/files/);
   });
 
+  it("a JavaScript project, with its own kind of test id", () => {
+    const js = (tests: string[]) => request({ language: "javascript", tests });
+    expect(validateProjectRequest(js(["tests/cache.test.js > cache > an entry's life ends, once", "tests/a.test.js > x"]))).toBeNull();
+    for (const id of ["tests.test_a.T.test_x", "tests/cache.js > a > b", "../a.test.js > a > b", "tests/../../a.test.js > a", "tests/a.test.js", "tests/a.test.js > a\nb", "tests/a.test.js > ${x}", " > a"]) {
+      expect(validateProjectRequest(js([id])), id).toMatch(/Invalid test id/);
+    }
+    expect(validateProjectRequest(request({ tests: ["tests/a.test.js > a > b"] }))).toMatch(/Invalid test id/);
+  });
+
   it.each([null, undefined, [], "x", {}, { ...request(), edits: [{ path: 1 }] }, { ...request(), detail: "false" }, { ...request(), language: "ruby" }])(
     "not a malformed body (%#)",
     (body) => {

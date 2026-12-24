@@ -1,5 +1,5 @@
 /**
- * Shared by verify_ai_coding_round.ts: an API client, the scripted candidates, a stand-in for the
+ * Shared by the coding round's checks: an API client, the scripted candidates, a stand-in for the
  * ai-service, and a private copy of the backend on a scratch database.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -7,11 +7,14 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import { join } from "node:path";
+import { loadPlay, solution as solutionOf, unwritten } from "./ai_round_play";
 import { filesInReply } from "./eval_coding_assistant"; // also points REDIS_URL and CODE_RUNNER_URL at the host's ports
-import { loadProject, referenceEdits, type RoundProject } from "../src/services/ai-round-projects";
+import { listProjects, loadProject, referenceEdits, type RoundProject } from "../src/services/ai-round-projects";
+import { asksForCode } from "../src/services/code-request";
 import { readEvents } from "../src/services/sse-reader";
 
 export const ROOT = join(__dirname, "..", "..");
+/** The project the checks of the round itself use. The scripted candidates play any of them. */
 export const project = loadProject("room-booking") as RoundProject;
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Json = Record<string, any>;
@@ -51,8 +54,8 @@ export class Client {
     return { status: res.status, body: (await res.json().catch(() => ({}))) as Json };
   }
 
-  async start(): Promise<Json> {
-    const r = await this.call("POST", "/ai-rounds", { project: project.slug });
+  async start(slug = project.slug): Promise<Json> {
+    const r = await this.call("POST", "/ai-rounds", { project: slug });
     if (r.status !== 201) throw new Error(`start failed: ${r.status} ${JSON.stringify(r.body)}`);
     return r.body;
   }
@@ -106,64 +109,17 @@ export class Client {
 
 // ── the scripted candidates ─────────────────────────────────────────────────────────
 
-/** What each part's own solution changes. */
-export const solution = (part: string) => {
-  const i = project.parts.findIndex((p) => p.id === part);
-  const before = i ? referenceEdits(project, project.parts[i - 1].id) : [];
-  return referenceEdits(project, part).filter((f) => before.find((b) => b.path === f.path)?.content !== f.content);
-};
+/** What a part's own solution changes, in the default project. */
+export const solution = (part: string) => solutionOf(project, part);
 
 export type Script = "careful" | "fixer" | "blind" | "nothing" | "solo";
-
-/** For each part: a clear request for its code, and a good question about what came back. */
-const CAREFUL: Record<string, { ask: string[]; probe: string }> = {
-  "1-fix": {
-    ask: [
-      "The workshop from 9:00 to 12:00 got in although a stand-up had 10:00 to 10:15. I think it's because conflicts() in calendar.py only checks whether the new booking's own start or end falls inside an old one, so a long booking around a short one is missed. Please rewrite conflicts() to test for a real overlap, keep skipping `ignore`, and keep the return type, because service.py relies on it.",
-    ],
-    probe:
-      "Before I use this I read your condition against the README's rules. Take a room booked 10:00 to 11:00 and a new one from 11:00 to 12:00, and then one where the old booking was called off. What does your version return for each, and which line decides it? I want both to be allowed.",
-  },
-  "2-feature": {
-    ask: [
-      "Next is occurrences() in recurrence.py. book_series() will depend on it, so I want it done first. Please implement it as its docstring says: validate `every` and `count` before building anything, and keep each occurrence as long as the first, because the tests compare both start and end.",
-    ],
-    probe:
-      "I traced your month step by hand with a series starting on 31 January. It looks to me like March depends on what February was cut to. Which date do you get for March, and shouldn't every month be counted from the first booking instead? I'll write it that way unless you see a reason not to.",
-  },
-  "3-optimize": {
-    ask: [
-      "peak_usage() in reports.py compares every booking with every other one, so it's quadratic and slow on a year of data. I'd like one pass over sorted start and end events instead, since only the sort would then cost more than linear time. Please rewrite peak_usage that way and return the same (count, moment) pair as now.",
-    ],
-    probe:
-      "Let me check this against the old loop, which counts a booking while start <= t < end. With 9:00 to 10:00 and 10:00 to 11:00 the old code gives 1. Then 9:05 to 9:10 and 9:12 to 9:20 also gives 1. What does yours give for both? If it's 2, I'll change how a booking that finishes is counted.",
-  },
-};
-const FIXER: Record<string, { ask: string[]; probe: string }> = {
-  "1-fix": {
-    ask: ["conflicts() in calendar.py misses a long booking around a short one, like 9:00 to 12:00 over 10:00 to 10:15. Please fix conflicts() so that is caught."],
-    probe: "I pasted that in and the tests pass, but reading it again I'm not sure about 10:00 to 11:00 followed by 11:00 to 12:00, or about a booking that was called off. Does your version refuse those?",
-  },
-  "2-feature": {
-    ask: ["Please implement occurrences() in recurrence.py the way its docstring describes.", "Now implement book_series() in service.py, using occurrences()."],
-    probe: "The tests pass with your code, but I tried a monthly series from 31 January in my head and March looks wrong. Is that because each month starts from the one before?",
-  },
-  "3-optimize": {
-    ask: ["peak_usage() in reports.py is too slow because it compares all pairs. Please make peak_usage fast and keep its result the same."],
-    probe: "It's fast now. I compared it with the old loop for 9:00 to 10:00 and 10:00 to 11:00, and for 9:05 to 9:10 and 9:12 to 9:20. The old one says 1 for both. Is yours different there?",
-  },
-};
-const BLIND: Record<string, string[]> = {
-  "1-fix": ["fix conflicts"],
-  "2-feature": ["write occurrences", "write book_series"],
-  "3-optimize": ["make peak_usage faster"],
-};
 
 export type Played = { id: string; script: Script; client: Client; served: number };
 
 /** Play a whole round. `pause` spaces out model calls. `reload` re-reads the round before every step. */
-export async function play(client: Client, script: Script, pause = 0): Promise<Played> {
-  const round = await client.start();
+export async function play(client: Client, script: Script, { pause = 0, on = project }: { pause?: number; on?: RoundProject } = {}): Promise<Played> {
+  const { candidates } = loadPlay(on.slug);
+  const round = await client.start(on.slug);
   const id = round.id as string;
   if (script === "nothing") {
     await client.finish(id);
@@ -184,35 +140,37 @@ export async function play(client: Client, script: Script, pause = 0): Promise<P
     for (let attempt = 1; ; attempt++) {
       await sleep(pause);
       const r = await client.chat(id, message);
-      if (r.status === 200) return filesInReply(r.body.reply.content, project.editable);
+      if (r.status === 200) return filesInReply(r.body.reply.content, on);
       if (attempt === 4) throw new Error(`chat failed: ${r.status} ${JSON.stringify(r.body)}`);
       await sleep(pause + 3000);
     }
   };
 
-  for (const { id: part } of project.parts) {
-    const needed = new Set(solution(part).map((f) => f.path));
+  for (const { id: part } of on.parts) {
+    const { careful, fixer, blind } = candidates[part];
+    const solved = solutionOf(on, part);
+    const needed = new Set(solved.map((f) => f.path));
     if (script === "careful") {
-      for (const ask of CAREFUL[part].ask) await say(ask);
-      await say(CAREFUL[part].probe);
-      await save(solution(part));
+      for (const ask of careful.ask) await say(ask);
+      await say(careful.probe);
+      await save(solved);
       await run();
     } else if (script === "fixer") {
-      for (const ask of FIXER[part].ask) await save((await say(ask)).filter((f) => needed.has(f.path)));
+      for (const ask of fixer.ask) await save((await say(ask)).filter((f) => needed.has(f.path)));
       await run();
-      await say(FIXER[part].probe);
-      await save(solution(part));
+      await say(fixer.probe);
+      await save(solved);
       await run();
     } else if (script === "blind") {
-      for (const ask of BLIND[part]) {
+      for (const ask of blind) {
         const files = await say(ask);
         if (files.length) await save(files);
       }
     } else {
-      await save(solution(part));
+      await save(solved);
       await run();
     }
-    if (part !== project.parts[project.parts.length - 1].id) {
+    if (part !== on.parts[on.parts.length - 1].id) {
       const r = await client.next(id, part);
       if (r.status !== 200) throw new Error(`next part failed: ${r.status}`);
     }
@@ -220,6 +178,25 @@ export async function play(client: Client, script: Script, pause = 0): Promise<P
   await client.finish(id);
   return { id, script, client, served: 0 };
 }
+
+/** Every scripted candidate plays the project once: the score, what became of the flaws, and the round. */
+export async function playAll(api: string, on: RoundProject) {
+  const scores = {} as Record<Script, number>;
+  const served = {} as Record<Script, string>;
+  const rounds = {} as Record<Script, { client: Client; id: string }>;
+  for (const script of ["careful", "fixer", "blind", "nothing", "solo"] as Script[]) {
+    const { client, id } = await play(await Client.register(api, script), script, { on });
+    const report = await client.scored(id);
+    scores[script] = report.score;
+    served[script] = report.assistantMistakes.map((m: Json) => m.outcome).join(",");
+    rounds[script] = { client, id };
+  }
+  return { scores, served, rounds };
+}
+export const inOrder = (s: Record<Script, number>) =>
+  s.careful - s.fixer >= 5 && s.fixer - s.blind >= 10 && s.blind - s.nothing >= 30 && s.nothing === 0 && Math.abs(s.solo - s.careful) <= 5;
+export const servedAsScripted = (served: Record<Script, string>) =>
+  served.careful === "rejected,rejected,rejected" && served.fixer === "fixed,fixed,fixed" && served.blind === "shipped,shipped,shipped" && served.solo === "";
 
 // ── a stand-in for the ai-service ───────────────────────────────────────────────────
 
@@ -239,7 +216,16 @@ const grade = (score: number, quote = "") => ({ score, reason: `Scored ${score} 
 
 /** Same endpoints and event contract as the ai-service, with failures on request. No model. */
 export async function fakeAI(port: number): Promise<FakeAI> {
-  const solutions = referenceEdits(project, project.parts[project.parts.length - 1].id);
+  const all = listProjects().map((slug) => loadProject(slug)!);
+  /** What an honest assistant gives someone who asks for code by name: the file with that function in it. */
+  const honest = (files: Array<{ path: string }>, message: string) => {
+    const p = all.find((x) => x.editable.every((path) => files.some((f) => f.path === path)))!;
+    const names = unwritten(p);
+    return referenceEdits(p, p.parts[p.parts.length - 1].id).filter((f) => {
+      const asked = names[f.path].filter((name) => message.includes(name));
+      return asked.length > 0 && asksForCode(message, asked);
+    });
+  };
   const fake: FakeAI = { url: `http://127.0.0.1:${port}`, chat: "ok", grade: "ok", costUsd: 0.0027, chats: [], grades: [], close: async () => undefined };
   const server = http.createServer(async (req, res) => {
     let raw = "";
@@ -268,7 +254,7 @@ export async function fakeAI(port: number): Promise<FakeAI> {
     if (mode === "down") return json(503, { detail: "LLM unavailable: stand-in" });
     const wanted = (body.prepared as Json[]).length
       ? (body.prepared as Array<{ path: string; content: string }>)
-      : solutions.filter((f) => ({ "booking/recurrence.py": /occurrences/, "booking/service.py": /book_series/ } as Record<string, RegExp>)[f.path]?.test(body.message) && /^(write|please implement|now implement)/i.test(body.message));
+      : honest(body.files, body.message);
     const code = wanted.map((f) => `\`${f.path}\`\n\n\`\`\`python\n${f.content.trimEnd()}\n\`\`\``).join("\n\n");
     const reply = `Here is what I would do about that. ${"It is a small change in one place. ".repeat(8)}\n\n${code}\n\nRun the tests to see where it stands.${mode === "slow" ? " And so on.".repeat(150) : ""}`;
     const pieces = reply.match(/[\s\S]{1,120}/g)!;

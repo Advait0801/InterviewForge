@@ -62,6 +62,7 @@ def get_correlation_id() -> Optional[str]:
 PRICING: Dict[str, Dict[str, float]] = {
     "google/gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
     "google/gemini-3.1-flash-lite-preview": {"input": 0.25, "output": 1.50},
+    "anthropic/claude-haiku-5.5": {"input": 0.10, "output": 0.50},
     "openai/gpt-4o-mini": {"input": 0.15, "output": 0.60},
     "openai/gpt-4o": {"input": 2.50, "output": 10.00},
     "openai/text-embedding-3-small": {"input": 0.02, "output": 0.0},

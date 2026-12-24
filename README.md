@@ -287,7 +287,7 @@ flowchart LR
 | | |
 |---|---|
 | **Framework** | FastAPI, Uvicorn |
-| **LLM** | Gemini 3.1 Flash Lite (main), GPT-4o-mini (fallback) through OpenRouter, set via `LLM_MODEL` / `LLM_FALLBACK_MODEL`; time limits per call, real costs recorded |
+| **LLM** | Gemini 3.1 Flash Lite (main), GPT-4o-mini (fallback) through OpenRouter, set via `LLM_MODEL` / `LLM_FALLBACK_MODEL`; Claude Haiku 5.5 for the coding round's chat (`ASSISTANT_MODEL`); time limits per call, real costs recorded |
 | **RAG** | LangChain + ChromaDB, hybrid BM25 + RRF, LLM reranking, per-stage routing |
 | **Evaluation** | Golden-set harness (nDCG / MRR / hit rate), LLM-judge calibration, context-sufficiency rubric |
 | **Embeddings** | OpenAI `text-embedding-3-small`, through OpenRouter |

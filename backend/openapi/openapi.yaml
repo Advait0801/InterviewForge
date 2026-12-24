@@ -1879,7 +1879,7 @@ paths:
                       properties:
                         slug: { type: string }
                         title: { type: string }
-                        language: { type: string, enum: [python3] }
+                        language: { type: string, enum: [python3, javascript] }
                         durationMinutes: { type: integer }
                         parts:
                           type: array
@@ -3794,7 +3794,7 @@ components:
           enum: [running_tests, grading, grading_failed, done, null]
           description: Null while active. `grading_failed` keeps the points from running code; see the retry endpoint.
         score: { type: [integer, "null"], minimum: 0, maximum: 100 }
-        language: { type: string, enum: [python3] }
+        language: { type: string, enum: [python3, javascript] }
         disclosure: { type: string }
         remainingMs: { type: integer, minimum: 0 }
         revision: { type: integer, minimum: 0, description: Send as `baseRevision` with the next save. }

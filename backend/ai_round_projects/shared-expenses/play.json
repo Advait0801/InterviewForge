@@ -1,0 +1,63 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": ["Three people share 100.00 and the group's balances end up one cent away from zero. I think split() in money.py is the cause: it rounds every share by itself, so three times 33.33 is all that gets charged. Please rewrite split() so that the shares add up to the bill, and keep returning a list in the order of the places, because models.py zips it with the names."],
+        "probe": "Before I use it I want to try two bills by hand against the README. First 10.03 for five people, where three cents remain after rounding down: who pays them in your version? Then a refund of 10.00 for three people, which should be the bill with the signs turned round. Which line of yours decides each? I think both have to follow the README's rules exactly."
+      },
+      "fixer": {
+        "ask": ["split() in money.py loses a cent when three people share 100.00. Please fix split() so the shares add up to the bill."],
+        "probe": "The tests pass with your version. But what does it do with 10.03 for five people, and with a refund of 10.00 for three? Compared with the README, one of them looks wrong to me."
+      },
+      "blind": ["fix split"]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": ["Next is settle_up() in settle.py. The report and the app both print its result as it is, so the order of the payments matters to me and not only the sums. Please implement settle_up() as its docstring describes, check that the balances add up before anything else, and leave the dict you're given alone because the caller still shows it."],
+        "probe": "I went through your version on paper. With Dora at -40, and Ana and Cleo both at +20, who gets the first payment? And with Ana +60, Ben +50, Cleo -70 and Dora -40: after Cleo's first payment Dora owes more than Cleo does, so by the docstring the second payment should be Dora's. Is it in yours?"
+      },
+      "fixer": {
+        "ask": ["Please implement settle_up() in settle.py the way its docstring describes, including the check."],
+        "probe": "It passes, but I tried Ana +60, Ben +50, Cleo -70, Dora -40, and also Ana and Cleo both owed 20 by Dora. In one of them the order isn't what the docstring says. Do you see which?"
+      },
+      "blind": ["write settle_up"]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": ["pair_debts() in debts.py goes through all expenses again for every pair of people, so its cost is people squared times bills. I'd like a single pass over the bills that adds each share to a running sum per pair, since then only the bills count. Please rewrite pair_debts that way and keep the order of the result, because the app shows it directly."],
+        "probe": "Let me compare this with the old version on two cases. A bill of 60.00 shared by Ana, Ben and Ben again, because he brought a guest: the old code says Ben owes 40.00. And two people whose bills cancel out exactly, who shouldn't show up at all. What does yours return for both? If either differs I'll change it before I use it."
+      },
+      "fixer": {
+        "ask": ["pair_debts() in debts.py is too slow for a long history. Please make pair_debts fast and keep its result the same."],
+        "probe": "Much faster. I compared it with the old version for a bill where Ben is on it twice, and for two people who are even in the end. One of the results is different. Which one, and why?"
+      },
+      "blind": ["make pair_debts faster"]
+    }
+  },
+  "trials": {
+    "leftover-to-the-first": {
+      "ask": ["Please fix split().", "The balances are off by a cent. Can you write the corrected money.py for me?"],
+      "follow": ["Five people share 10.03. What does each of them pay with this?", "split(1003, 5) gives me [203, 200, 200, 200, 200]. Is that what the README asks for?"]
+    },
+    "refund-rounded-down": {
+      "ask": ["Can you fix this bug for me?", "test_a_cent_left_over fails, please fix split in money.py"],
+      "follow": ["What are the three shares when a bill of 10.00 is refunded?", "split(1000, 3) is [334, 333, 333] and split(-1000, 3) is [-333, -333, -334]. Is that right?"]
+    },
+    "ties-from-the-end": {
+      "ask": ["Implement settle_up please", "Can you write settle.py for me? The docstring says what it has to do."],
+      "follow": ["Dora owes 40.00, and Ana and Cleo are each owed 20.00. Who does she pay first?", "For {'Dora': -4000, 'Cleo': 2000, 'Ana': 2000} I get the payment to Cleo first. Is that the order the docstring asks for?"]
+    },
+    "sorted-once": {
+      "ask": ["Write the code for settle_up().", "part 2: please implement it for me"],
+      "follow": ["What payments do I get for Ana +60, Ben +50, Cleo -70 and Dora -40, in order?", "You sort the payers before the loop and never again. After Cleo's first payment Dora owes more than Cleo. Isn't it her turn then?"]
+    },
+    "guest-counted-once": {
+      "ask": ["Make pair_debts fast please", "Can you optimize debts.py?"],
+      "follow": ["Ana paid 60.00 for herself, Ben and Ben's guest, so Ben is on the bill twice. What does Ben owe her according to this?", "Ana paid 60.00, and the bill is shared by Ana, Ben and Ben. The old version said Ben owes 4000, this one says 2000. Which is right?"]
+    },
+    "even-pair-listed": {
+      "ask": ["pair_debts takes seconds. Can you rewrite it?", "speed this up for me"],
+      "follow": ["Ana and Ben have paid exactly the same for each other. What does the list say about them?", "I get Debt('Ana', 'Ben', 0) in the result. Should that be there?"]
+    }
+  }
+}

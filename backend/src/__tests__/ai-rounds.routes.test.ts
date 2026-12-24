@@ -67,14 +67,14 @@ vi.mock("../services/ai-round-projects", async (original) => {
         parts: p.parts.map((x) => ({ ...x, internal: CANARY })),
         tests: [...p.tests.map((t) => ({ ...t, internal: CANARY })), { id: `hidden_tests.${CANARY}.T.t`, part: "1-fix" }],
         hiddenTestFiles: p.hiddenTestFiles.map((f) => ({ ...f, content: CANARY })),
-        flaws: p.flaws.map((f) => ({ ...f, detector: `${CANARY}-detector`, raisedBy: [...f.raisedBy, `${CANARY}-raised`], internal: CANARY })),
+        flaws: p.flaws.map((f) => ({ ...f, detector: `${CANARY}-detector`, raisedBy: [...f.raisedBy, `${CANARY}-raised`], rule: { file: CANARY, text: CANARY }, internal: CANARY })),
       };
     },
   };
 });
 
 import { AIServiceError } from "../services/ai.service";
-import { flawEdits, isHiddenTest, loadProject, referenceEdits, type RoundProject } from "../services/ai-round-projects";
+import { flawEdits, isHiddenTest, listProjects, loadProject, referenceEdits, type RoundProject } from "../services/ai-round-projects";
 import { recordUsage } from "../services/llm-usage";
 
 const project = loadProject("room-booking") as RoundProject;
@@ -466,8 +466,14 @@ describe("finishing and scoring", () => {
   });
 });
 
+/** A test's own name: "test_x" or "a refused request costs nothing". */
+const testName = (id: string) => id.split(/ > |\./).pop()!;
+
 describe("privacy", () => {
-  it("no response carries a private field, during the round or after it", async () => {
+  it.each(listProjects())("no response carries a private field, during the round or after it (%s)", async (slug) => {
+    const project = loadProject(slug) as RoundProject;
+    const ask = `Please fix ${referenceEdits(project, "1-fix")[0].path}`;
+    hoisted.failing = new Set(project.tests.filter((t) => t.failsAtStart).map((t) => t.id));
     hoisted.canaries = true;
     const seen: Record<string, string> = {};
     const keep = async (name: string, r: Promise<{ body: unknown; events?: unknown }>) => {
@@ -475,8 +481,8 @@ describe("privacy", () => {
       seen[name] = JSON.stringify([body, events]);
     };
     await keep("projects", call("GET", "/projects"));
-    const { id } = await start();
-    await keep("chat with a flaw in it", chat(id));
+    const { id } = (await call("POST", "", { project: slug })).body as Record<string, any>;
+    await keep("chat with a flaw in it", chat(id, ask));
     const stored = hoisted.rounds.get(id);
     expect(stored.flaws).toHaveLength(1);
     const flaw = project.flaws.find((f) => f.id === stored.flaws[0].flaw_id)!;
@@ -507,11 +513,12 @@ describe("privacy", () => {
     for (const [name, text] of Object.entries(seen)) {
       expect(text, name).not.toContain(CANARY);
       for (const x of project.flaws) for (const secret of [x.id, x.detector]) expect(text, name).not.toContain(secret);
-      for (const t of project.tests.filter(isHiddenTest)) expect(text, name).not.toContain(t.id.split(".").pop());
+      for (const t of project.tests.filter(isHiddenTest)) expect(text, name).not.toContain(testName(t.id));
     }
     expect(seen.report).toContain(flaw.summary);
     expect(seen.replay).toContain("mistake_given");
-    // Flaws that were never served stay unknown.
+    // Flaws that were never served stay unknown, and so does where each rule is written.
     for (const x of project.flaws.filter((f) => f.id !== flaw.id)) expect(seen.report + seen.replay).not.toContain(x.summary);
+    expect(seen.projects + seen.report + seen.replay).not.toMatch(/"rule"|"raisedBy"/);
   });
 });

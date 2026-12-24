@@ -20,12 +20,18 @@ MISSING_MODEL_COOLDOWN_SECONDS = 300.0
 TIMEOUT_COOLDOWN_SECONDS = 30.0
 
 
-def _models() -> List[str]:
+def _models(first: Optional[str] = None) -> List[str]:
     """The models to try, in order: the main one, then the fallback, minus any cooling down.
-    If all of them are, all are tried: an answer that might fail beats a certain refusal."""
-    configured = list(dict.fromkeys(m for m in (config.LLM_MODEL, config.LLM_FALLBACK_MODEL) if m))
+    `first` goes before both. If all of them are cooling down, all are tried: an answer that might
+    fail beats a certain refusal."""
+    configured = list(dict.fromkeys(m for m in (first, config.LLM_MODEL, config.LLM_FALLBACK_MODEL) if m))
     ready = [m for m in configured if time.time() >= _cooldowns.get(m, 0.0)]
     return ready or configured
+
+
+def next_model(first: Optional[str] = None) -> str:
+    """The model that a call asking for `first` would start with now."""
+    return _models(first)[0]
 
 
 def _get_llm(model: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:
@@ -68,14 +74,14 @@ def _next_after(exc: Exception, label: str, model: str, following: Optional[str]
         raise error from exc
 
 
-def _attempts(label: str) -> List[tuple[str, Optional[str]]]:
+def _attempts(label: str, first: Optional[str] = None) -> List[tuple[str, Optional[str]]]:
     """(model, the one after it) pairs."""
     try:
         require_key()
     except ModelError as error:
         report(error, chain=label, model=config.LLM_MODEL)
         raise
-    models = _models()
+    models = _models(first)
     return list(zip(models, [*models[1:], None]))
 
 
@@ -117,8 +123,10 @@ async def astream_with_fallback(
     payload: dict,
     *,
     chain_name: Optional[str] = None,
+    first: Optional[str] = None,
 ) -> AsyncIterator[object]:
-    """`invoke_with_fallback`, streamed: yields the chain's growing partial output.
+    """`invoke_with_fallback`, streamed: yields the chain's growing partial output. `first` is a
+    model to try before the usual two.
 
     A model can only be swapped before anything has been yielded; once the caller has
     shown text from one model, switching to another would splice two different answers
@@ -129,7 +137,7 @@ async def astream_with_fallback(
     streams still show up in cost.
     """
     label = chain_name or getattr(chain_factory, "__name__", "unknown")
-    for model, following in _attempts(label):
+    for model, following in _attempts(label, first):
         yielded = False
         try:
             chain = chain_factory(model)

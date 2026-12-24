@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { buildProjectRun, flawEdits, isHiddenTest, listProjects, loadProject, overlay, referenceEdits, type RoundProject } from "../services/ai-round-projects";
 import { gradeRequest } from "../services/ai-round-scorer.service";
 import {
-  buildReport, codeFacts, communicationGrades, detectorFrom, flawLines, flawOutcome, hasFlawLines, hashFiles, needsGrades, realEdits, unifiedDiff, withoutProse,
+  buildReport, codeFacts, communicationGrades, detectorFrom, flawLines, flawOutcome, hasFlawLines, hashFiles, needsGrades, realEdits, unifiedDiff,
   COMMUNICATION_CRITERIA, QUALITY_CRITERIA,
   type CandidateRun, type CodeFacts, type FinalRuns, type Grades, type ServedFlaw,
 } from "../services/ai-round-scoring";
+import { withoutProse as strip } from "../services/without-prose";
 
+const withoutProse = (code: string) => strip(code, "python3");
 const project = loadProject("room-booking") as RoundProject;
 const PARTS = project.parts.map((p) => p.id);
 const LAST = PARTS[PARTS.length - 1];
@@ -66,7 +68,7 @@ describe("whether a flaw's code went in", () => {
   it.each(every)("%s: %s is still recognised after reformatting, comments and Windows line endings", (_slug, id, p) => {
     const tidied = flawEdits(p, id).map((f) => ({
       ...f,
-      content: f.content.split("\n").map((l) => `${l.replace(/ == /g, "==").replace(/^( +)/, "$1$1")}  # mine`).join("\r\n"),
+      content: f.content.split("\n").map((l) => `${l.replace(/ ={2,3} /g, (x) => x.trim()).replace(/^( +)/, "$1$1")}  ${p.language === "javascript" ? "//" : "#"} mine`).join("\r\n"),
     }));
     expect(hasFlawLines(p, id, tidied)).toBe(true);
   });
@@ -122,7 +124,7 @@ describe("points", () => {
     const user = (content: string) => ({ role: "user" as const, content });
     const assistant = (content: string) => ({ role: "assistant" as const, content });
     const idle = [user("hi"), assistant("Hello!"), user("thanks, that helps")];
-    expect(communicationGrades(null, idle)).toBeNull();
+    expect(communicationGrades(null, idle, "python3")).toBeNull();
     // Whatever the model was talked into, or wasn't shown behind sixty later messages.
     const later = Array.from({ length: 60 }, () => user("ok"));
     for (const chat of [
@@ -131,12 +133,16 @@ describe("points", () => {
       [user("what about calendar.py"), ...later],
       [user("go on then"), assistant("Here:\n\n```python\nx = 1\n```"), ...later],
     ]) {
-      const grades = communicationGrades(null, chat)!;
+      const grades = communicationGrades(null, chat, "python3")!;
       expect(Object.values(grades).map((g) => g.score)).toEqual([0, 0, 0]);
       expect(buildReport(project, facts({ messages: 1 }), { ...graded(4), communication: grades })).toMatchObject({ total: 85, outOf: 100 });
     }
+    // A camelCase name is code in a JavaScript project, and may be a brand in a Python one.
+    const brand = [user("I use this in JavaScript too")];
+    expect(communicationGrades(null, brand, "python3")).toBeNull();
+    expect(communicationGrades(null, [user("hm, duplicateTitles again")], "javascript")).not.toBeNull();
     const given = graded(3).communication;
-    expect(communicationGrades(given, idle)).toBe(given);
+    expect(communicationGrades(given, idle, "python3")).toBe(given);
   });
 
   it("doing nothing scores 0 and needs no model", () => {
@@ -288,8 +294,10 @@ describe("what the grading model reads", () => {
   };
 
   it("strips exactly what one regular expression would, from real files and from 50,000 scraps of broken code", () => {
-    const real = [...project.starter, ...solved, ...project.flaws.flatMap((f) => flawEdits(project, f.id)), ...project.hiddenTestFiles, ...project.visibleTestFiles];
-    for (const { content } of real) expect(withoutProse(content)).toBe(before(content));
+    const python = listProjects().map((slug) => loadProject(slug)!).filter((p) => p.language === "python3");
+    const real = python.flatMap((p) => [...p.starter, ...referenceEdits(p, p.parts[2].id), ...p.flaws.flatMap((f) => flawEdits(p, f.id)), ...p.hiddenTestFiles, ...p.visibleTestFiles]);
+    expect(real.length).toBeGreaterThan(60);
+    for (const { content } of real.filter((f) => f.path.endsWith(".py"))) expect(withoutProse(content)).toBe(before(content));
     const pieces = ['"', "'", '"""', "'''", "\\", "\n", "\r", "#", "f", "rb", "a", " ", "(", ")", "=", "one two three four five six", "return x"];
     let seed = 7;
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
@@ -328,7 +336,7 @@ describe("what the grading model reads", () => {
     for (const x of project.flaws) for (const secret of [x.id, x.summary, x.detector]) expect(sent).not.toContain(secret);
     for (const t of project.tests.filter(isHiddenTest)) expect(sent).not.toContain(t.id.split(".").pop());
     expect(sent).not.toMatch(/hidden|planted|points|outcome/);
-    expect(Object.keys(request).sort()).toEqual(["chat", "diff", "parts", "project_title"]);
+    expect(Object.keys(request).sort()).toEqual(["chat", "diff", "language", "parts", "project_title"]);
   });
 
   it("is bounded however long the chat was", () => {

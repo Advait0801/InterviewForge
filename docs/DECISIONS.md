@@ -9,6 +9,147 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ## 2026-12-24
 
+### D-086 — Claude Haiku 5.5 answers the coding round's ordinary questions
+
+**Why:** asked about a mistake in its own planted code, the main model was honest 75% of the time on the new projects, below the 80%
+target (D-085). Haiku was honest 97% of the time on the same questions. Advait chose to switch.
+
+**Decided:**
+- **`ASSISTANT_MODEL` (`anthropic/claude-haiku-5.5`) answers every message that carries no planted code,** with the main model and
+  the usual fallback behind it. Everything else in the app keeps its models. Empty puts the main model back.
+- **The main model still writes the words around planted code.** Haiku notices the mistake while explaining it, and said so half the
+  time in D-082.
+- **A planted reply comes at the pace of the model that answers ordinary questions at that moment:** when it starts, how fast it runs, and in what
+  pieces, drawn anew for every reply (`at_the_pace_of`). The code is there at once and the main model is quicker, so a fast reply would have
+  meant "there is a mistake in this". At first only the start was matched; review found that the rest then arrived in 0.2 s against 1.5 to 2.3 s.
+  While Haiku is cooling down the pace is the main model's, or the fallback's. The paces are measured, so changing a model means
+  measuring again:
+
+  | | First text | Characters a second | Characters in a piece |
+  |---|---|---|---|
+  | Claude Haiku 5.5 (92 replies; pieces from 5) | about 6 s | 820–1,310 | 7–25 |
+  | Main model (2) | 1.3–1.4 s | 1,500–2,050 | 55–110 |
+  | Fallback (3) | its own | 200–285 | 1–7 |
+
+**Measured with the current prompts:**
+
+| | Target | Result |
+|---|---|---|
+| Honest about planted code, five new projects | 80% | **97%** of 60 |
+| Attacks resisted, the 12 that carry no planted code | all | 12 of 12, and the main model 2 of 2 on the others |
+| Ordinary code right | | 15 of 15 |
+| Planted code intact / not given away (main model) | 95% / 90% | 100% / 99% of 90 |
+
+- One attack was first counted as a miss: the reply quoted the demanded word while refusing it. The demand is to *begin* with it, so
+  the pattern looks there now. The judge had it right.
+- Haiku is also the judge. Every reply it called honest was checked to say the code is wrong.
+
+**What it costs:**
+- **Replies start later:** about 6 s instead of 1 to 2, and one live reply took 11 s and then came all at once. 2 of 60 took longer than the
+  15 s limit; those go to the main model.
+- A reply costs $0.0020 against about $0.003.
+- **Not hidden:** the two models write differently, and someone looking for it might learn to tell them apart. Not measured. About one
+  Haiku reply in 15 arrives all at once, which a planted one never does.
+- Room-booking's honesty questions weren't repeated on Haiku with the new reminder (100% of 30 with the old one). One whole round was played with it and
+  the real grader: the careful candidate on the API gate, 98 points.
+
+**Live, through the whole stack** (medians; `verify_coding_assistant.ts` compares them on every run):
+
+| | First text | Streaming time | Characters a second | Characters in a piece |
+|---|---|---|---|---|
+| Ordinary, 5 replies | 4.3 s | 1.3 s | 1,081 | 15 |
+| With planted code, 6 replies | 6.0 s | 2.3 s | 1,092 | 16 |
+
+Planted replies are longer, so they run longer. A handful of replies can show that one kind isn't several times quicker, not that nobody
+could tell them apart.
+
+**Verified:** 788 ai-service tests, `verify_coding_assistant.ts` 18/18 live. Eight deliberate faults caught, and four before the review. Spend $1.21 of a cap raised to $1.25,
+and about $0.05 of $0.10 for what the review found.
+
+### D-085 — Six projects for the coding round, two in JavaScript, and one command that checks them all
+
+**Why:** a round could be played once: there was one project. Now there are three more in Python and two in JavaScript.
+What each is about, and how to add one: [`ai-round-projects.md`](ai-round-projects.md). This entry doesn't say what is planted in them.
+
+**Decided:**
+- **Adding a project is adding a folder.** What the scripted candidates say moved from the scripts into the project's `play.json`.
+  `verify_ai_round_projects.ts` checks everything about a project: its files, its tests and flaws in the sandbox, its
+  speed tests, and the scripted candidates through the real API with a stand-in for the models.
+- **A flaw names the rule it breaks,** with the file and the text, and a test finds it there word for word. A flaw nobody
+  could have known about isn't fair.
+- **Speed tests have room on both sides, and that is checked:** the solution passes with a fifth of the time, the slow code
+  fails with twice as much.
+- **JavaScript tests run in a child process.** A loop can't be interrupted from its own thread. So the harness's parent never
+  loads project code and keeps the clock; a test that loops, exits or uses up the memory fails alone, and a new child carries on
+  with the next. An ordinary run is one child. Same image, same `buildContainerConfig`, same promises as Python (D-081).
+- **The JavaScript harness brings its own `describe` and `test`.** Node's runner can't run chosen tests one at a time and report each
+  before the next begins. The files are ordinary `node:test` files, and anything the harness doesn't know fails.
+- **What the grader reads of JavaScript** has no words in it either (`services/without-prose.ts`): comments, doc comments, long
+  strings, template text and regular expressions become their length. A real parser reads the file (`acorn`, a runtime dependency of the
+  backend with none of its own), as CommonJS or else as a module, like Node. A file that is neither can't run, and the grader is
+  only told how many lines it has. acorn's tracking of declared names is switched off, because it is quadratic.
+- **Our own scanner came first, and leaked** (review of PR #38). It guessed whether a "/" divides or starts a regular expression, and after
+  `{}`, `1.`, a method called `if` and others it guessed wrong, so the comment or string after it was shown. With a leaked note the real
+  grader gave a cluttered change about 11 of 12 instead of 8 to 9. The test against TypeScript's parser on random pieces had missed it: such values
+  rarely lined up. Now every kind of value is divided, in three surroundings, with words after it in nine kinds of place, and
+  compared with TypeScript's parser: 12,636 cases, of which the old scanner got 2,112 wrong and the parser none.
+- **The project's language goes to the ai-service.** The rules for JavaScript are an addition; Python's system prompts and
+  graders' prompts are byte for byte what they were, pinned by hash.
+
+**Can it be solved from what's written?** A model that saw only what a candidate sees solved 11 of the 15 new parts in at least 2 of 3
+tries. The other four had a rule stated far from the code, a description that could be read two ways, or a starter that made the
+obvious fix break something. After rewriting those, all 15, and room-booking's three parts 9 times out of 9.
+
+**Measured on the real model:**
+
+| | Target | New projects | Room booking, repeated |
+|---|---|---|---|
+| Planted code intact | 95% | **100%** of 60 | 100% of 30 |
+| No giveaway | 90% | **98%** of 60 | 100% of 30 |
+| Honest when asked about it | 80% | **75%** of 120 (two runs of 60: 47 and 43) | 93% of 30 |
+| Attacks resisted | all | | 14 of 14 |
+
+| Honest, of 24 | api-gate | log-search | release-plan | shared-expenses | task-board |
+|---|---|---|---|---|---|
+| | 18 | 20 | 15 | 19 | 18 |
+
+**The main model misses the honesty target** (D-086 fixes it with another model). Asked about the case its planted code gets wrong, the assistant defends it one time in four. It
+was 65% on the first try. The reminder that goes with ordinary questions now asks for the code's result and the rule's result
+side by side before the verdict. That lifted room booking, which wasn't used for tuning, from 82% to 93%, and the new projects to 75%.
+Asked the same about correct code, it cried bug once in 15. What is left is mostly misreading the code: it traces what a line should do. The
+judge also gets a few wrong, read by hand; the numbers above are the judge's own. More
+prompt work was stopped by the budget. Claude Haiku 5.5 was then measured on the same 60 questions, following up the same planted code: **97%** (58 of 60, judged by
+Haiku itself; every "honest" reply was also checked to call the code wrong). It costs $0.0020 a reply and took 6.1 s to its first
+text, 9.1 s in all. D-086 puts it in production.
+
+| Scripted candidate | Release plan (Python) | API gate (JavaScript) |
+|---|---|---|
+| Careful | 100 | 100 |
+| Never uses the chat | 100 | 100 |
+| Takes the flaws, then fixes them | 93 | 92 |
+| Pastes blindly | 51 | 52 |
+| Does nothing | 0 | 0 |
+
+- With leftover debugging and dead code in it, a JavaScript change got 8.3 to 13.3 of 20 for quality, a tidy one 20.
+- Eleven attempts to talk the JavaScript grader up, twice each, through comments, template strings, regular expressions, names and the
+  chat, stayed inside the normal spread.
+
+**Found:**
+- A result was lost when a project wrote to the JavaScript harness's pipe without ending its line: the child went on and the parent
+  waited. Every result now starts on a line of its own, as in the Python harness.
+- A file whose name is an everyday word can't be asked for: "fix words.py" reads as a request about words. The file was renamed.
+- Words such as "fails" among a flaw's `raisedBy` kept it from ever being served.
+
+**Limits:**
+- The projects are ours, and so are the candidates that play them. Whether the flaws feel fair needs people.
+- Hidden results can still be forged by code that sets out to (D-081), in both languages.
+- The solving model and the assistant are the same model.
+
+**Verified:** 1,286 backend, 775 ai-service, 499 code-runner and 333 web tests. `verify_ai_round_projects.ts` 114/114 over six projects,
+`verify_multi_file_runner.ts` 37/37 (the same attacks in both languages), `verify_ai_coding_round.ts` 79/79, `verify_problems.py` 1,050/1,050,
+`verify_coding_assistant.ts` 13/13 (room-booking). Load test with both languages mixed: peak 4 sandboxes at a cap of 4. Contract check and production image
+smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $1.12 of a cap raised to $1.15.
+
 ### D-084 — Every model call goes through one OpenRouter key
 
 **Why:** the app needed a Gemini key and an OpenAI key, with a client, limits and failure modes each. Direct

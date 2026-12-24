@@ -2377,7 +2377,7 @@ export interface components {
             scoring: "running_tests" | "grading" | "grading_failed" | "done" | null;
             score: number | null;
             /** @enum {string} */
-            language: "python3";
+            language: "python3" | "javascript";
             disclosure: string;
             remainingMs: number;
             /** @description Send as `baseRevision` with the next save. */
@@ -4693,7 +4693,7 @@ export interface operations {
                             slug: string;
                             title: string;
                             /** @enum {string} */
-                            language: "python3";
+                            language: "python3" | "javascript";
                             durationMinutes: number;
                             parts: {
                                 id: string;

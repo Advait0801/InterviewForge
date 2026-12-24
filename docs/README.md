@@ -15,6 +15,7 @@ All project documentation lives here, except two files that must stay at the rep
 | [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) | Original product spec and long-term vision |
 | [`audits/`](audits) | Investigations with their evidence and harnesses: [`phase-0.md`](audits/phase-0.md) covers homepage performance, axe and microphone error paths |
 | [`eval/`](eval) | Evaluation results per phase (retrieval, the retrieval cache, complexity and Elo, the coding assistant), with the raw JSON behind each number |
+| [`ai-round-projects.md`](ai-round-projects.md) | The coding round's projects, what each is about, and how to add one |
 | [`peer-interviews.md`](peer-interviews.md) | Peer mock interviews: the flow, the Socket.IO protocol, deploying (Nginx, TURN), how it was verified |
 | [`ui-ux/phase-0.md`](ui-ux/phase-0.md) | UI baseline, route/state matrix, verification evidence, and test approach |
 | [`ui-ux/phase-1.md`](ui-ux/phase-1.md) | Shared UI, navigation, motion, authentication hydration, and browser verification evidence |

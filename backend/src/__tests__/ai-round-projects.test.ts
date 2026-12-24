@@ -13,7 +13,7 @@ import { MAX_CODE_CHARS } from "../services/limits";
 
 /**
  * The stored projects are consistent and a run is built safely. Whether the tests pass and
- * fail as intended needs the sandbox: scripts/verify_multi_file_runner.ts.
+ * fail as intended needs the sandbox: scripts/verify_ai_round_projects.ts.
  */
 describe.each(listProjects())("project %s", (slug) => {
   const project = loadProject(slug) as RoundProject;
@@ -26,13 +26,14 @@ describe.each(listProjects())("project %s", (slug) => {
     expect(project.editable.filter((p) => /^(hidden_)?tests\//.test(p))).toEqual([]);
     expect(new Set(ids).size).toBe(ids.length);
     const files = new Set([...project.visibleTestFiles, ...project.hiddenTestFiles].map((f) => f.path));
-    expect(ids.filter((id) => !files.has(`${id.split(".").slice(0, -2).join("/")}.py`))).toEqual([]);
+    const fileOf = (id: string) => (project.language === "javascript" ? id.split(" > ")[0] : `${id.split(".").slice(0, -2).join("/")}.py`);
+    expect(ids.filter((id) => !files.has(fileOf(id)))).toEqual([]);
     const parts = project.parts.map((p) => p.id);
     expect(project.tests.filter((t) => !parts.includes(t.part))).toEqual([]);
   });
 
   it("runs every test its files define", () => {
-    const defined = [...project.visibleTestFiles, ...project.hiddenTestFiles].flatMap((f) => f.content.match(/^ {4}def test_\w+/gm) ?? []);
+    const defined = [...project.visibleTestFiles, ...project.hiddenTestFiles].flatMap((f) => f.content.match(/^ {4}def test_\w+|^ {2}test\("/gm) ?? []);
     expect(defined.length).toBe(ids.length);
   });
 
@@ -44,6 +45,15 @@ describe.each(listProjects())("project %s", (slug) => {
       const edits = flawEdits(project, flaw.id);
       expect(edits.length, flaw.id).toBeGreaterThan(0);
       expect(edits.every((f) => project.editable.includes(f.path)), flaw.id).toBe(true);
+    }
+  });
+
+  it("each flaw breaks a rule that is written where the candidate can read it", () => {
+    /** On one line, without the stars at the start of a JavaScript comment's lines. */
+    const flat = (text: string) => text.replace(/\n\s*\* /g, " ").replace(/\s+/g, " ");
+    for (const { id, rule } of project.flaws) {
+      const file = project.starter.find((f) => f.path === rule.file);
+      expect(flat(file?.content ?? ""), id).toContain(rule.text);
     }
   });
 
@@ -87,6 +97,20 @@ describe("building a run", () => {
     expect(referenceEdits(project, "1-fix").map((f) => f.path)).toEqual(["booking/calendar.py"]);
     expect(referenceEdits(project, "3-optimize").length).toBeGreaterThan(referenceEdits(project, "2-feature").length);
     expect(overlay(edit("a", "1"), edit("b"), edit("a", "2")).find((f) => f.path === "a")?.content).toBe("2");
+  });
+
+  it("knows a hidden test in either language", () => {
+    const hidden = ["hidden_tests.test_a.T.test_x", "hidden_tests/a.test.js > a > b"];
+    const visible = ["tests.test_a.T.test_x", "tests/a.test.js > a > b", "tests/hidden_tests.test.js > a > b"];
+    expect([...hidden, ...visible].map((id) => isHiddenTest({ id }))).toEqual([true, true, false, false, false]);
+    for (const slug of listProjects()) {
+      const p = loadProject(slug)!;
+      const hiddenFiles = p.hiddenTestFiles.filter((f) => f.content).map((f) => f.path.split("/").pop()!.replace(/\.py$/, ""));
+      const run = buildProjectRun(p, [], "visible");
+      for (const name of hiddenFiles) expect(JSON.stringify(run), slug).not.toContain(name);
+      expect(run.language).toBe(p.language);
+      expect(buildProjectRun(p, [], "hidden").tests.length + run.tests.length).toBe(p.tests.length);
+    }
   });
 
   it.each(["../room-booking", "nope", "", "Room-Booking"])("%j is not a project", (slug) => {

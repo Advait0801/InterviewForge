@@ -2,6 +2,7 @@ import { loadHarnessFile } from "./harness-gen";
 import {
   parseProjectReport,
   projectFilesInOrder,
+  type ProjectLanguage,
   type ProjectRunRequest,
   type ProjectRunResult,
 } from "./project-request";
@@ -21,15 +22,20 @@ const PARENT = "/opt";
 const ROOT = `${PARENT}/project`;
 const HARNESS_DIR = `${PARENT}/harness`;
 
-export function projectSandboxConfig() {
+const HARNESSES: Record<ProjectLanguage, { file: string; command: string[] }> = {
   // -I: ignore the environment and don't put the working directory on the path.
-  return buildContainerConfig(LANGUAGE_IMAGES.python3, [
-    "python3", "-I", "-B", `${HARNESS_DIR}/python_project.py`, `${HARNESS_DIR}/run.json`,
-  ]);
+  python3: { file: "python_project.py", command: ["python3", "-I", "-B"] },
+  javascript: { file: "javascript_project.js", command: ["node"] },
+};
+
+export function projectSandboxConfig(language: ProjectLanguage) {
+  const { file, command } = HARNESSES[language];
+  return buildContainerConfig(LANGUAGE_IMAGES[language], [...command, `${HARNESS_DIR}/${file}`, `${HARNESS_DIR}/run.json`]);
 }
 
 /** Tar entries relative to PARENT. Directories are listed so they are root-owned, mode 0755. */
 export function projectArchive(request: ProjectRunRequest): Array<{ name: string; content: string }> {
+  const harness = HARNESSES[request.language].file;
   const files = projectFilesInOrder(request).map((f) => ({ name: `project/${f.path}`, content: f.content }));
   const dirs = new Set<string>(["project/", "harness/"]);
   for (const { name } of files) {
@@ -39,7 +45,7 @@ export function projectArchive(request: ProjectRunRequest): Array<{ name: string
   return [
     ...[...dirs].sort().map((name) => ({ name, content: "" })),
     ...files,
-    { name: "harness/python_project.py", content: loadHarnessFile("python_project.py") },
+    { name: `harness/${harness}`, content: loadHarnessFile(harness) },
     {
       name: "harness/run.json",
       content: JSON.stringify({ root: ROOT, tests: request.tests, detail: request.detail, testTimeoutS: TEST_TIMEOUT_S }),
@@ -50,7 +56,7 @@ export function projectArchive(request: ProjectRunRequest): Array<{ name: string
 /** One sandbox for the whole project. The request must have passed validateProjectRequest. */
 export async function runProject(request: ProjectRunRequest): Promise<ProjectRunResult> {
   const { output, timedOut } = await runSandbox(
-    projectSandboxConfig(),
+    projectSandboxConfig(request.language),
     { tar: createTarBuffer(projectArchive(request)), path: PARENT },
     PROJECT_TIMEOUT_MS,
     MAX_REPORT_BYTES

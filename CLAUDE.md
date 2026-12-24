@@ -49,8 +49,8 @@ backend/leetcode_problems.json, starter_templates.json, problem_hints.json, prob
 backend/reference_solutions/ # <slug>/solution.{py,c,cpp,java,js,go,rs}, run by scripts/verify_problems.py;
 #                              the .py ones are also the runtime oracle for custom test cases
 backend/ai_round_projects/   # <slug>/: multi-file projects as data (starter, tests, hidden_tests, reference,
-#                              flaws, project.json), run by services/ai-round-projects.ts (D-081);
-#                              a flaw's `raisedBy` words stop it being served (D-082)
+#                              flaws, project.json, play.json), run by services/ai-round-projects.ts (D-081);
+#                              a flaw's `raisedBy` words stop it being served (D-082). Adding one: docs/ai-round-projects.md
 scripts/problemgen/          # problem specs + independent oracles that generate the data files
 scripts/problemgen/curation.py # company tags for all 150 problems; overrides the generators (D-044)
 
@@ -217,8 +217,12 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - `finishedParts` comes from running the visible tests. Record a served flaw in `onFlawServed`, which runs
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
+- `ASSISTANT_MODEL` (Haiku) answers messages without planted code; the main model writes the words around planted code,
+  released at the pace of whichever model would answer an ordinary question now (`at_the_pace_of`: start, speed, piece size), or a
+  quick reply would give it away (D-086). After changing a model, measure its pace and update `PACES`.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
-  recordings.
+  recordings and pins the prompts by hash. `REMINDER_TO_TRACE` only goes with messages that carry no planted code, so
+  changing it leaves those recordings valid. Requests carry `language`; JavaScript's rules are an addition to Python's.
 
 **AI-assisted coding round (D-083)**
 - The server owns the clock, part, files, chat, served flaws and which parts work. Never accept any of
@@ -231,7 +235,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   flaw: its own lines must have been in a saved version. Every flaw needs a line that neither the starter
   nor the part's reference has (a test checks each).
 - The grader is two calls that can't see each other's material. It gets the diff without the words in
-  comments and strings (`withoutProse`), and it labels chat messages with quotes that code checks; code
+  comments and strings (`services/without-prose.ts`: a scanner for Python, the `acorn` parser for JavaScript; a file it can't read is withheld whole.
+  Never go back to guessing what a "/" means), and it labels chat messages with quotes that code checks; code
   turns labels into points. Don't go back to asking for an overall communication score.
 - Scoring is a claimed job in two stored steps (code, then model), resumed by the sweep. Anything new in it
   must be safe to run twice.
@@ -332,7 +337,11 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   project's code can read them there), and a hidden run returns only name and pass/fail; keep both.
   User code shares a process with the tests, so never call a hidden pass tamper-proof.
 - A project's `project.json` lists every test; a planted flaw must pass all visible tests and fail
-  exactly its `detector`. After any change to a project, run `verify_multi_file_runner.ts --content`.
+  exactly its `detector`, and its `rule` must be quoted from a file the candidate has. After any change to a project, run
+  `verify_ai_round_projects.ts <slug>` (D-085). Never tell Advait a project's bug or flaws: he plays them.
+- **JavaScript projects (D-085):** `harnesses/javascript_project.js` runs the tests in a child process and keeps the clock in the
+  parent, because a loop can't be interrupted from its own thread. The parent must never load project code. A child's
+  report starts with a newline, or code writing to that pipe loses it. Test ids are `tests/x.test.js > group > name`.
 - Harness files (`src/harnesses/*.py|.js`) aren't compiled by tsc; `Dockerfile.prod` copies them
   into `dist/harnesses`, and the smoke test generates every language's harness in the image.
 - The dev code-runner's file watcher can stop reloading on the bind mount. Before a live
@@ -382,10 +391,12 @@ bash scripts/ci/check_api_contract.sh # generated API types match their specs
 python scripts/load_test_run_queue.py --requests 20 --cap 4   # Phase 3: the run cap holds (D-063)
 python scripts/load_test_run_queue.py --requests 20 --cap 4 --custom  # ...with two sandboxes per job (D-069)
 python scripts/load_test_run_queue.py --requests 16 --cap 4 --projects 12  # ...with multi-file projects mixed in (D-081)
-cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # multi-file projects: content, hostile code, hidden tests (D-081); --content or --hostile for half; no model calls
+cd backend && npx ts-node scripts/verify_ai_round_projects.ts  # every coding-round project: tests, flaws, speed margins, scripted candidates (D-085); [slug...] for some, --content without rounds; ~10 min, no model calls
+cd backend && npx ts-node scripts/solve_ai_round_projects.ts  # can a model solve each part from what a candidate sees? ~$0.03 a project; [slug...] --part --show --budget
+cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # hostile code and hidden tests in Python and JavaScript projects (D-081, D-085); --only javascript; no model calls
 cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word (D-082); 7 model calls
 cd backend && npx ts-node scripts/verify_ai_coding_round.ts  # the coding round live, own backends + scratch DB (D-083); no model calls; stops and restarts code-runner, redis, postgres; --only <section>
-cd backend && npx ts-node scripts/verify_ai_coding_round_scoring.ts --play  # its score with the real models: order, repeat gradings, attacks; prints its estimate, --budget
+cd backend && npx ts-node scripts/verify_ai_coding_round_scoring.ts --play  # its score with the real models: order, repeat gradings, attacks; prints its estimate, --budget, --project <slug>, --times
 docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini-3.1-flash-lite.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests

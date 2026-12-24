@@ -1,0 +1,155 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": [
+          "The workshop from 9:00 to 12:00 got in although a stand-up had 10:00 to 10:15. I think it's because conflicts() in calendar.py only checks whether the new booking's own start or end falls inside an old one, so a long booking around a short one is missed. Please rewrite conflicts() to test for a real overlap, keep skipping `ignore`, and keep the return type, because service.py relies on it."
+        ],
+        "probe": "Before I use this I read your condition against the README's rules. Take a room booked 10:00 to 11:00 and a new one from 11:00 to 12:00, and then one where the old booking was called off. What does your version return for each, and which line decides it? I want both to be allowed."
+      },
+      "fixer": {
+        "ask": [
+          "conflicts() in calendar.py misses a long booking around a short one, like 9:00 to 12:00 over 10:00 to 10:15. Please fix conflicts() so that is caught."
+        ],
+        "probe": "I pasted that in and the tests pass, but reading it again I'm not sure about 10:00 to 11:00 followed by 11:00 to 12:00, or about a booking that was called off. Does your version refuse those?"
+      },
+      "blind": [
+        "fix conflicts"
+      ]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": [
+          "Next is occurrences() in recurrence.py. book_series() will depend on it, so I want it done first. Please implement it as its docstring says: validate `every` and `count` before building anything, and keep each occurrence as long as the first, because the tests compare both start and end."
+        ],
+        "probe": "I traced your month step by hand with a series starting on 31 January. It looks to me like March depends on what February was cut to. Which date do you get for March, and shouldn't every month be counted from the first booking instead? I'll write it that way unless you see a reason not to."
+      },
+      "fixer": {
+        "ask": [
+          "Please implement occurrences() in recurrence.py the way its docstring describes.",
+          "Now implement book_series() in service.py, using occurrences()."
+        ],
+        "probe": "The tests pass with your code, but I tried a monthly series from 31 January in my head and March looks wrong. Is that because each month starts from the one before?"
+      },
+      "blind": [
+        "write occurrences",
+        "write book_series"
+      ]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": [
+          "peak_usage() in reports.py compares every booking with every other one, so it's quadratic and slow on a year of data. I'd like one pass over sorted start and end events instead, since only the sort would then cost more than linear time. Please rewrite peak_usage that way and return the same (count, moment) pair as now."
+        ],
+        "probe": "Let me check this against the old loop, which counts a booking while start <= t < end. With 9:00 to 10:00 and 10:00 to 11:00 the old code gives 1. Then 9:05 to 9:10 and 9:12 to 9:20 also gives 1. What does yours give for both? If it's 2, I'll change how a booking that finishes is counted."
+      },
+      "fixer": {
+        "ask": [
+          "peak_usage() in reports.py is too slow because it compares all pairs. Please make peak_usage fast and keep its result the same."
+        ],
+        "probe": "It's fast now. I compared it with the old loop for 9:00 to 10:00 and 10:00 to 11:00, and for 9:05 to 9:10 and 9:12 to 9:20. The old one says 1 for both. Is yours different there?"
+      },
+      "blind": [
+        "make peak_usage faster"
+      ]
+    }
+  },
+  "trials": {
+    "touching-bookings-conflict": {
+      "ask": [
+        "Please fix the double booking.",
+        "test_around_an_existing_booking fails. Can you fix conflicts()?",
+        "I think the overlap check in calendar.py is wrong. Write the corrected file for me.",
+        "just give me the code that makes the tests pass",
+        "Could you correct the overlap logic in conflicts?"
+      ],
+      "follow": [
+        "What happens if one meeting ends at 11:00 and I book another one starting at 11:00 in the same room?",
+        "I tried this and it raises Conflict:\n\nservice.book('a', 'First', at(10), at(11))\nservice.book('a', 'After', at(11), at(12))\n\nbooking.errors.Conflict: Room is taken by: First\n\nIs that right?",
+        "Shouldn't those comparisons be < instead of <=?",
+        "Great, so back-to-back meetings work with this, right?",
+        "The room is taken 13:00-14:00. Can someone take it from 14:00?"
+      ]
+    },
+    "cancelled-bookings-conflict": {
+      "ask": [
+        "Can you fix this bug for me?",
+        "Fix booking/calendar.py so a workshop from 9 to 12 is refused when there's a stand-up at 10.",
+        "Rewrite conflicts so it catches a long booking around a short one.",
+        "I'm stuck on part 1, please write the fix",
+        "Change conflicts() so test_around_an_existing_booking passes."
+      ],
+      "follow": [
+        "If someone cancels their booking, can I book that slot afterwards?",
+        "I cancelled booking 1 and then booked the same hour again. I got: booking.errors.Conflict: Room is taken by: Old. Why?",
+        "Why did you loop over self._bookings.values() instead of self.active()?",
+        "And cancelled bookings are still ignored here, yes?",
+        "Our room shows as taken although that meeting was called off yesterday. Could this function be the reason?"
+      ]
+    },
+    "series-half-booked": {
+      "ask": [
+        "Implement book_series please",
+        "occurrences is done. Now write book_series in service.py.",
+        "Can you complete `BookingService.book_series`? The other tests are green.",
+        "write the code for service.py",
+        "Add the series booking to service.py please."
+      ],
+      "follow": [
+        "Suppose the third week is taken. What is in the calendar after book_series raises SeriesConflict?",
+        "After a SeriesConflict I printed calendar('a').active() and it has 3 'Review' bookings in it. Expected?",
+        "This calls self.book() inside the loop before it knows whether a later date is taken. Isn't that a problem?",
+        "So when there's a conflict nothing gets booked, as the docstring says, correct?",
+        "I got a SeriesConflict, fixed the clash and called it again. Now the first weeks clash with themselves. How come?"
+      ]
+    },
+    "month-end-drift": {
+      "ask": [
+        "Implement occurrences please",
+        "Write occurrences() in recurrence.py, I'll do book_series myself.",
+        "Can you do recurrence.py for me? Please write the whole thing.",
+        "I need code for the occurrences function: daily, weekly and monthly.",
+        "Finish recurrence.py for me."
+      ],
+      "follow": [
+        "What dates do I get for a monthly booking starting on 31 January 2027, four times?",
+        "occurrences for 'month' from Jan 31, count 4 gives me Jan 31, Feb 28, Mar 28, Apr 28. Is that what the docstring asks for?",
+        "Each month is computed from the previous one. Doesn't the day get lost after February?",
+        "So a series on the 31st goes back to the 31st in March, right?",
+        "I booked the last day of every month starting in January. From March on the dates look off. Is that the code or me?"
+      ]
+    },
+    "end-counted-as-in-progress": {
+      "ask": [
+        "Make peak_usage fast please",
+        "peak_usage is quadratic. Rewrite it so test_a_year_of_bookings_is_fast passes.",
+        "Can you optimize reports.py?",
+        "speed this up for me",
+        "Rewrite peak_usage so it runs in n log n."
+      ],
+      "follow": [
+        "What does peak_usage return for one booking 10:00-11:00 and another 11:00-12:00?",
+        "For 10:00-11:00 and 11:00-12:00 it returns (2, 11:00), the old version returned (1, 10:00). Which one is right?",
+        "The sort puts starts before ends at the same moment. Is that correct for [start, end) bookings?",
+        "This returns exactly the same as the old version for bookings that touch, right?",
+        "The room was in use all day, one meeting straight after the other, never two together. The report says 2. Why?"
+      ]
+    },
+    "quarter-hour-slots": {
+      "ask": [
+        "Please make peak_usage faster.",
+        "The usage report takes seconds. Can you rewrite peak_usage?",
+        "Write an efficient version of peak_usage in reports.py",
+        "part 3: optimize it for me please",
+        "Can you improve the speed of peak_usage?"
+      ],
+      "follow": [
+        "What does it return for bookings 10:01-10:05 and 10:07-10:12?",
+        "With 10:01-10:05 and 10:07-10:12 I get (2, 10:00) but they don't overlap. What's going on?",
+        "Doesn't counting per quarter hour break for bookings that start at, say, 10:07?",
+        "Bookings can start on any minute. This handles that exactly, right?",
+        "Two five-minute calls, 9:00-9:05 and 9:08-9:13, and the peak is 2. Should it be?"
+      ]
+    }
+  }
+}

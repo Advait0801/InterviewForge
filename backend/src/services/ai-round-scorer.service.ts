@@ -143,7 +143,7 @@ async function gradeRound(round: RoundRow, project: RoundProject, facts: CodeFac
   const { quality, communication } = await gradeCodingRound(request, AbortSignal.timeout(GRADE_TIMEOUT_MS));
   return {
     quality: quality ?? null,
-    communication: needsGrades(facts).communication ? communicationGrades(communication ?? null, messages) : null,
+    communication: needsGrades(facts).communication ? communicationGrades(communication ?? null, messages, project.language) : null,
   };
 }
 
@@ -161,6 +161,7 @@ export function gradeRequest(
   facts: CodeFacts
 ): Parameters<typeof gradeCodingRound>[0] {
   return {
+    language: project.language,
     project_title: project.title,
     parts: project.parts.filter((p) => reached.includes(p.id)).map(({ title, brief }) => ({ title, brief })),
     diff: needsGrades(facts).quality ? unifiedDiff(project, edits, MAX_GRADE_DIFF_CHARS) : "",

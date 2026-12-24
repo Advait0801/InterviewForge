@@ -105,6 +105,7 @@ def _no_provider(monkeypatch):
     monkeypatch.setattr(config, "OPENROUTER_BASE_URL", "http://127.0.0.1:9/api/v1")
     monkeypatch.setattr(config, "LLM_MODEL", "main/model")
     monkeypatch.setattr(config, "LLM_FALLBACK_MODEL", "fallback/model")
+    monkeypatch.setattr(config, "ASSISTANT_MODEL", "assistant/model")
     monkeypatch.setattr(chains, "_cooldowns", {})
     monkeypatch.setattr("app.llm.openrouter.RECONNECT_SECONDS", (0, 0))
 

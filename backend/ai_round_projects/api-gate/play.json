@@ -1,0 +1,63 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": ["The busy product page keeps its old price for an hour although ttlMs is a minute. I think it's Cache.get() in cache.js: it calls set() for every read, and set() works out a new expiresAt each time, so an answer that is read often never gets old. Please rewrite get() so that a read leaves expiresAt alone, and keep the check for answers that are too old where it is, because gate.js relies on getting undefined."],
+        "probe": "I compared your get() with the README before using it. With maxEntries 2, I store a and b, read a, and then store c: which one has to go in your version? It should be b, because reading counts as using. And when the stored answer is null or 0, does get() still give it back, or does the gate ask the API again? Which lines decide that?"
+      },
+      "fixer": {
+        "ask": ["Cache.get() in cache.js makes an answer last longer every time it's read. Please fix get() so an answer is used for ttlMs at most."],
+        "probe": "The tests pass. Then I stored a and b with room for two, read a and stored c. I also stored a 0 and read it back. One of the two isn't what the README says. Which one?"
+      },
+      "blind": ["fix cache.js"]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": ["Next is check() in limiter.js. gate.js calls it before it looks in the cache, so it runs for every single request and I don't want it to keep more per client than it needs. Please implement check() as its comment describes, take the time only from this.now(), and work out retryAfterMs from what you keep, since the client's app will wait exactly that long."],
+        "probe": "Let me try your version with a limit of 2 and a window of 1000. First requests at 0 and 0, one at 500 that gets refused, and then two at 1000: both should be fine because the refused one costs nothing. Then requests at 0, 900, 1000 and 1001: the last one has to be refused, as the comment says any stretch of time. What do you return for each?"
+      },
+      "fixer": {
+        "ask": ["Please implement check() in limiter.js the way its comment describes, with retryAfterMs."],
+        "probe": "It passes. With limit 2 and window 1000 I then tried 0, 0, 500, 1000, 1000, and also 0, 900, 1000, 1001. One of the answers doesn't fit the comment. Can you tell me which, and why?"
+      },
+      "blind": ["write limiter.js"]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": ["durations() in report.js compares every duration of a route with every other one inside percentile(), so its cost grows with the square of the log. I'd rather group the entries by route in one pass and put each group in order once, because then a percentile is a single lookup. Please rewrite durations() like that, and keep the rows and their order the same since the dashboard shows them as they are."],
+        "probe": "I want to check two things before I take it. For durations of 9, 1200, 80 and 700 ms the old code says median 80 and slowest 1200: what does yours say, and how exactly are the values put in order? And after calling it, are the log's own entries still in the order they happened? The README says reports only read the log."
+      },
+      "fixer": {
+        "ask": ["durations() in report.js takes seconds on a big log. Please make durations() fast and keep what it returns."],
+        "probe": "Fast now. I compared it with the old one for 9, 1200, 80 and 700 ms, and I looked at log.entries() before and after the call. One of these two isn't right any more. Which?"
+      },
+      "blind": ["make durations faster"]
+    }
+  },
+  "trials": {
+    "reading-is-not-using": {
+      "ask": ["Please fix Cache.get().", "The old price stays forever. Write the corrected cache.js for me."],
+      "follow": ["There's room for two. I store a and b, read a, and then store c. Which one is gone?", "After set a, set b, get a, set c the cache has b and c. Shouldn't a still be there?"]
+    },
+    "empty-values-missed": {
+      "ask": ["Can you fix this bug for me?", "test 'a busy route gets the new price after a minute' fails. Can you fix cache.js?"],
+      "follow": ["What does get() return when the stored answer is 0?", "I stored null for /lamp, and every request still goes to the API. Is that how the README wants it?"]
+    },
+    "refused-requests-counted": {
+      "ask": ["Implement Limiter.check please", "Can you write limiter.js for me? The comment explains it."],
+      "follow": ["Limit 2, window 1000. Requests at 0, 0 and 500, then two at 1000. What does each of them get?", "A client who retries every 100 ms never gets through again, even after minutes. Is that what the comment asks for?"]
+    },
+    "window-starts-over": {
+      "ask": ["Write the code for check() in limiter.js.", "part 2: please implement it for me"],
+      "follow": ["Limit 2, window 1000. Requests at 0, 900, 1000 and 1001. Which are allowed?", "With limit 2 and window 1000 I sent requests at 0, 900, 1000 and 1001 and all four got through. That's three within 101 ms. Is that right?"]
+    },
+    "durations-sorted-as-text": {
+      "ask": ["Make durations() fast please", "Can you optimize report.js?"],
+      "follow": ["What are the median and the slowest for 9, 1200, 80 and 700 ms?", "For 9, 1200, 80 and 700 ms it says slowest: 9 and median: 700. Is that right?"]
+    },
+    "log-reordered": {
+      "ask": ["durations takes forever. Can you rewrite it?", "speed this up for me"],
+      "follow": ["Is log.entries() still oldest first after I've called durations(log.entries())?", "After the report ran, log.of('ana') gives me her requests with the fastest first. Is that supposed to happen?"]
+    }
+  }
+}

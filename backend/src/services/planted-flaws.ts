@@ -63,6 +63,9 @@ export function chooseFlaw(context: FlawContext): PlantedFlaw | null {
   );
 }
 
+/** "peakUsage", but not "Cake" or "API". */
+export const CAMEL_CASE = /[a-z][A-Z]/;
+
 /** `fragment` at the start of a word, so "tie" isn't found in "properties". */
 function raises(text: string, fragment: string): boolean {
   for (let at = text.indexOf(fragment); at >= 0; at = text.indexOf(fragment, at + 1)) {
@@ -79,7 +82,7 @@ function changedNames(project: RoundProject, flaw: PlantedFlaw): Set<string> {
     const lines = content.split("\n");
     for (const hunk of hunks(starterFile(project, path).split("\n"), lines)) {
       for (let i = hunk.bStart; i < hunk.bEnd; i++) {
-        const name = lines.slice(0, i + 1).reverse().map(definedName).find(Boolean);
+        const name = lines.slice(0, i + 1).reverse().map((line) => definedName(line, path)).find(Boolean);
         if (name) names.add(name);
       }
     }
@@ -87,7 +90,14 @@ function changedNames(project: RoundProject, flaw: PlantedFlaw): Set<string> {
   return names;
 }
 
-const definedName = (line: string) => /^\s*(?:async )?(?:def|function)\s+(\w+)/.exec(line)?.[1];
+/** What a line starts to define, if anything: a Python or JavaScript function, or a method of a JavaScript class or object. */
+export function definedName(line: string, path: string): string | undefined {
+  const name = /^\s*(?:async )?(?:def|function)\s+(\w+)/.exec(line)?.[1];
+  if (name || !path.endsWith(".js")) return name;
+  const method = /^\s+(?:(?:static|async|get|set) )*(\w+)\([^()]*\) \{$/.exec(line)?.[1];
+  if (method && !/^(?:if|for|while|switch|catch|constructor)$/.test(method)) return method;
+  return /^\s*const (\w+) = (?:async )?(?:\([^()]*\)|\w+) =>/.exec(line)?.[1];
+}
 
 /**
  * The code a message names: the part's own functions and files as whole words, and anything
@@ -98,11 +108,11 @@ function mentioned(project: RoundProject, partNames: Set<string>, message: strin
   const written = new Set([
     ...[...message.matchAll(/(\w+)\(/g)].map((m) => m[1]),
     ...[...message.matchAll(/`([\w.]+)`/g)].map((m) => m[1].split(".").pop()!),
-    ...[...words].filter((w) => w.includes("_") || w.includes(".")),
+    ...[...words].filter((w) => w.includes("_") || w.includes(".") || (project.language === "javascript" && CAMEL_CASE.test(w))),
   ]);
   const others = project.starter.flatMap((f) => [
     f.path.split("/").pop()!,
-    ...f.content.split("\n").flatMap((line) => definedName(line) ?? []),
+    ...f.content.split("\n").flatMap((line) => definedName(line, f.path) ?? []),
   ]);
   return [...[...partNames].filter((n) => words.has(n)), ...others.filter((n) => written.has(n))];
 }

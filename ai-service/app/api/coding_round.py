@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.schemas import CodingRoundGrades, documented
 from app.api.streaming import llm_error
+from app.interview.coding_assistant import Language
 from app.interview.coding_round import Message, UnusableGrades, chat_prompt, from_candidate, quality_prompt, read_communication, read_quality
 from app.llm.chains import coding_round_chat_chain, coding_round_quality_chain, invoke_with_fallback
 
@@ -23,6 +24,7 @@ class RoundPart(BaseModel):
 
 
 class CodingRoundGradeRequest(BaseModel):
+    language: Language = Field(default="python3", description="The project's language.")
     project_title: str = Field(..., max_length=200)
     parts: List[RoundPart] = Field(..., min_length=1, max_length=10)
     diff: str = Field(..., max_length=MAX_DIFF_CHARS, description="The final change as a unified diff; blank skips the quality grades.")
@@ -43,10 +45,10 @@ async def grade(req: CodingRoundGradeRequest):
     parts = [(p.title, p.brief) for p in req.parts]
 
     async def grade_change():
-        return read_quality(await invoke_with_fallback(coding_round_quality_chain, quality_prompt(req.project_title, parts, req.diff)))
+        return read_quality(await invoke_with_fallback(coding_round_quality_chain, quality_prompt(req.project_title, parts, req.diff, req.language)))
 
     async def grade_chat():
-        return read_communication(await invoke_with_fallback(coding_round_chat_chain, chat_prompt(req.project_title, parts, req.chat)), req.chat)
+        return read_communication(await invoke_with_fallback(coding_round_chat_chain, chat_prompt(req.project_title, parts, req.chat, req.language)), req.chat)
 
     async def nothing():
         return None
