@@ -523,6 +523,16 @@
             "title": "History",
             "type": "array"
           },
+          "language": {
+            "default": "python3",
+            "description": "The project's language.",
+            "enum": [
+              "python3",
+              "javascript"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
           "message": {
             "maxLength": 8000,
             "minLength": 1,
@@ -622,6 +632,16 @@
             "description": "The final change as a unified diff; blank skips the quality grades.",
             "maxLength": 41000,
             "title": "Diff",
+            "type": "string"
+          },
+          "language": {
+            "default": "python3",
+            "description": "The project's language.",
+            "enum": [
+              "python3",
+              "javascript"
+            ],
+            "title": "Language",
             "type": "string"
           },
           "parts": {

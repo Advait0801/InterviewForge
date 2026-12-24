@@ -1,4 +1,5 @@
 """Grading a finished coding round (D-083). No model is called: `invoke_with_fallback` is replaced."""
+import hashlib
 import json
 
 import pytest
@@ -215,3 +216,17 @@ def test_the_rubric_gives_nothing_away():
     text = (coding_round.QUALITY_RULES + coding_round.CHAT_RULES).lower()
     for word in ("hidden", "planted", "flaw", "detector", "on purpose", "points"):
         assert word not in text
+
+
+def test_a_python_projects_prompts_are_the_ones_that_were_measured():
+    """D-083 and D-084 measured the grader on these words. After a change on purpose, measure it again."""
+    digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
+    assert digest(quality_prompt("P", [], "+x")["system"]) == "562587a605dc4880"
+    assert digest(chat_prompt("P", [], [])["system"]) == "1b9dfd2a0811c340"
+
+
+def test_a_javascript_project_is_called_one_in_both_calls(client, model):
+    calls = model(answer())
+    client.post(PATH, json={**REQUEST, "language": "javascript"})
+    assert all("a small JavaScript project" in payload["system"] and "Python" not in payload["system"] for _, payload in calls) and len(calls) == 2
+    assert client.post(PATH, json={**REQUEST, "language": "ruby"}).status_code == 422

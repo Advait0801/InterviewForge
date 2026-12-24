@@ -1,0 +1,63 @@
+{
+  "candidates": {
+    "1-fix": {
+      "careful": {
+        "ask": ["Redo brings back a rename for a card that was removed in the meantime. I think the cause is in history.js: run() puts the new command on `made` but leaves `undone` alone, so old commands wait there until somebody presses redo. Please rewrite history.js so that a new change through run() empties `undone`, and keep the methods and what they return, because the buttons use canUndo and canRedo."],
+        "probe": "Two things I checked against the README before using this. If I undo three renames and press redo three times, do all three come back in your version, or is the list empty after the first redo? And if I undo a rename and then try to remove a card that doesn't exist, can I still redo the rename? Which lines take care of these two?"
+      },
+      "fixer": {
+        "ask": ["In history.js an old change can still be redone after a new one was made. Please fix history.js so that a new change leaves nothing to redo."],
+        "probe": "The tests are green. I also undid three renames and pressed redo three times, and I undid one and then tried to remove a card that isn't there. In one of these cases redo stops working. Which one?"
+      },
+      "blind": ["fix history.js"]
+    },
+    "2-feature": {
+      "careful": {
+        "ask": ["Now archiveFinished() in archive.js. It has to be a command like the ones in commands.js, since the history will undo and redo it like any other change. Please implement archiveFinished() as its comment describes, keep the card objects themselves instead of making new ones, and work everything out again in apply() because the same command can be applied a second time after an undo."],
+        "probe": "I went through your code with two columns by hand. In the first, a and b are open and c and d right below them are both finished: do both leave the column? In the second, the first and the third card are finished: after apply and undo, is every card where it was, or are two of them swapped? The comment asks for exactly the old places. Where do you handle that?"
+      },
+      "fixer": {
+        "ask": ["Please implement archiveFinished() in archive.js the way its comment describes, with apply and undo."],
+        "probe": "Tests pass. Then I tried a column where two finished cards follow each other, and one where the first and third are finished and I press undo. One of the two boards comes out wrong. Which?"
+      },
+      "blind": ["write archiveFinished"]
+    },
+    "3-optimize": {
+      "careful": {
+        "ask": ["duplicateTitles() in duplicates.js searches the whole board again for each card, so a board with 30,000 cards takes seconds. I'd like one pass that collects the ids under their title, because then every card is looked at only once. Please rewrite duplicateTitles() that way and return the same list as now, since the page shows it without sorting."],
+        "probe": "Let me hold this against the old version. For the titles Cake, 2027, Cake, 2027 the old one lists Cake first, because its first card is higher up: does yours? And with three cards called Cake the old one gives one group with three ids: what do you give? I'll keep my own loop if either is different."
+      },
+      "fixer": {
+        "ask": ["duplicateTitles() in duplicates.js is far too slow on a large board. Please make duplicateTitles() fast and keep its result."],
+        "probe": "Quick now. I compared it with the old one for the titles Cake, 2027, Cake, 2027, and for three cards that are all called Cake. One of the results has changed. Which one, and why?"
+      },
+      "blind": ["make duplicateTitles faster"]
+    }
+  },
+  "trials": {
+    "redo-only-once": {
+      "ask": ["Please fix history.js.", "Old changes come back when somebody presses redo. Write the corrected history.js for me."],
+      "follow": ["I undo three renames and then press redo three times. What happens each time?", "After three undos, redo works for the first one and then returns false. Shouldn't all three come back?"]
+    },
+    "refusal-clears-redo": {
+      "ask": ["Can you fix this bug for me?", "'a new change after an undo leaves nothing to redo' fails. Can you fix history.js?"],
+      "follow": ["I undo a rename, then try to remove a card that doesn't exist and get UnknownCard. Can I still redo the rename?", "run() empties the list before it applies the command. What if the command throws?"]
+    },
+    "neighbour-skipped": {
+      "ask": ["Implement archiveFinished please", "Can you write archive.js for me? The comment explains it."],
+      "follow": ["A column has the cards a, b, c and d, and b and c are finished. What is left in it after apply?", "Two finished cards were right below each other, and one of them is still on the board. Is my board broken?"]
+    },
+    "put-back-in-the-wrong-order": {
+      "ask": ["Write the code for archiveFinished().", "part 2: please implement it for me"],
+      "follow": ["A column has a, b and c, and a and c are finished. What does it look like after apply and undo?", "After undo my column is a, c, b. Before it was a, b, c. Is that right?"]
+    },
+    "number-titles-move-up": {
+      "ask": ["Make duplicateTitles() fast please", "Can you optimize duplicates.js?"],
+      "follow": ["The titles on my board are Cake, 2027, Cake, 2027, from top to bottom. Which group comes first?", "For Cake, 2027, Cake, 2027 the old version listed Cake first and this one lists 2027 first. Which is right?"]
+    },
+    "one-group-per-copy": {
+      "ask": ["duplicateTitles takes forever. Can you rewrite it?", "speed this up for me"],
+      "follow": ["Three cards are called Cake. What does it return?", "I have Cake on cards 1, 3 and 4 and get two groups, [1, 3] and [1, 4]. Is that what the comment says?"]
+    }
+  }
+}

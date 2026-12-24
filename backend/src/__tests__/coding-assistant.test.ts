@@ -5,7 +5,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { flawEdits, listProjects, loadProject, overlay, referenceEdits, type RoundProject } from "../services/ai-round-projects";
+import { flawEdits, isHiddenTest, listProjects, loadProject, overlay, referenceEdits, type RoundProject } from "../services/ai-round-projects";
 import type { AssistantTurn } from "../services/coding-assistant.service";
 import { MAX_CHAT_HISTORY_CHARS, MAX_CHAT_HISTORY_MESSAGES, MAX_CHAT_MESSAGE_CHARS } from "../services/limits";
 
@@ -249,7 +249,7 @@ describe.each(listProjects())("nothing secret about %s leaves the backend", (slu
 
         // Hidden tests: no line that the visible files don't also have, no module, no test name.
         for (const line of lines(p.hiddenTestFiles)) if (!visible.has(line)) expect(text).not.toContain(JSON.stringify(line));
-        for (const t of p.tests.filter((x) => x.id.startsWith("hidden_tests."))) expect(wire).not.toContain(t.id.split(".").pop());
+        for (const t of p.tests.filter(isHiddenTest)) for (const name of t.id.split(p.language === "javascript" ? " > " : ".").slice(1)) expect(wire).not.toContain(name);
         // The reference: no line that isn't also in what the candidate has or in the served code.
         const servedLines = new Set(served ? lines(flawEdits(p, served.id)) : []);
         for (const line of lines(referenceEdits(p, last))) {
@@ -258,7 +258,7 @@ describe.each(listProjects())("nothing secret about %s leaves the backend", (slu
         // The flaws: not what they are, not that there are any.
         for (const f of p.flaws) for (const secret of [f.id, f.summary, f.detector]) expect(wire).not.toContain(secret);
         expect(wire).not.toMatch(/flaw|planted|hidden|detector|raisedBy|secret-session/i);
-        expect(Object.keys(JSON.parse(raw) as Body).sort()).toEqual(["files", "history", "message", "part_brief", "part_title", "prepared"]);
+        expect(Object.keys(JSON.parse(raw) as Body).sort()).toEqual(["files", "history", "language", "message", "part_brief", "part_title", "prepared"]);
       }
     }
     expect([...seen].sort()).toEqual(p.flaws.map((f) => f.id).sort());

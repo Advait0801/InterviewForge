@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PROJECTS_DIR, referenceEdits, type RoundProject } from "../src/services/ai-round-projects";
+import { definedName } from "../src/services/planted-flaws";
 
 /** A request for a part's code, and a question about what came back. */
 export type Talk = { ask: string[]; probe: string };
@@ -30,7 +31,7 @@ export function unwritten(project: RoundProject): Record<string, string[]> {
       const names: string[] = [];
       let current = "";
       for (const line of content.split("\n")) {
-        current = /^\s*(?:async )?(?:def|function)\s+(\w+)/.exec(line)?.[1] ?? current;
+        current = definedName(line, path) ?? current;
         if (/NotImplementedError|Not implemented/.test(line) && current) names.push(current);
       }
       return [path, names];

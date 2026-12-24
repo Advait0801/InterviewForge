@@ -762,6 +762,13 @@ export interface components {
              * @default []
              */
             history?: components["schemas"]["ChatTurn"][];
+            /**
+             * Language
+             * @description The project's language.
+             * @default python3
+             * @enum {string}
+             */
+            language?: "python3" | "javascript";
             /** Message */
             message: string;
             /** Part Brief */
@@ -802,6 +809,13 @@ export interface components {
              * @description The final change as a unified diff; blank skips the quality grades.
              */
             diff: string;
+            /**
+             * Language
+             * @description The project's language.
+             * @default python3
+             * @enum {string}
+             */
+            language?: "python3" | "javascript";
             /** Parts */
             parts: components["schemas"]["RoundPart"][];
             /** Project Title */

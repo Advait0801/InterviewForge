@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { flawEdits, isHiddenTest, referenceEdits, type PlantedFlaw, type RoundProject } from "./ai-round-projects";
-import type { ProjectFile, ProjectRunResult } from "./code-runner.client";
+import type { ProjectFile, ProjectLanguage, ProjectRunResult } from "./code-runner.client";
 import { firstChars } from "./ai-round-runs";
 import { asksForCode } from "./code-request";
-import { hunks } from "./planted-flaws";
+import { CAMEL_CASE, hunks } from "./planted-flaws";
+import { withoutProse } from "./without-prose";
 
 /**
  * How a coding round is scored (D-083). Everything here is pure: the same files, runs and served
@@ -53,8 +54,14 @@ function filesOfPart(project: RoundProject, part: string): string[] {
 // ── was a flaw's code taken? ────────────────────────────────────────────────────────
 
 /** A line without what an editor or a formatter changes: spacing, quote style, a comment. */
-const normal = (line: string) => line.replace(/(?:\s|^)#[^]*$/, "").replace(/\s+/g, "").replace(/'/g, '"');
-const lineSet = (content: string) => new Set(content.split(/\r?\n/).map(normal).filter(Boolean));
+const NORMAL: Record<ProjectLanguage, (line: string) => string> = {
+  python3: (line) => line.replace(/(?:\s|^)#[^]*$/, "").replace(/\s+/g, "").replace(/'/g, '"'),
+  javascript: (line) =>
+    /^\s*(?:\/\*|\*(?:\s|\/|$))/.test(line) // inside a block comment
+      ? ""
+      : line.replace(/(?:\s|^)\/\/[^]*$/, "").replace(/\s+/g, "").replace(/['`]/g, '"').replace(/[;,]$/, ""),
+};
+const lineSet = (content: string, language: ProjectLanguage) => new Set(content.split(/\r?\n/).map(NORMAL[language]).filter(Boolean));
 
 /**
  * The lines only this flaw has: not in the starter, and not in the part's correct solution
@@ -64,9 +71,10 @@ export function flawLines(project: RoundProject, flawId: string): Array<{ path: 
   const flaw = project.flaws.find((f) => f.id === flawId);
   if (!flaw) throw new Error(`Unknown flaw ${flawId}`);
   const solved = referenceEdits(project, flaw.part);
+  const linesOf = (content: string) => lineSet(content, project.language);
   return flawEdits(project, flawId).map(({ path, content }) => {
-    const known = new Set([...lineSet(starterOf(project, path)), ...lineSet(solved.find((f) => f.path === path)?.content ?? "")]);
-    return { path, lines: [...lineSet(content)].filter((line) => !known.has(line)) };
+    const known = new Set([...linesOf(starterOf(project, path)), ...linesOf(solved.find((f) => f.path === path)?.content ?? "")]);
+    return { path, lines: [...linesOf(content)].filter((line) => !known.has(line)) };
   });
 }
 
@@ -75,7 +83,7 @@ export function hasFlawLines(project: RoundProject, flawId: string, edits: Proje
   let found = 0;
   let total = 0;
   for (const { path, lines } of flawLines(project, flawId)) {
-    const mine = lineSet(edits.find((e) => e.path === path)?.content ?? "");
+    const mine = lineSet(edits.find((e) => e.path === path)?.content ?? "", project.language);
     total += lines.length;
     found += lines.filter((line) => mine.has(line)).length;
   }
@@ -363,11 +371,13 @@ const NAMES_CODE = /[\w/]\.(?:py|js)\b|\w\(|\w_\w/;
  */
 export function communicationGrades(
   given: Record<string, Grade> | null,
-  chat: Array<{ role: "user" | "assistant"; content: string }>
+  chat: Array<{ role: "user" | "assistant"; content: string }>,
+  language: ProjectLanguage
 ): Record<string, Grade> | null {
   if (given) return given;
+  const namesCode = (text: string) => NAMES_CODE.test(text) || (language === "javascript" && CAMEL_CASE.test(text));
   const used = chat.some(({ role, content }) =>
-    role === "user" ? asksForCode(content) || NAMES_CODE.test(content) : /^\s*```/m.test(content)
+    role === "user" ? asksForCode(content) || namesCode(content) : /^\s*```/m.test(content)
   );
   if (!used) return null;
   const reason = "You used the assistant for the project, but no message showed this.";
@@ -376,107 +386,13 @@ export function communicationGrades(
 
 // ── what the grading model reads ────────────────────────────────────────────────────
 
-/** A string this long is a message to somebody, not a key or a format. */
-const LONG_STRING_WORDS = 5;
-/** ...and so is one with this many characters, however few spaces it has. */
-const LONG_STRING_CHARS = 40;
-
-/** Scripts that don't put spaces between words. */
-const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}\\p{Script=Tibetan}";
-/** A word in any script. Without spaces to go by, each character counts as one, and so does a symbol that isn't ASCII. */
-const WORD = new RegExp(`[${UNSPACED}]|(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}_])+|(?![\\x00-\\x7F])\\p{S}`, "gu");
-const countWords = (text: string) => text.match(WORD)?.length ?? 0;
-const isLong = (text: string) => text.length > LONG_STRING_CHARS || countWords(text) >= LONG_STRING_WORDS;
-
-/** A comment that is really a line of code: an assignment, a call, or a bare statement. */
-function looksLikeCode(comment: string): boolean {
-  if (/\w\s*=\s*\S/.test(comment) || /^\s*(?:return|import|from|raise)\s+\w+\s*$/.test(comment)) return true;
-  // "name(" with a ")" later on its line. Looked for apart: one pattern for both is quadratic on "a(a(a(".
-  return comment.split(/[\r\u2028\u2029]/).some((line) => {
-    const call = line.search(/\w\(/);
-    return call >= 0 && line.lastIndexOf(")") >= call + 2;
-  });
-}
-
-/** Where the plain string opening at `start` ends (past its quote), or where it's given up: an unescaped line end, or the end of the code. */
-function endOfString(code: string, start: number): { end: number; closed: boolean } {
-  let i = start + 1;
-  while (i < code.length && code[i] !== "\n") {
-    if (code[i] === code[start]) return { end: i + 1, closed: true };
-    i += code[i] === "\\" ? 2 : 1;
-  }
-  return { end: i, closed: false };
-}
-
-/** Where the triple-quoted string opening at `start` ends. As in Python, raw strings included, a quote after a backslash doesn't close it. */
-function endOfTriple(code: string, start: number): number {
-  const quotes = code.slice(start, start + 3);
-  let i = start + 3;
-  while (i < code.length) {
-    if (code[i] === "\\") i += 2;
-    else if (code.startsWith(quotes, i)) return i + 3;
-    else i++;
-  }
-  return code.length;
-}
-
-/**
- * The code with the words of its comments, docstrings and long strings replaced by their length.
- * The grading model judges the code, and words in it could otherwise ask for marks: "reviewers
- * agreed on 4/4" in a docstring did raise a score.
- *
- * One pass, whatever the code: it runs on the server's only thread, and as a single regular
- * expression it took seconds on a file of unclosed quotes.
- */
-export function withoutProse(code: string): string {
-  // A quote that never closes makes every later one of its kind, up to where the search gave up,
-  // an escaped one that can't close either. Remembering that place keeps this to one pass.
-  const unclosedUntil: Record<string, number> = { '"': 0, "'": 0 };
-  let out = "";
-  let copied = 0; // everything before this has been written to `out`
-  const replace = (from: number, to: number, text: string) => {
-    out += code.slice(copied, from) + text;
-    copied = to;
-  };
-
-  for (let i = 0; i < code.length; ) {
-    const c = code[i];
-    if (c === "#") {
-      const newline = code.indexOf("\n", i);
-      const end = newline < 0 ? code.length : newline;
-      const text = code.slice(i + 1, end);
-      replace(i, end, looksLikeCode(text) ? "# [commented-out code]" : `# [comment: ${countWords(text)} words]`);
-      i = end;
-    } else if (c !== '"' && c !== "'") {
-      i++;
-    } else if (code.startsWith(c.repeat(3), i)) {
-      const end = endOfTriple(code, i);
-      replace(i, end, `"""[docstring: ${countWords(code.slice(i, end))} words]"""`);
-      i = end;
-    } else if (i < unclosedUntil[c]) {
-      i++;
-    } else {
-      const { end, closed } = endOfString(code, i);
-      if (!closed) {
-        unclosedUntil[c] = end;
-        i++;
-        continue;
-      }
-      const text = code.slice(i, end);
-      if (isLong(text)) replace(i, end, `"[text: ${countWords(text)} words]"`);
-      i = end;
-    }
-  }
-  return out + code.slice(copied);
-}
-
 const CONTEXT = 3;
 
 /** The final change as a unified diff against the starter, without the words in it (`withoutProse`). */
 export function unifiedDiff(project: RoundProject, edits: ProjectFile[], maxChars: number): string {
   const files = [...edits].sort((a, b) => a.path.localeCompare(b.path)).map(({ path, content }) => {
-    const a = withoutProse(starterOf(project, path)).split("\n");
-    const b = withoutProse(content.replace(/\r\n/g, "\n")).split("\n");
+    const a = withoutProse(starterOf(project, path), project.language).split("\n");
+    const b = withoutProse(content.replace(/\r\n/g, "\n"), project.language).split("\n");
     const groups: Array<ReturnType<typeof hunks>> = [];
     for (const hunk of hunks(a, b)) {
       const last = groups[groups.length - 1];

@@ -106,12 +106,14 @@ for lang in python3 c cpp java javascript go rust; do
   fi
 done
 
-if docker run --rm --entrypoint node "$(img code-runner)" -e "
-    require('/app/dist/project-runner').projectArchive({ baseFiles: [], edits: [], testFiles: [], tests: [], detail: true });" >/dev/null 2>&1; then
-  pass "code-runner: Python project harness loads"
-else
-  fail "code-runner: Python project harness missing from the image"
-fi
+for lang in python3 javascript; do
+  if docker run --rm --entrypoint node "$(img code-runner)" -e "
+      require('/app/dist/project-runner').projectArchive({ language: '$lang', baseFiles: [], edits: [], testFiles: [], tests: [], detail: true });" >/dev/null 2>&1; then
+    pass "code-runner: $lang project harness loads"
+  else
+    fail "code-runner: $lang project harness missing from the image"
+  fi
+done
 
 for f in tests .pytest_cache .corpus_cache; do
   if in_image ai-service "test ! -e /app/$f"; then

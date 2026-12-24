@@ -5,8 +5,12 @@
  */
 export type ProjectFile = { path: string; content: string };
 
+/** Each has a harness in harnesses/ and a kind of test id. */
+export const PROJECT_LANGUAGES = ["python3", "javascript"] as const;
+export type ProjectLanguage = (typeof PROJECT_LANGUAGES)[number];
+
 export interface ProjectRunRequest {
-  language: "python3";
+  language: ProjectLanguage;
   /** The project as we wrote it. */
   baseFiles: ProjectFile[];
   /** The candidate's versions of files in `editable`. */
@@ -14,7 +18,10 @@ export interface ProjectRunRequest {
   /** The project's allowlist: the only paths an edit may use. */
   editable: string[];
   testFiles: ProjectFile[];
-  /** Dotted unittest ids, in the order to run them. The result has exactly these. */
+  /**
+   * In the order to run them; the result has exactly these. Python: dotted unittest ids.
+   * JavaScript: "tests/cache.test.js > group > name".
+   */
   tests: string[];
   /**
    * True returns each test's traceback and output. False (hidden tests) returns only a name
@@ -41,7 +48,10 @@ export const MAX_PROJECT_TESTS = 200;
 const SAFE_PATH = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/;
 /** The tar header's name field, less the archive's own prefix. */
 const MAX_PATH_CHARS = 80;
-const TEST_ID = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,}$/;
+const TEST_ID: Record<ProjectLanguage, RegExp> = {
+  python3: /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,}$/,
+  javascript: /^[A-Za-z0-9_][A-Za-z0-9_/.-]{0,80}\.test\.js(?: > [A-Za-z0-9][A-Za-z0-9 ,'-]{0,120}){1,3}$/,
+};
 
 export function isSafePath(path: unknown): path is string {
   return typeof path === "string" && path.length <= MAX_PATH_CHARS && SAFE_PATH.test(path);
@@ -54,7 +64,8 @@ const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(
 /** Why a request can't be run, or null. Everything is checked before a container exists. */
 export function validateProjectRequest(body: unknown): string | null {
   const r = (body ?? {}) as Partial<Record<keyof ProjectRunRequest, unknown>>;
-  if (r.language !== "python3") return "language must be python3";
+  const language = PROJECT_LANGUAGES.find((l) => l === r.language);
+  if (!language) return `language must be ${PROJECT_LANGUAGES.join(" or ")}`;
   if (!isFileList(r.baseFiles) || !isFileList(r.edits) || !isFileList(r.testFiles)) {
     return "baseFiles, edits and testFiles must be arrays of { path, content }";
   }
@@ -62,7 +73,7 @@ export function validateProjectRequest(body: unknown): string | null {
   if (typeof r.detail !== "boolean") return "detail must be true or false";
   if (r.tests.length === 0 || r.tests.length > MAX_PROJECT_TESTS) return `tests must have 1 to ${MAX_PROJECT_TESTS} entries`;
   if (new Set(r.tests).size !== r.tests.length) return "tests has duplicates";
-  const badTest = r.tests.find((t) => !TEST_ID.test(t));
+  const badTest = r.tests.find((t) => !TEST_ID[language].test(t) || (language === "javascript" && !isSafePath(t.split(" > ")[0])));
   if (badTest !== undefined) return `Invalid test id ${JSON.stringify(badTest)}`;
 
   const all = [...r.baseFiles, ...r.edits, ...r.testFiles];

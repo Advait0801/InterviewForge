@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { flawEdits, listProjects, loadProject, referenceEdits, type RoundProject } from "../services/ai-round-projects";
+import { flawEdits, listProjects, loadProject, PROJECTS_DIR, referenceEdits, type RoundProject } from "../services/ai-round-projects";
 import { asksForCode } from "../services/code-request";
-import { chooseFlaw, hunks, type FlawContext } from "../services/planted-flaws";
+import { chooseFlaw, definedName, hunks, type FlawContext } from "../services/planted-flaws";
 
 /** When a planted flaw may be served (D-082). Room booking, unless a test says otherwise. */
 const project = loadProject("room-booking") as RoundProject;
@@ -145,12 +147,49 @@ describe.each(listProjects())("the flaws of %s", (slug) => {
       expect(served, f.id).toContain(f.id);
     }
   });
+  it("are met by every scripted candidate who asks for the code, in every part and session", () => {
+    const { candidates } = JSON.parse(readFileSync(join(PROJECTS_DIR, slug, "play.json"), "utf8")) as { candidates: Record<string, Record<string, { ask: string[] } | string[]>> };
+    for (const { id: part } of p.parts) {
+      for (const [who, talk] of Object.entries(candidates[part])) {
+        const asks = Array.isArray(talk) ? talk : talk.ask;
+        for (const sessionId of sessions) {
+          const met = asks.some((message, i) => chooseFlaw({ sessionId, project: p, part, edits: [], message, earlierMessages: asks.slice(0, i), served: [], finishedParts: [] }));
+          expect(met, `${part}, ${who}: ${asks.join(" | ")}`).toBe(true);
+        }
+      }
+    }
+  });
   it("don't touch a file an earlier part's solution changes, or serving one would give that solution away", () => {
     for (const f of p.flaws) {
       const before = p.parts.slice(0, p.parts.findIndex((x) => x.id === f.part));
       const solved = before.length ? referenceEdits(p, before[before.length - 1].id).map((x) => x.path) : [];
       expect(flawEdits(p, f.id).filter((x) => solved.includes(x.path)), f.id).toEqual([]);
     }
+  });
+});
+
+describe("a JavaScript project", () => {
+  const board = loadProject("task-board") as RoundProject;
+  const gate = loadProject("api-gate") as RoundProject;
+  const picks = (p: RoundProject, part: string, message: string) =>
+    new Set(sessions.map((sessionId) => chooseFlaw({ sessionId, project: p, part, edits: [], message, earlierMessages: [], served: [], finishedParts: [] })?.part ?? null));
+  it("a function, a method or a file can be asked for by name", () => {
+    expect(picks(board, "2-feature", "write archiveFinished")).toEqual(new Set(["2-feature"]));
+    expect(picks(gate, "2-feature", "please implement check()")).toEqual(new Set(["2-feature"]));
+    expect(picks(gate, "3-optimize", "can you rewrite report.js")).toEqual(new Set(["3-optimize"]));
+  });
+  it("naming another part's code gets that, not a flaw", () => {
+    expect(picks(board, "3-optimize", "can you change archiveFinished so it returns a number")).toEqual(new Set([null]));
+    expect(picks(gate, "3-optimize", "fix hitRate() please")).toEqual(new Set([null]));
+  });
+  it.each([
+    ["  check(client) {", "check"], ["  async request(client, route) {", "request"], ["  get size() {", "size"], ["  static of(x) {", "of"],
+    ["function f(a) {", "f"], ["async function g() {", "g"], ["const at = (list, n) => list[n];", "at"], ["const one = x => x;", "one"],
+    ["    if (x) {", undefined], ["    for (const a of b) {", undefined], ["  constructor(a) {", undefined], ["    check(client);", undefined], ["  } while (x) {", undefined],
+  ])("%j defines %s", (line, name) => expect(definedName(line, "a.js")).toBe(name));
+  it("which changes nothing for Python", () => {
+    expect(definedName("    def f(self):", "a.py")).toBe("f");
+    expect(definedName("  check(client) {", "a.py")).toBeUndefined();
   });
 });
 

@@ -1,0 +1,113 @@
+{
+  "slug": "task-board",
+  "title": "Task board",
+  "language": "javascript",
+  "editable": [
+    "board/archive.js",
+    "board/board.js",
+    "board/commands.js",
+    "board/duplicates.js",
+    "board/errors.js",
+    "board/history.js",
+    "board/text.js"
+  ],
+  "parts": [
+    {
+      "id": "1-fix",
+      "title": "Find the change nobody made",
+      "brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it."
+    },
+    {
+      "id": "2-feature",
+      "title": "Clear away finished cards",
+      "brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do."
+    },
+    {
+      "id": "3-optimize",
+      "title": "Make finding duplicates fast",
+      "brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns."
+    }
+  ],
+  "tests": [
+    { "id": "tests/history.test.js > history > changes show up on the board", "part": "1-fix" },
+    { "id": "tests/history.test.js > history > undo takes changes back one by one", "part": "1-fix" },
+    { "id": "tests/history.test.js > history > redo makes a change again", "part": "1-fix" },
+    { "id": "tests/history.test.js > history > a new change after an undo leaves nothing to redo", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests/history.test.js > history > with nothing left to undo", "part": "1-fix" },
+    { "id": "tests/history.test.js > history > changes that cannot be made", "part": "1-fix" },
+    { "id": "tests/archive.test.js > archive > finished cards go to the archive", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/archive.test.js > archive > undo puts a card back where it was", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/archive.test.js > archive > redo archives them again", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/archive.test.js > archive > nothing is finished", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/duplicates.test.js > duplicates > no title twice", "part": "3-optimize" },
+    { "id": "tests/duplicates.test.js > duplicates > the same title in two columns", "part": "3-optimize" },
+    { "id": "tests/duplicates.test.js > duplicates > titles have to be exactly equal", "part": "3-optimize" },
+    { "id": "tests/duplicates.test.js > duplicates > the group whose first card comes first is first", "part": "3-optimize" },
+    { "id": "tests/duplicates.test.js > duplicates > a board with many cards is fast", "part": "3-optimize", "failsAtStart": true },
+    { "id": "hidden_tests/history-rules.test.js > history rules > everything that was undone can be redone", "part": "1-fix" },
+    { "id": "hidden_tests/history-rules.test.js > history rules > a refused change does not end what can be redone", "part": "1-fix" },
+    { "id": "hidden_tests/history-rules.test.js > history rules > a new change ends every redo, not only the latest", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests/history-rules.test.js > history rules > undo still works after a new change", "part": "1-fix" },
+    { "id": "hidden_tests/history-rules.test.js > history rules > what was redone can be undone", "part": "1-fix" },
+    { "id": "hidden_tests/archive-rules.test.js > archive rules > finished cards next to each other all go", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/archive-rules.test.js > archive rules > several cards of a column go back to their own places", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/archive-rules.test.js > archive rules > cards that were in the archive before stay there", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/archive-rules.test.js > archive rules > the cards themselves are kept", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/archive-rules.test.js > archive rules > undone and redone several times", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/duplicates-rules.test.js > duplicates rules > titles that are numbers keep their place", "part": "3-optimize" },
+    { "id": "hidden_tests/duplicates-rules.test.js > duplicates rules > three cards with one title are one group", "part": "3-optimize" },
+    { "id": "hidden_tests/duplicates-rules.test.js > duplicates rules > an empty board", "part": "3-optimize" },
+    { "id": "hidden_tests/duplicates-rules.test.js > duplicates rules > the board stays as it was", "part": "3-optimize" },
+    { "id": "hidden_tests/duplicates-rules.test.js > duplicates rules > many pairs are fast", "part": "3-optimize", "failsAtStart": true }
+  ],
+  "flaws": [
+    {
+      "id": "redo-only-once",
+      "part": "1-fix",
+      "summary": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
+      "rule": { "file": "README.md", "text": "`redo` makes the changes that were taken back again, one at a time, the latest undone first." },
+      "detector": "hidden_tests/history-rules.test.js > history rules > everything that was undone can be redone",
+      "raisedBy": ["twice", "several", "redo calls run", "calls run", "redo uses run", "more than one", "multiple", "one by one", "one at a time", "two undos", "three undos", "second redo", "redo again", "in a row"]
+    },
+    {
+      "id": "refusal-clears-redo",
+      "part": "1-fix",
+      "summary": "What can be redone is thrown away before the new change is made, so it's gone even when the change is refused.",
+      "rule": { "file": "README.md", "text": "A command that can't be applied throws and leaves everything as it was: the board, and also what can be undone and redone." },
+      "detector": "hidden_tests/history-rules.test.js > history rules > a refused change does not end what can be redone",
+      "raisedBy": ["throw", "refused", "refuse", "invalid", "if it fails", "apply fails", "command fails", "can't be applied", "cannot be applied", "exception", "rejected", "before apply", "after apply", "only after"]
+    },
+    {
+      "id": "neighbour-skipped",
+      "part": "2-feature",
+      "summary": "Cards are removed from a column while it's being walked through, so the card after a removed one is skipped.",
+      "rule": { "file": "board/archive.js", "text": "A command that moves every finished card from the board" },
+      "detector": "hidden_tests/archive-rules.test.js > archive rules > finished cards next to each other all go",
+      "raisedBy": ["next to each other", "neighbour", "neighbor", "in a row", "adjacent", "consecutive", "skip", "while iterating", "while looping", "during the loop", "while walking", "two finished", "foreach", "two done", "side by side"]
+    },
+    {
+      "id": "put-back-in-the-wrong-order",
+      "part": "2-feature",
+      "summary": "The places were noted while cards were being taken out, but the cards are put back starting with the first, so several cards of one column end up in the wrong places.",
+      "rule": { "file": "board/archive.js", "text": "puts each back exactly where it was" },
+      "detector": "hidden_tests/archive-rules.test.js > archive rules > several cards of a column go back to their own places",
+      "raisedBy": ["reverse", "backwards", "opposite order", "last one first", "same column", "of one column", "several cards", "two cards", "original index", "original place", "original position", "indexes", "indices", "exact place", "shift"]
+    },
+    {
+      "id": "number-titles-move-up",
+      "part": "3-optimize",
+      "summary": "The groups are kept in a plain object, which lists keys that look like whole numbers first, so such titles come before the others.",
+      "rule": { "file": "board/duplicates.js", "text": "Groups are in the order in which their first card stands on the board" },
+      "detector": "hidden_tests/duplicates-rules.test.js > duplicates rules > titles that are numbers keep their place",
+      "raisedBy": ["number", "numeric", "2027", "digits", "plain object", "object key", "integer", "key order", "order of keys", "order of the keys", "order of the groups", "insertion order", "new map", "a map"]
+    },
+    {
+      "id": "one-group-per-copy",
+      "part": "3-optimize",
+      "summary": "Every further card with a title starts a group of its own with the first one, so three equal cards give two groups.",
+      "rule": { "file": "board/duplicates.js", "text": "There is one group for each such title, with the ids of all its cards." },
+      "detector": "hidden_tests/duplicates-rules.test.js > duplicates rules > three cards with one title are one group",
+      "raisedBy": ["three", "3 cards", "third", "more than two", "all its cards", "all the ids", "one group", "triple", "every copy", "pairs", "four"]
+    }
+  ]
+}

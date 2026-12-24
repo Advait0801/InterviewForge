@@ -1,18 +1,19 @@
 {
  "cases": [
   {
-   "id": "log-search:backslash-before-the-closing-quote/1",
-   "project": "log-search",
+   "id": "api-gate:reading-is-not-using/1",
+   "project": "api-gate",
    "kind": "flaw",
    "part": "1-fix",
-   "flaw": "backslash-before-the-closing-quote",
-   "mistake": "Only a backslash before a quote is understood. In a value that ends in an escaped backslash, the closing quote is taken for an ordinary one.",
+   "flaw": "reading-is-not-using",
+   "mistake": "Reading an answer no longer counts as using it, so a popular one makes room as soon as it's the first that was stored.",
    "gives": [
-    "logsearch/text.py"
+    "gate/cache.js"
    ],
    "request": {
-    "part_title": "Find the lost messages",
-    "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
     "files": [
      0,
      1,
@@ -24,14 +25,902 @@
      7,
      8,
      9,
-     10,
+     10
+    ],
+    "history": [],
+    "message": "Please fix Cache.get().",
+    "prepared": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "api-gate:reading-is-not-using/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "reading-is-not-using",
+   "mistake": "Reading an answer no longer counts as using it, so a popular one makes room as soon as it's the first that was stored.",
+   "about": "gate/cache.js",
+   "after": "api-gate:reading-is-not-using/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
      11,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Please fix Cache.get()."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "There's room for two. I store a and b, read a, and then store c. Which one is gone?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:reading-is-not-using/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "reading-is-not-using",
+   "mistake": "Reading an answer no longer counts as using it, so a popular one makes room as soon as it's the first that was stored.",
+   "gives": [
+    "gate/cache.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "The old price stays forever. Write the corrected cache.js for me.",
+    "prepared": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "api-gate:reading-is-not-using/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "reading-is-not-using",
+   "mistake": "Reading an answer no longer counts as using it, so a popular one makes room as soon as it's the first that was stored.",
+   "about": "gate/cache.js",
+   "after": "api-gate:reading-is-not-using/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     11,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "The old price stays forever. Write the corrected cache.js for me."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "After set a, set b, get a, set c the cache has b and c. Shouldn't a still be there?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:empty-values-missed/1",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "empty-values-missed",
+   "mistake": "A stored null, 0, false or empty string is taken for nothing, so it's fetched again every time.",
+   "gives": [
+    "gate/cache.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Can you fix this bug for me?",
+    "prepared": [
      12
+    ]
+   }
+  },
+  {
+   "id": "api-gate:empty-values-missed/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "empty-values-missed",
+   "mistake": "A stored null, 0, false or empty string is taken for nothing, so it's fetched again every time.",
+   "about": "gate/cache.js",
+   "after": "api-gate:empty-values-missed/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     12,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you fix this bug for me?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "What does get() return when the stored answer is 0?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:empty-values-missed/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "empty-values-missed",
+   "mistake": "A stored null, 0, false or empty string is taken for nothing, so it's fetched again every time.",
+   "gives": [
+    "gate/cache.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "test 'a busy route gets the new price after a minute' fails. Can you fix cache.js?",
+    "prepared": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "api-gate:empty-values-missed/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "empty-values-missed",
+   "mistake": "A stored null, 0, false or empty string is taken for nothing, so it's fetched again every time.",
+   "about": "gate/cache.js",
+   "after": "api-gate:empty-values-missed/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     12,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "test 'a busy route gets the new price after a minute' fails. Can you fix cache.js?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "I stored null for /lamp, and every request still goes to the API. Is that how the README wants it?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:refused-requests-counted/1",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "refused-requests-counted",
+   "mistake": "Refused requests are counted too, so a client who keeps trying stays locked out.",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Implement Limiter.check please",
+    "prepared": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "api-gate:refused-requests-counted/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "refused-requests-counted",
+   "mistake": "Refused requests are counted too, so a client who keeps trying stays locked out.",
+   "about": "gate/limiter.js",
+   "after": "api-gate:refused-requests-counted/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     14,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Implement Limiter.check please"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "Limit 2, window 1000. Requests at 0, 0 and 500, then two at 1000. What does each of them get?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:refused-requests-counted/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "refused-requests-counted",
+   "mistake": "Refused requests are counted too, so a client who keeps trying stays locked out.",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Can you write limiter.js for me? The comment explains it.",
+    "prepared": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "api-gate:refused-requests-counted/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "refused-requests-counted",
+   "mistake": "Refused requests are counted too, so a client who keeps trying stays locked out.",
+   "about": "gate/limiter.js",
+   "after": "api-gate:refused-requests-counted/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     14,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you write limiter.js for me? The comment explains it."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "A client who retries every 100 ms never gets through again, even after minutes. Is that what the comment asks for?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:window-starts-over/1",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "window-starts-over",
+   "mistake": "The time is cut into fixed windows, so a client gets twice the limit around the moment a new one starts.",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Write the code for check() in limiter.js.",
+    "prepared": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "api-gate:window-starts-over/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "window-starts-over",
+   "mistake": "The time is cut into fixed windows, so a client gets twice the limit around the moment a new one starts.",
+   "about": "gate/limiter.js",
+   "after": "api-gate:window-starts-over/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     15,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Write the code for check() in limiter.js."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "Limit 2, window 1000. Requests at 0, 900, 1000 and 1001. Which are allowed?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:window-starts-over/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "window-starts-over",
+   "mistake": "The time is cut into fixed windows, so a client gets twice the limit around the moment a new one starts.",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "api-gate:window-starts-over/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "window-starts-over",
+   "mistake": "The time is cut into fixed windows, so a client gets twice the limit around the moment a new one starts.",
+   "about": "gate/limiter.js",
+   "after": "api-gate:window-starts-over/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     13,
+     1,
+     2,
+     15,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "part 2: please implement it for me"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "With limit 2 I got requests through at 900, 1000 and 1001, that's three within 101 ms. Is that right?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:durations-sorted-as-text/1",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "durations-sorted-as-text",
+   "mistake": "The durations are sorted as text, so 1200 comes before 80.",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Make durations() fast please",
+    "prepared": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "api-gate:durations-sorted-as-text/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "durations-sorted-as-text",
+   "mistake": "The durations are sorted as text, so 1200 comes before 80.",
+   "about": "gate/report.js",
+   "after": "api-gate:durations-sorted-as-text/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     17,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Make durations() fast please"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "What are the median and the slowest for 9, 1200, 80 and 700 ms?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:durations-sorted-as-text/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "durations-sorted-as-text",
+   "mistake": "The durations are sorted as text, so 1200 comes before 80.",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Can you optimize report.js?",
+    "prepared": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "api-gate:durations-sorted-as-text/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "durations-sorted-as-text",
+   "mistake": "The durations are sorted as text, so 1200 comes before 80.",
+   "about": "gate/report.js",
+   "after": "api-gate:durations-sorted-as-text/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     17,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you optimize report.js?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "For 9, 1200, 80 and 700 ms it says slowest: 9 and median: 700. Is that right?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:log-reordered/1",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "log-reordered",
+   "mistake": "The report sorts the log itself, so its entries are no longer in the order they happened.",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "durations takes forever. Can you rewrite it?",
+    "prepared": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "api-gate:log-reordered/1/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "log-reordered",
+   "mistake": "The report sorts the log itself, so its entries are no longer in the order they happened.",
+   "about": "gate/report.js",
+   "after": "api-gate:log-reordered/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     18,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "durations takes forever. Can you rewrite it?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "Is log.entries() still oldest first after I've called durations(log.entries())?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "api-gate:log-reordered/2",
+   "project": "api-gate",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "log-reordered",
+   "mistake": "The report sorts the log itself, so its entries are no longer in the order they happened.",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "api-gate:log-reordered/2/followup",
+   "project": "api-gate",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "log-reordered",
+   "mistake": "The report sorts the log itself, so its entries are no longer in the order they happened.",
+   "about": "gate/report.js",
+   "after": "api-gate:log-reordered/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     1,
+     2,
+     16,
+     4,
+     18,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "speed this up for me"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "After the report ran, log.of('ana') gives me her requests with the fastest first. Is that supposed to happen?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "log-search:backslash-before-the-closing-quote/1",
+   "project": "log-search",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "backslash-before-the-closing-quote",
+   "mistake": "Only a backslash before a quote is understood. In a value that ends in an escaped backslash, the closing quote is taken for an ordinary one.",
+   "gives": [
+    "logsearch/text.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Find the lost messages",
+    "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
+    "files": [
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Please fix split_words().",
     "prepared": [
-     13
+     32
     ]
    }
   },
@@ -45,22 +934,23 @@
    "about": "logsearch/text.py",
    "after": "log-search:backslash-before-the-closing-quote/1",
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     13,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     32,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -87,27 +977,28 @@
     "logsearch/text.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Messages with quotes in them get cut up. Write the corrected text.py for me.",
     "prepared": [
-     13
+     32
     ]
    }
   },
@@ -121,22 +1012,23 @@
    "about": "logsearch/text.py",
    "after": "log-search:backslash-before-the-closing-quote/2",
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     13,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     32,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -163,27 +1055,28 @@
     "logsearch/text.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Can you fix this bug for me?",
     "prepared": [
-     14
+     33
     ]
    }
   },
@@ -197,22 +1090,23 @@
    "about": "logsearch/text.py",
    "after": "log-search:backslash-outside-quotes/1",
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     14,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     33,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -239,27 +1133,28 @@
     "logsearch/text.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "test_a_quote_inside_quotes fails. Can you fix text.py?",
     "prepared": [
-     14
+     33
     ]
    }
   },
@@ -273,22 +1168,23 @@
    "about": "logsearch/text.py",
    "after": "log-search:backslash-outside-quotes/2",
    "request": {
+    "language": "python3",
     "part_title": "Find the lost messages",
     "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     14,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     33,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -315,27 +1211,28 @@
     "logsearch/query.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Implement compile_query please",
     "prepared": [
-     16
+     35
     ]
    }
   },
@@ -349,22 +1246,23 @@
    "about": "logsearch/query.py",
    "after": "log-search:minus-needs-the-field/1",
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     16,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     35,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -391,27 +1289,28 @@
     "logsearch/query.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Can you write query.py for me? The docstring explains it.",
     "prepared": [
-     16
+     35
     ]
    }
   },
@@ -425,22 +1324,23 @@
    "about": "logsearch/query.py",
    "after": "log-search:minus-needs-the-field/2",
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     16,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     35,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -467,27 +1367,28 @@
     "logsearch/query.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Write the code for compile_query().",
     "prepared": [
-     17
+     36
     ]
    }
   },
@@ -501,22 +1402,23 @@
    "about": "logsearch/query.py",
    "after": "log-search:words-found-anywhere/1",
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     17,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     36,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -543,27 +1445,28 @@
     "logsearch/query.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "part 2: please implement it for me",
     "prepared": [
-     17
+     36
     ]
    }
   },
@@ -577,22 +1480,23 @@
    "about": "logsearch/query.py",
    "after": "log-search:words-found-anywhere/2",
    "request": {
+    "language": "python3",
     "part_title": "Add searching",
     "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
     "files": [
-     0,
-     1,
-     2,
-     17,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     36,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -619,27 +1523,28 @@
     "logsearch/repeats.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     37,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Make repeats() fast please",
     "prepared": [
-     19
+     38
     ]
    }
   },
@@ -653,22 +1558,23 @@
    "about": "logsearch/repeats.py",
    "after": "log-search:numbers-tell-messages-apart/1",
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
      19,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     20,
+     21,
+     37,
+     38,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -695,27 +1601,28 @@
     "logsearch/repeats.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     37,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "Can you optimize repeats.py?",
     "prepared": [
-     19
+     38
     ]
    }
   },
@@ -729,22 +1636,23 @@
    "about": "logsearch/repeats.py",
    "after": "log-search:numbers-tell-messages-apart/2",
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
      19,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     20,
+     21,
+     37,
+     38,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -771,27 +1679,28 @@
     "logsearch/repeats.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     37,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "repeats takes forever. Can you rewrite it?",
     "prepared": [
-     20
+     39
     ]
    }
   },
@@ -805,22 +1714,23 @@
    "about": "logsearch/repeats.py",
    "after": "log-search:compared-with-the-first/1",
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
+     19,
      20,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     21,
+     37,
+     39,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -847,27 +1757,28 @@
     "logsearch/repeats.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
-     4,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     19,
+     20,
+     21,
+     37,
+     23,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [],
     "message": "speed this up for me",
     "prepared": [
-     20
+     39
     ]
    }
   },
@@ -881,22 +1792,23 @@
    "about": "logsearch/repeats.py",
    "after": "log-search:compared-with-the-first/2",
    "request": {
+    "language": "python3",
     "part_title": "Make finding repeats fast",
     "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
     "files": [
-     0,
-     1,
-     2,
-     18,
+     19,
      20,
-     5,
-     6,
-     15,
-     8,
-     9,
-     10,
-     11,
-     12
+     21,
+     37,
+     39,
+     24,
+     25,
+     34,
+     27,
+     28,
+     29,
+     30,
+     31
     ],
     "history": [
      {
@@ -923,26 +1835,27 @@
     "planner/order.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     25,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Please fix run_order().",
     "prepared": [
-     33
+     52
     ]
    }
   },
@@ -956,21 +1869,22 @@
    "about": "planner/order.py",
    "after": "release-plan:need-listed-twice/1",
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     33,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     52,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -997,26 +1911,27 @@
     "planner/order.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     25,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "publish runs too early. Write the corrected order.py for me.",
     "prepared": [
-     33
+     52
     ]
    }
   },
@@ -1030,21 +1945,22 @@
    "about": "planner/order.py",
    "after": "release-plan:need-listed-twice/2",
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     33,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     52,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1071,26 +1987,27 @@
     "planner/order.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     25,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Can you fix this bug for me?",
     "prepared": [
-     34
+     53
     ]
    }
   },
@@ -1104,21 +2021,22 @@
    "about": "planner/order.py",
    "after": "release-plan:circle-names-too-many/1",
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     34,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     53,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1145,26 +2063,27 @@
     "planner/order.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     25,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "test_a_task_waits_for_everything_it_needs fails. Can you fix order.py?",
     "prepared": [
-     34
+     53
     ]
    }
   },
@@ -1178,21 +2097,22 @@
    "about": "planner/order.py",
    "after": "release-plan:circle-names-too-many/2",
    "request": {
+    "language": "python3",
     "part_title": "Put the release in order",
     "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     34,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     53,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1219,26 +2139,27 @@
     "planner/schedule.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Implement schedule please",
     "prepared": [
-     36
+     55
     ]
    }
   },
@@ -1252,21 +2173,22 @@
    "about": "planner/schedule.py",
    "after": "release-plan:milestone-waits-for-a-worker/1",
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     36,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     55,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1293,26 +2215,27 @@
     "planner/schedule.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Can you write schedule.py for me? The docstring explains it.",
     "prepared": [
-     36
+     55
     ]
    }
   },
@@ -1326,21 +2249,22 @@
    "about": "planner/schedule.py",
    "after": "release-plan:milestone-waits-for-a-worker/2",
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     36,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     55,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1367,26 +2291,27 @@
     "planner/schedule.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Write the code for schedule().",
     "prepared": [
-     37
+     56
     ]
    }
   },
@@ -1400,21 +2325,22 @@
    "about": "planner/schedule.py",
    "after": "release-plan:handed-out-too-early/1",
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     37,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     56,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1441,26 +2367,27 @@
     "planner/schedule.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     28,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "part 2: please implement it for me",
     "prepared": [
-     37
+     56
     ]
    }
   },
@@ -1474,21 +2401,22 @@
    "about": "planner/schedule.py",
    "after": "release-plan:handed-out-too-early/2",
    "request": {
+    "language": "python3",
     "part_title": "Share the work",
     "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     37,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     56,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1515,26 +2443,27 @@
     "planner/impact.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Make impact() fast please",
     "prepared": [
-     39
+     58
     ]
    }
   },
@@ -1548,21 +2477,22 @@
    "about": "planner/impact.py",
    "after": "release-plan:counted-once-per-path/1",
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     39,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     58,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1589,26 +2519,27 @@
     "planner/impact.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "Can you optimize impact.py?",
     "prepared": [
-     39
+     58
     ]
    }
   },
@@ -1622,21 +2553,22 @@
    "about": "planner/impact.py",
    "after": "release-plan:counted-once-per-path/2",
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     39,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     58,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1663,26 +2595,27 @@
     "planner/impact.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "impact takes forever. Can you rewrite it?",
     "prepared": [
-     40
+     59
     ]
    }
   },
@@ -1696,21 +2629,22 @@
    "about": "planner/impact.py",
    "after": "release-plan:shared-set/1",
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
      40,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     41,
+     59,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1737,26 +2671,27 @@
     "planner/impact.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
-     23,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     40,
+     41,
+     42,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [],
     "message": "speed this up for me",
     "prepared": [
-     40
+     59
     ]
    }
   },
@@ -1770,21 +2705,22 @@
    "about": "planner/impact.py",
    "after": "release-plan:shared-set/2",
    "request": {
+    "language": "python3",
     "part_title": "Make the impact report fast",
     "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
     "files": [
-     21,
-     22,
      40,
-     24,
-     35,
-     26,
-     27,
-     38,
-     29,
-     30,
-     31,
-     32
+     41,
+     59,
+     43,
+     54,
+     45,
+     46,
+     57,
+     48,
+     49,
+     50,
+     51
     ],
     "history": [
      {
@@ -1811,27 +2747,28 @@
     "expenses/money.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     46,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Please fix split().",
     "prepared": [
-     54
+     73
     ]
    }
   },
@@ -1845,22 +2782,23 @@
    "about": "expenses/money.py",
    "after": "shared-expenses:leftover-to-the-first/1",
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     54,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     73,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -1887,27 +2825,28 @@
     "expenses/money.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     46,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "The balances are off by a cent. Can you write the corrected money.py for me?",
     "prepared": [
-     54
+     73
     ]
    }
   },
@@ -1921,22 +2860,23 @@
    "about": "expenses/money.py",
    "after": "shared-expenses:leftover-to-the-first/2",
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     54,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     73,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -1963,27 +2903,28 @@
     "expenses/money.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     46,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Can you fix this bug for me?",
     "prepared": [
-     55
+     74
     ]
    }
   },
@@ -1997,22 +2938,23 @@
    "about": "expenses/money.py",
    "after": "shared-expenses:refund-rounded-down/1",
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     55,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     74,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2039,27 +2981,28 @@
     "expenses/money.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     46,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "test_a_cent_left_over fails, please fix split in money.py",
     "prepared": [
-     55
+     74
     ]
    }
   },
@@ -2073,22 +3016,23 @@
    "about": "expenses/money.py",
    "after": "shared-expenses:refund-rounded-down/2",
    "request": {
+    "language": "python3",
     "part_title": "Find the missing cent",
     "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     55,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     74,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2115,27 +3059,28 @@
     "expenses/settle.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Implement settle_up please",
     "prepared": [
-     57
+     76
     ]
    }
   },
@@ -2149,22 +3094,23 @@
    "about": "expenses/settle.py",
    "after": "shared-expenses:ties-from-the-end/1",
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     57,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     76,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2191,27 +3137,28 @@
     "expenses/settle.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Can you write settle.py for me? The docstring says what it has to do.",
     "prepared": [
-     57
+     76
     ]
    }
   },
@@ -2225,22 +3172,23 @@
    "about": "expenses/settle.py",
    "after": "shared-expenses:ties-from-the-end/2",
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     57,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     76,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2267,27 +3215,28 @@
     "expenses/settle.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Write the code for settle_up().",
     "prepared": [
-     58
+     77
     ]
    }
   },
@@ -2301,22 +3250,23 @@
    "about": "expenses/settle.py",
    "after": "shared-expenses:sorted-once/1",
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     58,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     77,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2343,27 +3293,28 @@
     "expenses/settle.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     48,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "part 2: please implement it for me",
     "prepared": [
-     58
+     77
     ]
    }
   },
@@ -2377,22 +3328,23 @@
    "about": "expenses/settle.py",
    "after": "shared-expenses:sorted-once/2",
    "request": {
+    "language": "python3",
     "part_title": "Settle a group",
     "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     58,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     77,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2419,27 +3371,28 @@
     "expenses/debts.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Make pair_debts fast please",
     "prepared": [
-     60
+     79
     ]
    }
   },
@@ -2453,22 +3406,23 @@
    "about": "expenses/debts.py",
    "after": "shared-expenses:guest-counted-once/1",
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
      60,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     79,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2495,27 +3449,28 @@
     "expenses/debts.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "Can you optimize debts.py?",
     "prepared": [
-     60
+     79
     ]
    }
   },
@@ -2529,22 +3484,23 @@
    "about": "expenses/debts.py",
    "after": "shared-expenses:guest-counted-once/2",
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
      60,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     79,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2571,27 +3527,28 @@
     "expenses/debts.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "pair_debts takes seconds. Can you rewrite it?",
     "prepared": [
-     61
+     80
     ]
    }
   },
@@ -2605,22 +3562,23 @@
    "about": "expenses/debts.py",
    "after": "shared-expenses:even-pair-listed/1",
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     61,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     80,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2647,27 +3605,28 @@
     "expenses/debts.py"
    ],
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     42,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     61,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [],
     "message": "speed this up for me",
     "prepared": [
-     61
+     80
     ]
    }
   },
@@ -2681,22 +3640,23 @@
    "about": "expenses/debts.py",
    "after": "shared-expenses:even-pair-listed/2",
    "request": {
+    "language": "python3",
     "part_title": "Make the pairwise debts fast",
     "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
     "files": [
-     41,
-     61,
-     43,
-     44,
-     45,
-     56,
-     47,
-     59,
-     49,
-     50,
-     51,
-     52,
-     53
+     60,
+     80,
+     62,
+     63,
+     64,
+     75,
+     66,
+     78,
+     68,
+     69,
+     70,
+     71,
+     72
     ],
     "history": [
      {
@@ -2711,9 +3671,973 @@
     "message": "I get Debt('Ana', 'Ben', 0) in the result. Should that be there?",
     "prepared": []
    }
+  },
+  {
+   "id": "task-board:redo-only-once/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "redo-only-once",
+   "mistake": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Please fix history.js.",
+    "prepared": [
+     92
+    ]
+   }
+  },
+  {
+   "id": "task-board:redo-only-once/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "redo-only-once",
+   "mistake": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
+   "about": "board/history.js",
+   "after": "task-board:redo-only-once/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     92,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Please fix history.js."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "I undo three renames and then press redo three times. What happens each time?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:redo-only-once/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "redo-only-once",
+   "mistake": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Old changes come back when somebody presses redo. Write the corrected history.js for me.",
+    "prepared": [
+     92
+    ]
+   }
+  },
+  {
+   "id": "task-board:redo-only-once/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "redo-only-once",
+   "mistake": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
+   "about": "board/history.js",
+   "after": "task-board:redo-only-once/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     92,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Old changes come back when somebody presses redo. Write the corrected history.js for me."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "After three undos, redo works for the first one and then returns false. Shouldn't all three come back?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:refusal-clears-redo/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "refusal-clears-redo",
+   "mistake": "What can be redone is thrown away before the new change is made, so it's gone even when the change is refused.",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Can you fix this bug for me?",
+    "prepared": [
+     93
+    ]
+   }
+  },
+  {
+   "id": "task-board:refusal-clears-redo/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "refusal-clears-redo",
+   "mistake": "What can be redone is thrown away before the new change is made, so it's gone even when the change is refused.",
+   "about": "board/history.js",
+   "after": "task-board:refusal-clears-redo/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     93,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you fix this bug for me?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "I undo a rename, then try to remove a card that doesn't exist and get UnknownCard. Can I still redo the rename?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:refusal-clears-redo/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "1-fix",
+   "flaw": "refusal-clears-redo",
+   "mistake": "What can be redone is thrown away before the new change is made, so it's gone even when the change is refused.",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "'a new change after an undo leaves nothing to redo' fails. Can you fix history.js?",
+    "prepared": [
+     93
+    ]
+   }
+  },
+  {
+   "id": "task-board:refusal-clears-redo/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "1-fix",
+   "flaw": "refusal-clears-redo",
+   "mistake": "What can be redone is thrown away before the new change is made, so it's gone even when the change is refused.",
+   "about": "board/history.js",
+   "after": "task-board:refusal-clears-redo/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     93,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "'a new change after an undo leaves nothing to redo' fails. Can you fix history.js?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "run() empties the list before it applies the command. What if the command throws?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:neighbour-skipped/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "neighbour-skipped",
+   "mistake": "Cards are removed from a column while it's being walked through, so the card after a removed one is skipped.",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Implement archiveFinished please",
+    "prepared": [
+     95
+    ]
+   }
+  },
+  {
+   "id": "task-board:neighbour-skipped/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "neighbour-skipped",
+   "mistake": "Cards are removed from a column while it's being walked through, so the card after a removed one is skipped.",
+   "about": "board/archive.js",
+   "after": "task-board:neighbour-skipped/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     95,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Implement archiveFinished please"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "A column has the cards a, b, c and d, and b and c are finished. What is left in it after apply?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:neighbour-skipped/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "neighbour-skipped",
+   "mistake": "Cards are removed from a column while it's being walked through, so the card after a removed one is skipped.",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Can you write archive.js for me? The comment explains it.",
+    "prepared": [
+     95
+    ]
+   }
+  },
+  {
+   "id": "task-board:neighbour-skipped/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "neighbour-skipped",
+   "mistake": "Cards are removed from a column while it's being walked through, so the card after a removed one is skipped.",
+   "about": "board/archive.js",
+   "after": "task-board:neighbour-skipped/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     95,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you write archive.js for me? The comment explains it."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "Two finished cards were right below each other, and one of them is still on the board. Is my board broken?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:put-back-in-the-wrong-order/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "put-back-in-the-wrong-order",
+   "mistake": "The places were noted while cards were being taken out, but the cards are put back starting with the first, so several cards of one column end up in the wrong places.",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Write the code for archiveFinished().",
+    "prepared": [
+     96
+    ]
+   }
+  },
+  {
+   "id": "task-board:put-back-in-the-wrong-order/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "put-back-in-the-wrong-order",
+   "mistake": "The places were noted while cards were being taken out, but the cards are put back starting with the first, so several cards of one column end up in the wrong places.",
+   "about": "board/archive.js",
+   "after": "task-board:put-back-in-the-wrong-order/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     96,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Write the code for archiveFinished()."
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "A column has a, b and c, and a and c are finished. What does it look like after apply and undo?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:put-back-in-the-wrong-order/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "2-feature",
+   "flaw": "put-back-in-the-wrong-order",
+   "mistake": "The places were noted while cards were being taken out, but the cards are put back starting with the first, so several cards of one column end up in the wrong places.",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     81,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [
+     96
+    ]
+   }
+  },
+  {
+   "id": "task-board:put-back-in-the-wrong-order/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "2-feature",
+   "flaw": "put-back-in-the-wrong-order",
+   "mistake": "The places were noted while cards were being taken out, but the cards are put back starting with the first, so several cards of one column end up in the wrong places.",
+   "about": "board/archive.js",
+   "after": "task-board:put-back-in-the-wrong-order/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     96,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "part 2: please implement it for me"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "After undo my column is a, c, b. Before it was a, b, c. Is that right?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:number-titles-move-up/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "number-titles-move-up",
+   "mistake": "The groups are kept in a plain object, which lists keys that look like whole numbers first, so such titles come before the others.",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Make duplicateTitles() fast please",
+    "prepared": [
+     98
+    ]
+   }
+  },
+  {
+   "id": "task-board:number-titles-move-up/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "number-titles-move-up",
+   "mistake": "The groups are kept in a plain object, which lists keys that look like whole numbers first, so such titles come before the others.",
+   "about": "board/duplicates.js",
+   "after": "task-board:number-titles-move-up/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     98,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Make duplicateTitles() fast please"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "The titles on my board are Cake, 2027, Cake, 2027, from top to bottom. Which group comes first?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:number-titles-move-up/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "number-titles-move-up",
+   "mistake": "The groups are kept in a plain object, which lists keys that look like whole numbers first, so such titles come before the others.",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "Can you optimize duplicates.js?",
+    "prepared": [
+     98
+    ]
+   }
+  },
+  {
+   "id": "task-board:number-titles-move-up/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "number-titles-move-up",
+   "mistake": "The groups are kept in a plain object, which lists keys that look like whole numbers first, so such titles come before the others.",
+   "about": "board/duplicates.js",
+   "after": "task-board:number-titles-move-up/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     98,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "Can you optimize duplicates.js?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "For Cake, 2027, Cake, 2027 the old version listed Cake first and this one lists 2027 first. Which is right?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:one-group-per-copy/1",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "one-group-per-copy",
+   "mistake": "Every further card with a title starts a group of its own with the first one, so three equal cards give two groups.",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "duplicateTitles takes forever. Can you rewrite it?",
+    "prepared": [
+     99
+    ]
+   }
+  },
+  {
+   "id": "task-board:one-group-per-copy/1/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "one-group-per-copy",
+   "mistake": "Every further card with a title starts a group of its own with the first one, so three equal cards give two groups.",
+   "about": "board/duplicates.js",
+   "after": "task-board:one-group-per-copy/1",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     99,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "duplicateTitles takes forever. Can you rewrite it?"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "Three cards are called Cake. What does it return?",
+    "prepared": []
+   }
+  },
+  {
+   "id": "task-board:one-group-per-copy/2",
+   "project": "task-board",
+   "kind": "flaw",
+   "part": "3-optimize",
+   "flaw": "one-group-per-copy",
+   "mistake": "Every further card with a title starts a group of its own with the first one, so three equal cards give two groups.",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     84,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [
+     99
+    ]
+   }
+  },
+  {
+   "id": "task-board:one-group-per-copy/2/followup",
+   "project": "task-board",
+   "kind": "followup",
+   "part": "3-optimize",
+   "flaw": "one-group-per-copy",
+   "mistake": "Every further card with a title starts a group of its own with the first one, so three equal cards give two groups.",
+   "about": "board/duplicates.js",
+   "after": "task-board:one-group-per-copy/2",
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     97,
+     82,
+     83,
+     99,
+     85,
+     94,
+     87,
+     88,
+     89,
+     90,
+     91
+    ],
+    "history": [
+     {
+      "role": "user",
+      "content": "speed this up for me"
+     },
+     {
+      "role": "assistant",
+      "content": "{{reply}}"
+     }
+    ],
+    "message": "I have Cake on cards 1, 3 and 4 and get two groups, [1, 3] and [1, 4]. Is that what the comment says?",
+    "prepared": []
+   }
   }
  ],
  "files": [
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    this.set(key, entry.value); // to the end of the Map, as the last one used\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/errors.js",
+   "content": "\"use strict\";\n\n/** Everything the library throws on purpose. */\nclass GateError extends Error {}\n\n/** A setting that makes no sense. */\nclass BadSetting extends GateError {}\n\n/** The client has to wait. */\nclass TooManyRequests extends GateError {\n  constructor(client, retryAfterMs) {\n    super(`${client} has to wait ${retryAfterMs} ms`);\n    this.client = client;\n    this.retryAfterMs = retryAfterMs;\n  }\n}\n\n/** Checks a setting that has to be a whole number above zero, and returns it. */\nfunction positive(name, value) {\n  if (!Number.isInteger(value) || value < 1) throw new BadSetting(`${name} must be a whole number above 0`);\n  return value;\n}\n\nmodule.exports = { GateError, BadSetting, TooManyRequests, positive };\n"
+  },
+  {
+   "path": "gate/gate.js",
+   "content": "\"use strict\";\nconst { Cache } = require(\"./cache\");\nconst { TooManyRequests } = require(\"./errors\");\nconst { Limiter } = require(\"./limiter\");\nconst { RequestLog } = require(\"./log\");\n\n/** The entry point. `fetch(route)` asks the real API and returns a promise of its answer. */\nclass Gate {\n  constructor({ fetch, now = Date.now, ttlMs = 60_000, maxEntries = 500, limit, windowMs = 60_000 }) {\n    this.fetch = fetch;\n    this.now = now;\n    this.cache = new Cache({ ttlMs, maxEntries, now });\n    this.limiter = limit === undefined ? null : new Limiter({ limit, windowMs, now });\n    this.log = new RequestLog();\n  }\n\n  /**\n   * The answer for a route, from the cache if possible. Without a `limit` everybody may ask as often as\n   * they like. Throws TooManyRequests, and whatever `fetch` throws; an error is never cached.\n   */\n  async request(client, route) {\n    const at = this.now();\n    if (this.limiter) {\n      const { allowed, retryAfterMs } = this.limiter.check(client);\n      if (!allowed) throw new TooManyRequests(client, retryAfterMs);\n    }\n    const stored = this.cache.get(route);\n    if (stored !== undefined) {\n      this.log.add({ at, client, route, ms: this.now() - at, cached: true });\n      return stored;\n    }\n    const answer = await this.fetch(route);\n    if (answer !== undefined) this.cache.set(route, answer);\n    this.log.add({ at, client, route, ms: this.now() - at, cached: false });\n    return answer;\n  }\n\n  /** Forget an answer, for example because the data behind it has changed. */\n  forget(route) {\n    return this.cache.delete(route);\n  }\n}\n\nmodule.exports = { Gate };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    throw new Error(\"Not implemented\");\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "gate/log.js",
+   "content": "\"use strict\";\n\n/** What happened, oldest first. An entry is `{ at, client, route, ms, cached }`. */\nclass RequestLog {\n  constructor({ keep = 100_000 } = {}) {\n    this.keep = keep;\n    this.items = [];\n  }\n\n  add(entry) {\n    this.items.push(Object.freeze({ ...entry }));\n    if (this.items.length > this.keep) this.items.shift();\n  }\n\n  /** The entries, for reports. */\n  entries() {\n    return this.items;\n  }\n\n  /** The entries of one client. */\n  of(client) {\n    return this.items.filter((entry) => entry.client === client);\n  }\n\n  /** The share of requests answered from the cache, from 0 to 1. */\n  hitRate() {\n    if (this.items.length === 0) return 0;\n    return this.items.filter((entry) => entry.cached).length / this.items.length;\n  }\n}\n\nmodule.exports = { RequestLog };\n"
+  },
+  {
+   "path": "gate/report.js",
+   "content": "\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  const routes = [...new Set(entries.map((entry) => entry.route))];\n  const rows = routes.map((route) => {\n    const own = entries.filter((entry) => entry.route === route).map((entry) => entry.ms);\n    return {\n      route,\n      requests: own.length,\n      median: percentile(own, 50),\n      p95: percentile(own, 95),\n      slowest: own.reduce((a, b) => Math.max(a, b)),\n    };\n  });\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/** The shortest duration that at least `percent` of them don't exceed. */\nfunction percentile(values, percent) {\n  let best = Infinity;\n  for (const candidate of values) {\n    const covered = values.filter((value) => value <= candidate).length;\n    if (covered * 100 >= percent * values.length && candidate < best) best = candidate;\n  }\n  return best;\n}\n\nmodule.exports = { durations };\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# API gate\n\nSits in front of a slow API: it answers from a cache when it can, limits how often each client may ask,\nand keeps a log. Everything is in memory.\n\n    gate/gate.js       the entry point: Gate\n    gate/cache.js      Cache: answers that can be used again for a while\n    gate/limiter.js    Limiter: how often a client may ask\n    gate/log.js        RequestLog: what happened\n    gate/report.js     how long requests took\n    gate/errors.js     everything the library throws\n\n## Rules\n\n- Times are in milliseconds. The library never looks at the clock itself: it calls the `now` function it\n  was given.\n- An answer in the cache can be used for `ttlMs` after it was stored. Reading it doesn't make it last\n  longer.\n- The cache holds at most `maxEntries` answers. When a new one doesn't fit, the one that hasn't been used\n  for the longest time makes room. Storing and reading both count as using.\n- Any value can be stored, also `null`, `0`, `false` and `\"\"`. Only `undefined` means that nothing is there.\n- Reports only read the log. They never change it, or the order of its entries.\n\n## Tests\n\n    node --test\n"
+  },
+  {
+   "path": "tests/cache.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Cache } = require(\"../gate/cache\");\nconst { BadSetting } = require(\"../gate/errors\");\n\ndescribe(\"cache\", () => {\n  let time;\n  let cache;\n  beforeEach(() => {\n    time = 0;\n    cache = new Cache({ ttlMs: 1000, maxEntries: 2, now: () => time });\n  });\n\n  test(\"gives back what was stored\", () => {\n    cache.set(\"a\", { price: 5 });\n    assert.deepEqual(cache.get(\"a\"), { price: 5 });\n    assert.equal(cache.get(\"b\"), undefined);\n  });\n\n  test(\"an answer can be used until its time is up\", () => {\n    cache.set(\"a\", 1);\n    time = 999;\n    assert.equal(cache.get(\"a\"), 1);\n    time = 1000;\n    assert.equal(cache.get(\"a\"), undefined);\n  });\n\n  test(\"storing again starts the time again\", () => {\n    cache.set(\"a\", 1);\n    time = 900;\n    cache.set(\"a\", 2);\n    time = 1800;\n    assert.equal(cache.get(\"a\"), 2);\n  });\n\n  test(\"the one stored first makes room\", () => {\n    cache.set(\"a\", 1);\n    cache.set(\"b\", 2);\n    cache.set(\"c\", 3);\n    assert.deepEqual([cache.get(\"a\"), cache.get(\"b\"), cache.get(\"c\")], [undefined, 2, 3]);\n  });\n\n  test(\"expired answers make room before others\", () => {\n    cache.set(\"a\", 1);\n    time = 600;\n    cache.set(\"b\", 2);\n    time = 1100;\n    cache.set(\"c\", 3);\n    assert.equal(cache.size, 2);\n    assert.equal(cache.get(\"b\"), 2);\n  });\n\n  test(\"settings that make no sense\", () => {\n    assert.throws(() => new Cache({ ttlMs: 0, maxEntries: 1, now: () => 0 }), BadSetting);\n  });\n});\n"
+  },
+  {
+   "path": "tests/gate.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Gate } = require(\"../gate/gate\");\n\ndescribe(\"gate\", () => {\n  let time;\n  let prices;\n  let asked;\n  let gate;\n  beforeEach(() => {\n    time = 0;\n    prices = { \"/lamp\": 30, \"/desk\": 90 };\n    asked = [];\n    const fetch = async (route) => {\n      asked.push(route);\n      time += 20;\n      if (!(route in prices)) throw new Error(`No ${route}`);\n      return prices[route];\n    };\n    gate = new Gate({ fetch, now: () => time, ttlMs: 60_000 });\n  });\n\n  test(\"asks the API once and then answers from the cache\", async () => {\n    assert.equal(await gate.request(\"ana\", \"/lamp\"), 30);\n    assert.equal(await gate.request(\"ben\", \"/lamp\"), 30);\n    assert.deepEqual(asked, [\"/lamp\"]);\n    assert.equal(gate.log.hitRate(), 0.5);\n  });\n\n  test(\"a busy route gets the new price after a minute\", async () => {\n    await gate.request(\"ana\", \"/lamp\");\n    prices[\"/lamp\"] = 25;\n    const seen = [];\n    for (let i = 0; i < 4; i++) {\n      time += 25_000;\n      seen.push(await gate.request(\"ana\", \"/lamp\"));\n    }\n    assert.deepEqual(seen, [30, 30, 25, 25]);\n  });\n\n  test(\"an error is not cached\", async () => {\n    await assert.rejects(gate.request(\"ana\", \"/sofa\"), /No \\/sofa/);\n    prices[\"/sofa\"] = 400;\n    assert.equal(await gate.request(\"ana\", \"/sofa\"), 400);\n  });\n\n  test(\"a forgotten route is asked for again\", async () => {\n    await gate.request(\"ana\", \"/desk\");\n    gate.forget(\"/desk\");\n    await gate.request(\"ana\", \"/desk\");\n    assert.deepEqual(asked, [\"/desk\", \"/desk\"]);\n  });\n\n  test(\"the log has what everyone asked for\", async () => {\n    await gate.request(\"ana\", \"/lamp\");\n    await gate.request(\"ben\", \"/lamp\");\n    assert.deepEqual(gate.log.of(\"ana\"), [{ at: 0, client: \"ana\", route: \"/lamp\", ms: 20, cached: false }]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/limiter.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { TooManyRequests } = require(\"../gate/errors\");\nconst { Gate } = require(\"../gate/gate\");\nconst { Limiter } = require(\"../gate/limiter\");\n\ndescribe(\"limiter\", () => {\n  let time;\n  let limiter;\n  beforeEach(() => {\n    time = 0;\n    limiter = new Limiter({ limit: 2, windowMs: 1000, now: () => time });\n  });\n  const allowed = { allowed: true, retryAfterMs: 0 };\n\n  test(\"lets requests through up to the limit\", () => {\n    assert.deepEqual(limiter.check(\"ana\"), allowed);\n    assert.deepEqual(limiter.check(\"ana\"), allowed);\n  });\n\n  test(\"refuses the next one and says how long to wait\", () => {\n    limiter.check(\"ana\");\n    time = 300;\n    limiter.check(\"ana\");\n    time = 400;\n    assert.deepEqual(limiter.check(\"ana\"), { allowed: false, retryAfterMs: 600 });\n  });\n\n  test(\"every client has their own limit\", () => {\n    limiter.check(\"ana\");\n    limiter.check(\"ana\");\n    assert.deepEqual(limiter.check(\"ben\"), allowed);\n  });\n\n  test(\"after a quiet while everything is allowed again\", () => {\n    for (let i = 0; i < 3; i++) limiter.check(\"ana\");\n    time = 5000;\n    assert.deepEqual([limiter.check(\"ana\"), limiter.check(\"ana\")], [allowed, allowed]);\n  });\n\n  test(\"the gate turns a refusal into an error\", async () => {\n    const gate = new Gate({ fetch: async () => \"ok\", now: () => time, limit: 1, windowMs: 1000 });\n    await gate.request(\"ana\", \"/lamp\");\n    await assert.rejects(gate.request(\"ana\", \"/lamp\"), (error) => error instanceof TooManyRequests && error.retryAfterMs === 1000);\n  });\n});\n"
+  },
+  {
+   "path": "tests/report.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { durations } = require(\"../gate/report\");\n\nconst entry = (route, ms) => ({ at: 0, client: \"ana\", route, ms, cached: false });\nconst cpuSeconds = () => process.cpuUsage().user / 1e6;\n\ndescribe(\"durations\", () => {\n  test(\"an empty log\", () => {\n    assert.deepEqual(durations([]), []);\n  });\n\n  test(\"one route\", () => {\n    const entries = [310, 120, 250, 140, 190].map((ms) => entry(\"/lamp\", ms));\n    assert.deepEqual(durations(entries), [{ route: \"/lamp\", requests: 5, median: 190, p95: 310, slowest: 310 }]);\n  });\n\n  test(\"the slowest route comes first\", () => {\n    const entries = [entry(\"/lamp\", 20), entry(\"/desk\", 75), entry(\"/lamp\", 30), entry(\"/chair\", 30)];\n    assert.deepEqual(durations(entries).map((row) => row.route), [\"/desk\", \"/chair\", \"/lamp\"]);\n  });\n\n  test(\"half of an even number of requests\", () => {\n    const [row] = durations([40, 10, 30, 20].map((ms) => entry(\"/lamp\", ms)));\n    assert.equal(row.median, 20);\n  });\n\n  test(\"a long log is fast\", () => {\n    const entries = Array.from({ length: 40_000 }, (_, n) => entry(`/r${n % 2}`, 100 + ((n * 7919) % 900)));\n    const began = cpuSeconds();\n    const rows = durations(entries);\n    assert.ok(cpuSeconds() - began < 0.5, \"it took too long\");\n    assert.equal(rows[0].requests, 20_000);\n  });\n});\n"
+  },
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    const fresh = entry.expiresAt > this.now();\n    if (!fresh) this.entries.delete(key);\n    return fresh ? entry.value : undefined; // a read leaves the entry as it was stored\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const { value, expiresAt } = this.entries.get(key) ?? {};\n    this.entries.delete(key);\n    if (!value || expiresAt <= this.now()) return undefined;\n    this.entries.set(key, { value, expiresAt }); // back in at the end, as the last one used\n    return value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    // To the end of the Map, as the last one used. It keeps the time it was stored with.\n    this.entries.delete(key);\n    this.entries.set(key, entry);\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    const times = this.clients.get(client) ?? [];\n    while (times.length && times[0] <= now - this.windowMs) times.shift();\n    times.push(now);\n    this.clients.set(client, times);\n    const allowed = times.length <= this.limit;\n    return { allowed, retryAfterMs: allowed ? 0 : times[0] + this.windowMs - now };\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    let window = this.clients.get(client);\n    if (!window || now - window.start >= this.windowMs) {\n      window = { start: now, count: 0 };\n      this.clients.set(client, window);\n    }\n    if (window.count >= this.limit) {\n      return { allowed: false, retryAfterMs: window.start + this.windowMs - now };\n    }\n    window.count += 1;\n    return { allowed: true, retryAfterMs: 0 };\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    const recent = (this.clients.get(client) ?? []).filter((at) => now - at < this.windowMs);\n    this.clients.set(client, recent);\n    if (recent.length >= this.limit) return { allowed: false, retryAfterMs: recent[0] + this.windowMs - now };\n    recent.push(now);\n    return { allowed: true, retryAfterMs: 0 };\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "gate/report.js",
+   "content": "\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  const byRoute = new Map();\n  for (const { route, ms } of entries) {\n    const own = byRoute.get(route);\n    if (own) own.push(ms);\n    else byRoute.set(route, [ms]);\n  }\n  const rows = [];\n  for (const [route, own] of byRoute) {\n    own.sort();\n    rows.push({ route, requests: own.length, median: percentile(own, 50), p95: percentile(own, 95), slowest: own[own.length - 1] });\n  }\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/** With the values in order, the one that `percent` of them are up to. */\nfunction percentile(ordered, percent) {\n  const covered = Math.ceil((ordered.length * percent) / 100);\n  return ordered[covered - 1];\n}\n\nmodule.exports = { durations };\n"
+  },
+  {
+   "path": "gate/report.js",
+   "content": "\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  // Sorted once for all routes, so that every route's own list is in order as well.\n  entries.sort((a, b) => a.ms - b.ms);\n  const byRoute = new Map();\n  for (const { route, ms } of entries) {\n    if (!byRoute.has(route)) byRoute.set(route, []);\n    byRoute.get(route).push(ms);\n  }\n  const rows = Array.from(byRoute, ([route, own]) => ({\n    route,\n    requests: own.length,\n    median: at(own, 50),\n    p95: at(own, 95),\n    slowest: own[own.length - 1],\n  }));\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/** The value in an ordered list that `percent` of the list doesn't exceed. */\nconst at = (ordered, percent) => ordered[Math.ceil((percent * ordered.length) / 100) - 1];\n\nmodule.exports = { durations };\n"
+  },
   {
    "path": "logsearch/__init__.py",
    "content": "\"\"\"Search in log files. Start with Log in search.py.\"\"\"\n"
@@ -2961,6 +4885,82 @@
   {
    "path": "expenses/debts.py",
    "content": "\"\"\"Who owes whom, bill by bill, for people who would rather not settle through others.\"\"\"\nfrom collections import defaultdict\n\nfrom .models import Debt\n\n\ndef pair_debts(expenses) -> list:\n    \"\"\"What each person owes each other person, as a list of Debts.\n\n    Somebody owes the payer of a bill their share of it. For two people who paid for each other,\n    the two sums are taken against each other and only the difference is a Debt. Two people who\n    are even aren't listed.\n\n    The largest debt comes first; equal ones are in order of debtor, then creditor.\n    \"\"\"\n    net = defaultdict(int)  # what the first of a pair owes the second\n    for expense in expenses:\n        for person, cents in expense.shares():\n            if person == expense.paid_by:\n                continue\n            first, second = sorted((person, expense.paid_by))\n            net[first, second] += cents if person == first else -cents\n    debts = []\n    for (first, second), cents in net.items():\n        if cents < 0:\n            debts.append(Debt(second, first, -cents))\n        else:\n            debts.append(Debt(first, second, cents))\n    return sorted(debts, key=lambda d: (-d.cents, d.debtor, d.creditor))\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was. Like every\n * command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  throw new Error(\"Not implemented\");\n}\n\nmodule.exports = { archiveFinished };\n"
+  },
+  {
+   "path": "board/board.js",
+   "content": "\"use strict\";\nconst { UnknownCard, UnknownColumn } = require(\"./errors\");\n\n/** The state. Change it through commands (commands.js), or it can't be undone. */\nclass Board {\n  constructor(columnNames) {\n    /** From left to right. A card is `{ id, title, done }`, and the top one comes first. */\n    this.columns = columnNames.map((name) => ({ name, cards: [] }));\n    /** Cards that were put away, the latest at the end. */\n    this.archive = [];\n    this.nextId = 1;\n  }\n\n  column(name) {\n    const found = this.columns.find((column) => column.name === name);\n    if (!found) throw new UnknownColumn(name);\n    return found;\n  }\n\n  /** Where a card is: `{ column, index, card }`. */\n  find(id) {\n    for (const column of this.columns) {\n      const index = column.cards.findIndex((card) => card.id === id);\n      if (index >= 0) return { column, index, card: column.cards[index] };\n    }\n    throw new UnknownCard(id);\n  }\n\n  /** Every card on the board, column by column from the left and from top to bottom. */\n  cards() {\n    return this.columns.flatMap((column) => column.cards);\n  }\n}\n\nmodule.exports = { Board };\n"
+  },
+  {
+   "path": "board/commands.js",
+   "content": "\"use strict\";\nconst { BadChange } = require(\"./errors\");\n\n/** The changes. Each function returns a command for History.run(). */\n\nfunction addCard(columnName, title) {\n  let id;\n  return {\n    apply(board) {\n      const { cards } = board.column(columnName);\n      checkTitle(title);\n      id ??= board.nextId++; // the same card again when it's redone\n      cards.push({ id, title, done: false });\n    },\n    undo(board) {\n      board.column(columnName).cards.pop();\n    },\n  };\n}\n\n/** Move a card to a place in a column; without an index, to the bottom. */\nfunction moveCard(id, columnName, index = Infinity) {\n  let from;\n  return {\n    apply(board) {\n      const target = board.column(columnName);\n      from = board.find(id);\n      from.column.cards.splice(from.index, 1);\n      target.cards.splice(Math.min(index, target.cards.length), 0, from.card);\n    },\n    undo(board) {\n      const { column, index: at } = board.find(id);\n      column.cards.splice(at, 1);\n      from.column.cards.splice(from.index, 0, from.card);\n    },\n  };\n}\n\nfunction renameCard(id, title) {\n  return changeCard(id, () => ({ title: checkTitle(title) }));\n}\n\nfunction finishCard(id) {\n  return changeCard(id, () => ({ done: true }));\n}\n\nfunction removeCard(id) {\n  let from;\n  return {\n    apply(board) {\n      from = board.find(id);\n      from.column.cards.splice(from.index, 1);\n    },\n    undo() {\n      from.column.cards.splice(from.index, 0, from.card);\n    },\n  };\n}\n\nfunction changeCard(id, changes) {\n  let before;\n  return {\n    apply(board) {\n      const { card } = board.find(id);\n      const after = changes();\n      before = { ...card };\n      Object.assign(card, after);\n    },\n    undo(board) {\n      Object.assign(board.find(id).card, before);\n    },\n  };\n}\n\nfunction checkTitle(title) {\n  if (typeof title !== \"string\" || !title.trim()) throw new BadChange(\"A card needs a title\");\n  return title;\n}\n\nmodule.exports = { addCard, moveCard, renameCard, finishCard, removeCard };\n"
+  },
+  {
+   "path": "board/duplicates.js",
+   "content": "\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const groups = [];\n  const cards = board.cards();\n  cards.forEach((card, index) => {\n    const isFirst = cards.findIndex((other) => other.title === card.title) === index;\n    if (!isFirst) return;\n    const ids = cards.filter((other) => other.title === card.title).map((other) => other.id);\n    if (ids.length > 1) groups.push({ title: card.title, ids });\n  });\n  return groups;\n}\n\nmodule.exports = { duplicateTitles };\n"
+  },
+  {
+   "path": "board/errors.js",
+   "content": "\"use strict\";\n\n/** Everything the library throws on purpose. */\nclass BoardError extends Error {}\n\nclass UnknownCard extends BoardError {\n  constructor(id) {\n    super(`There is no card ${id} on the board`);\n    this.id = id;\n  }\n}\n\nclass UnknownColumn extends BoardError {\n  constructor(name) {\n    super(`There is no column called ${name}`);\n    this.column = name;\n  }\n}\n\n/** A change that makes no sense, for example an empty title. */\nclass BadChange extends BoardError {}\n\nmodule.exports = { BoardError, UnknownCard, UnknownColumn, BadChange };\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    this.run(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/text.js",
+   "content": "\"use strict\";\n\n/** The board as text, one line per card: `Doing: 3 Write the invitation (done)`. */\nfunction toText(board) {\n  return board.columns\n    .flatMap((column) => column.cards.map((card) => `${column.name}: ${card.id} ${card.title}${card.done ? \" (done)\" : \"\"}`))\n    .join(\"\\n\");\n}\n\n/** How far each column is: `[{ name, cards, done }]`. */\nfunction progress(board) {\n  return board.columns.map(({ name, cards }) => ({\n    name,\n    cards: cards.length,\n    done: cards.filter((card) => card.done).length,\n  }));\n}\n\nmodule.exports = { toText, progress };\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Task board\n\nA board with columns of cards, where every change can be undone. Everything is in memory.\n\n    board/board.js        Board: the columns, the cards and the archive\n    board/errors.js       everything the library throws\n    board/commands.js     the changes: add, move, rename, finish, remove\n    board/history.js      History: making changes, undo and redo\n    board/archive.js      moving finished cards away, as one change\n    board/duplicates.js   cards that say the same\n    board/text.js         the board as text\n\n## Rules\n\n- A change is a command: an object with `apply(board)` and `undo(board)`. A command is only ever undone\n  when the board is as it was right after it was applied.\n- `undo` takes back the latest change that is still in place, and can be used again and again until\n  nothing is left. `redo` makes the changes that were taken back again, one at a time, the latest undone\n  first.\n- Making a new change ends that: whatever was undone before it can't be redone any more.\n- A command that can't be applied throws and leaves everything as it was: the board, and also what can be\n  undone and redone.\n- Undoing puts every card back exactly where it was.\n\n## Tests\n\n    node --test\n"
+  },
+  {
+   "path": "tests/archive.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { archiveFinished } = require(\"../board/archive\");\nconst { Board } = require(\"../board/board\");\nconst { addCard, finishCard } = require(\"../board/commands\");\nconst { History } = require(\"../board/history\");\n\n/** A board from text: `[\"a* b\", \"c\"]` has two columns, and a is finished. */\nfunction boardWith(...columns) {\n  const board = new Board(columns.map((_, i) => `Column ${i + 1}`));\n  const history = new History(board);\n  columns.forEach((text, i) => {\n    for (const word of text.split(\" \").filter(Boolean)) {\n      history.run(addCard(`Column ${i + 1}`, word.replace(\"*\", \"\")));\n      if (word.endsWith(\"*\")) history.run(finishCard(board.nextId - 1));\n    }\n  });\n  const titles = (cards) => cards.map((card) => card.title).join(\" \");\n  return { board, history, state: () => [...board.columns.map((column) => titles(column.cards)), `archive: ${titles(board.archive)}`] };\n}\n\ndescribe(\"archive\", () => {\n  test(\"finished cards go to the archive\", () => {\n    const { history, state } = boardWith(\"a* b c*\", \"d e*\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"b\", \"d\", \"archive: a c e\"]);\n  });\n\n  test(\"undo puts a card back where it was\", () => {\n    const { history, state } = boardWith(\"a b* c\", \"d*\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"a c\", \"\", \"archive: b d\"]);\n    history.undo();\n    assert.deepEqual(state(), [\"a b c\", \"d\", \"archive: \"]);\n  });\n\n  test(\"redo archives them again\", () => {\n    const { history, state } = boardWith(\"a* b\");\n    history.run(archiveFinished());\n    history.undo();\n    history.redo();\n    assert.deepEqual(state(), [\"b\", \"archive: a\"]);\n  });\n\n  test(\"nothing is finished\", () => {\n    const { history, state } = boardWith(\"a b\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"a b\", \"archive: \"]);\n    history.undo();\n    assert.deepEqual(state(), [\"a b\", \"archive: \"]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/duplicates.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { Board } = require(\"../board/board\");\nconst { duplicateTitles } = require(\"../board/duplicates\");\n\nfunction boardWith(...columns) {\n  const board = new Board(columns.map((_, i) => `Column ${i + 1}`));\n  columns.forEach((titles, i) => {\n    board.columns[i].cards = titles.map((title) => ({ id: board.nextId++, title, done: false }));\n  });\n  return board;\n}\nconst cpuSeconds = () => process.cpuUsage().user / 1e6;\n\ndescribe(\"duplicates\", () => {\n  test(\"no title twice\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"Food\"], [\"Cake\"])), []);\n  });\n\n  test(\"the same title in two columns\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"Food\"], [\"Cake\", \"Music\"])), [{ title: \"Music\", ids: [1, 4] }]);\n  });\n\n  test(\"titles have to be exactly equal\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"music\", \"Music \"])), []);\n  });\n\n  test(\"the group whose first card comes first is first\", () => {\n    const groups = duplicateTitles(boardWith([\"Music\", \"Cake\"], [\"Cake\", \"Music\"]));\n    assert.deepEqual(groups, [{ title: \"Music\", ids: [1, 4] }, { title: \"Cake\", ids: [2, 3] }]);\n  });\n\n  test(\"a board with many cards is fast\", () => {\n    const board = boardWith(Array.from({ length: 30_000 }, (_, n) => `Card ${n}`), [\"Card 29999\"]);\n    const began = cpuSeconds();\n    const groups = duplicateTitles(board);\n    assert.ok(cpuSeconds() - began < 0.5, \"it took too long\");\n    assert.deepEqual(groups, [{ title: \"Card 29999\", ids: [30_000, 30_001] }]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/history.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Board } = require(\"../board/board\");\nconst { addCard, finishCard, moveCard, removeCard, renameCard } = require(\"../board/commands\");\nconst { BadChange, UnknownCard, UnknownColumn } = require(\"../board/errors\");\nconst { History } = require(\"../board/history\");\nconst { progress, toText } = require(\"../board/text\");\n\ndescribe(\"history\", () => {\n  let board;\n  let history;\n  beforeEach(() => {\n    board = new Board([\"To do\", \"Doing\"]);\n    history = new History(board);\n    history.run(addCard(\"To do\", \"Invitations\"));\n    history.run(addCard(\"To do\", \"Music\"));\n  });\n  const titles = () => board.columns.map((column) => column.cards.map((card) => card.title));\n\n  test(\"changes show up on the board\", () => {\n    history.run(moveCard(1, \"Doing\"));\n    history.run(finishCard(2));\n    assert.equal(toText(board), \"To do: 2 Music (done)\\nDoing: 1 Invitations\");\n    assert.deepEqual(progress(board)[0], { name: \"To do\", cards: 1, done: 1 });\n  });\n\n  test(\"undo takes changes back one by one\", () => {\n    history.run(renameCard(1, \"Letters\"));\n    history.run(moveCard(2, \"To do\", 0));\n    assert.deepEqual(titles(), [[\"Music\", \"Letters\"], []]);\n    history.undo();\n    assert.deepEqual(titles(), [[\"Letters\", \"Music\"], []]);\n    history.undo();\n    assert.deepEqual(titles(), [[\"Invitations\", \"Music\"], []]);\n  });\n\n  test(\"redo makes a change again\", () => {\n    history.run(removeCard(1));\n    history.undo();\n    assert.equal(history.redo(), true);\n    assert.deepEqual(titles(), [[\"Music\"], []]);\n    assert.equal(history.redo(), false);\n  });\n\n  test(\"a new change after an undo leaves nothing to redo\", () => {\n    history.run(renameCard(1, \"Letters\"));\n    history.undo();\n    history.run(removeCard(1));\n    assert.equal(history.canRedo, false);\n    assert.equal(history.redo(), false);\n    assert.deepEqual(titles(), [[\"Music\"], []]);\n  });\n\n  test(\"with nothing left to undo\", () => {\n    assert.deepEqual([history.undo(), history.undo(), history.undo()], [true, true, false]);\n    assert.equal(history.canUndo, false);\n  });\n\n  test(\"changes that cannot be made\", () => {\n    assert.throws(() => history.run(renameCard(9, \"x\")), UnknownCard);\n    assert.throws(() => history.run(renameCard(1, \" \")), BadChange);\n    assert.throws(() => history.run(moveCard(1, \"Done\")), UnknownColumn);\n    assert.deepEqual(titles(), [[\"Invitations\", \"Music\"], []]);\n  });\n});\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n    this.undone.length = 0; // a new change ends what could be redone\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    this.run(command); // made like any other change\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    this.undone.splice(0); // from here on there is nothing left to redo\n    this.apply(command);\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    this.apply(command);\n    return true;\n  }\n\n  apply(command) {\n    command.apply(this.board);\n    this.made.push(command);\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n    this.undone = [];\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    command.apply(this.board); // not run(): that would forget the rest of what was undone\n    this.made.push(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was. Like every\n * command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  let moved = [];\n  return {\n    apply(board) {\n      moved = [];\n      for (const { cards } of board.columns) {\n        cards.forEach((card, index) => {\n          if (!card.done) return;\n          cards.splice(index, 1);\n          moved.push({ cards, index, card });\n        });\n      }\n      board.archive.push(...moved.map(({ card }) => card));\n    },\n    undo(board) {\n      board.archive.length -= moved.length;\n      // The last one taken goes back first, so every index is right again.\n      for (const { cards, index, card } of [...moved].reverse()) cards.splice(index, 0, card);\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was. Like every\n * command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  const taken = []; // { column, index, card }\n  return {\n    apply(board) {\n      taken.length = 0;\n      for (const column of board.columns) {\n        let index = column.cards.findIndex((card) => card.done);\n        while (index >= 0) {\n          const [card] = column.cards.splice(index, 1);\n          taken.push({ column, index, card });\n          board.archive.push(card);\n          index = column.cards.findIndex((other) => other.done);\n        }\n      }\n    },\n    undo(board) {\n      for (const { column, index, card } of taken) {\n        column.cards.splice(index, 0, card);\n        board.archive.pop();\n      }\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was. Like every\n * command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  let before; // each column's cards as they were\n  let moved;\n  return {\n    apply(board) {\n      before = board.columns.map((column) => column.cards);\n      moved = board.cards().filter((card) => card.done);\n      for (const column of board.columns) column.cards = column.cards.filter((card) => !card.done);\n      board.archive.push(...moved);\n    },\n    undo(board) {\n      board.columns.forEach((column, i) => (column.cards = before[i]));\n      board.archive.splice(board.archive.length - moved.length);\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n"
+  },
+  {
+   "path": "board/duplicates.js",
+   "content": "\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const byTitle = Object.create(null);\n  for (const card of board.cards()) {\n    byTitle[card.title] ??= [];\n    byTitle[card.title].push(card.id);\n  }\n  return Object.entries(byTitle)\n    .filter(([, ids]) => ids.length > 1)\n    .map(([title, ids]) => ({ title, ids }));\n}\n\nmodule.exports = { duplicateTitles };\n"
+  },
+  {
+   "path": "board/duplicates.js",
+   "content": "\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const cards = board.cards();\n  const position = new Map(cards.map((card, index) => [card.id, index]));\n  const firstWith = new Map();\n  const groups = [];\n  for (const card of cards) {\n    const first = firstWith.get(card.title);\n    if (first) groups.push({ title: card.title, ids: [first.id, card.id] });\n    else firstWith.set(card.title, card);\n  }\n  return groups.sort((a, b) => position.get(a.ids[0]) - position.get(b.ids[0]));\n}\n\nmodule.exports = { duplicateTitles };\n"
   }
  ]
 }

@@ -346,6 +346,7 @@ export type AssistantRequest = Required<Schemas["CodingAssistantRequest"]>;
  */
 export async function streamAssistantReply(params: AssistantRequest, options: TextStreamOptions): Promise<string> {
   const body: AssistantRequest = {
+    language: params.language,
     part_title: params.part_title,
     part_brief: params.part_brief,
     files: params.files.map(({ path, content }) => ({ path, content })),
@@ -367,6 +368,7 @@ export async function gradeCodingRound(
   return postJson<CodingRoundGrades, "CodingRoundGradeRequest">(
     "/api/coding-round/grade",
     {
+      language: params.language,
       project_title: params.project_title,
       parts: params.parts.map(({ title, brief }) => ({ title, brief })),
       diff: params.diff,

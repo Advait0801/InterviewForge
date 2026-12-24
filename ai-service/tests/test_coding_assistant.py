@@ -3,6 +3,7 @@
 No model is called: `astream_with_fallback` is a scripted generator.
 """
 import asyncio
+import hashlib
 
 import pytest
 
@@ -11,7 +12,7 @@ pytest.importorskip("fastapi.testclient")
 from fastapi.testclient import TestClient
 
 from app.interview import coding_assistant as assistant
-from app.interview.coding_assistant import SourceFile, code_block, is_cut_off, with_prepared_files
+from app.interview.coding_assistant import JAVASCRIPT, RULES, SourceFile, code_block, is_cut_off, with_prepared_files
 from tests.test_interview_stream import FakeStream, _drive, _parse
 from app.llm.openrouter import ModelError
 
@@ -174,6 +175,21 @@ def test_one_system_message_first_then_the_chat_with_the_files_last():
     assert [m.type for m in messages] == ["system", "human", "ai", "human"]
     assert "What does {x} do?" in messages[-1].content
     assert "x = {1: 2}" in messages[-1].content and "x = {1: 2}" not in messages[1].content
+
+
+def test_a_python_projects_prompt_is_the_one_that_was_measured():
+    """The recorded evals (D-082, D-084) are about these words. After a change on purpose, record them again."""
+    digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
+    assert (digest(RULES), digest(assistant.PREPARED)) == ("52b3117fb65da588", "191f661c4a5d0752")
+    python = _messages(REQUEST)[0].content
+    assert python.startswith(f"{RULES}\n\nThe part they are on now: ") and "JavaScript" not in python
+    assert _messages({**REQUEST, "language": "python3"})[0].content == python
+
+
+def test_a_javascript_project_adds_its_own_rules_in_the_one_system_message():
+    messages = _messages({**PREPARED, "language": "javascript"})
+    assert [m.type for m in messages].count("system") == 1
+    assert "CommonJS" in messages[0].content and messages[0].content.replace(JAVASCRIPT, "") == _messages(PREPARED)[0].content
 
 
 def test_nothing_the_candidate_writes_reaches_the_system_message():

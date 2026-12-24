@@ -8,6 +8,7 @@ from app.api.schemas import CodingAssistantStreamEvent, documented
 from app.api.streaming import EventStreamResponse, IncompleteOutput, stream_reply
 from app.interview.coding_assistant import (
     MAX_REPLY_CHARS,
+    Language,
     SourceFile,
     chat_messages,
     is_cut_off,
@@ -32,6 +33,7 @@ class ChatTurn(BaseModel):
 
 
 class CodingAssistantRequest(BaseModel):
+    language: Language = Field(default="python3", description="The project's language.")
     part_title: str = Field(..., max_length=200)
     part_brief: str = Field(..., max_length=4_000)
     files: List[SourceFile] = Field(..., min_length=1, max_length=MAX_FILES)
@@ -53,7 +55,7 @@ class CodingAssistantRequest(BaseModel):
 def build_payload(req: CodingAssistantRequest) -> dict:
     """The chain's input: everything the model is told."""
     return {
-        "system": system_prompt(req.part_title, req.part_brief, bool(req.prepared)),
+        "system": system_prompt(req.part_title, req.part_brief, bool(req.prepared), req.language),
         "messages": chat_messages(req.files, [(t.role, t.content) for t in req.history], req.message, req.prepared),
     }
 

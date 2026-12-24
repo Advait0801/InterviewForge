@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ProjectFile, ProjectRunRequest } from "./code-runner.client";
+import type { ProjectFile, ProjectLanguage, ProjectRunRequest } from "./code-runner.client";
 import { badRequest } from "./errors";
 import { MAX_CODE_CHARS, MAX_PROJECT_EDIT_BYTES } from "./limits";
 
@@ -40,7 +40,7 @@ export type PlantedFlaw = {
 type Manifest = {
   slug: string;
   title: string;
-  language: "python3";
+  language: ProjectLanguage;
   editable: string[];
   parts: Array<{ id: string; title: string; brief: string }>;
   tests: ProjectTest[];
@@ -56,10 +56,12 @@ export type RoundProject = Manifest & {
 export type Suite = "visible" | "hidden";
 
 const HIDDEN_DIR = "hidden_tests";
+/** Python ids are dotted; a JavaScript id starts with the file: "hidden_tests/x.test.js > group > name". */
+const HIDDEN_ID = new RegExp(`^${HIDDEN_DIR}[./]`);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const cache = new Map<string, RoundProject>();
 
-export const isHiddenTest = (test: Pick<ProjectTest, "id">) => test.id.startsWith(`${HIDDEN_DIR}.`);
+export const isHiddenTest = (test: Pick<ProjectTest, "id">) => HIDDEN_ID.test(test.id);
 
 /** Every source file under `dir`, as paths relative to it, optionally under a prefix. */
 function readTree(dir: string, prefix = ""): ProjectFile[] {
@@ -68,7 +70,7 @@ function readTree(dir: string, prefix = ""): ProjectFile[] {
     .flatMap((entry) => {
       const path = `${prefix}${entry.name}`;
       if (entry.isDirectory()) return entry.name === "__pycache__" ? [] : readTree(join(dir, entry.name), `${path}/`);
-      return /\.(py|md)$/.test(entry.name) ? [{ path, content: readFileSync(join(dir, entry.name), "utf8") }] : [];
+      return /\.(py|js|md)$/.test(entry.name) ? [{ path, content: readFileSync(join(dir, entry.name), "utf8") }] : [];
     });
 }
 

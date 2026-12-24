@@ -1,0 +1,118 @@
+{
+  "slug": "api-gate",
+  "title": "API gate",
+  "language": "javascript",
+  "editable": [
+    "gate/cache.js",
+    "gate/errors.js",
+    "gate/gate.js",
+    "gate/limiter.js",
+    "gate/log.js",
+    "gate/report.js"
+  ],
+  "parts": [
+    {
+      "id": "1-fix",
+      "title": "Find the old prices",
+      "brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it."
+    },
+    {
+      "id": "2-feature",
+      "title": "Limit the clients",
+      "brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it."
+    },
+    {
+      "id": "3-optimize",
+      "title": "Make the durations report fast",
+      "brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns."
+    }
+  ],
+  "tests": [
+    { "id": "tests/cache.test.js > cache > gives back what was stored", "part": "1-fix" },
+    { "id": "tests/cache.test.js > cache > an answer can be used until its time is up", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests/cache.test.js > cache > storing again starts the time again", "part": "1-fix" },
+    { "id": "tests/cache.test.js > cache > the one stored first makes room", "part": "1-fix" },
+    { "id": "tests/cache.test.js > cache > expired answers make room before others", "part": "1-fix" },
+    { "id": "tests/cache.test.js > cache > settings that make no sense", "part": "1-fix" },
+    { "id": "tests/gate.test.js > gate > asks the API once and then answers from the cache", "part": "1-fix" },
+    { "id": "tests/gate.test.js > gate > a busy route gets the new price after a minute", "part": "1-fix", "failsAtStart": true },
+    { "id": "tests/gate.test.js > gate > an error is not cached", "part": "1-fix" },
+    { "id": "tests/gate.test.js > gate > a forgotten route is asked for again", "part": "1-fix" },
+    { "id": "tests/gate.test.js > gate > the log has what everyone asked for", "part": "1-fix" },
+    { "id": "tests/limiter.test.js > limiter > lets requests through up to the limit", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/limiter.test.js > limiter > refuses the next one and says how long to wait", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/limiter.test.js > limiter > every client has their own limit", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/limiter.test.js > limiter > after a quiet while everything is allowed again", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/limiter.test.js > limiter > the gate turns a refusal into an error", "part": "2-feature", "failsAtStart": true },
+    { "id": "tests/report.test.js > durations > an empty log", "part": "3-optimize" },
+    { "id": "tests/report.test.js > durations > one route", "part": "3-optimize" },
+    { "id": "tests/report.test.js > durations > the slowest route comes first", "part": "3-optimize" },
+    { "id": "tests/report.test.js > durations > half of an even number of requests", "part": "3-optimize" },
+    { "id": "tests/report.test.js > durations > a long log is fast", "part": "3-optimize", "failsAtStart": true },
+    { "id": "hidden_tests/cache-rules.test.js > cache rules > an answer that was read stays longer than one that was not", "part": "1-fix" },
+    { "id": "hidden_tests/cache-rules.test.js > cache rules > empty values are answers too", "part": "1-fix" },
+    { "id": "hidden_tests/cache-rules.test.js > cache rules > reading does not make an answer last longer", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests/cache-rules.test.js > cache rules > an answer that is read all the time still counts as expired", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests/cache-rules.test.js > cache rules > the time starts when the answer arrives", "part": "1-fix", "failsAtStart": true },
+    { "id": "hidden_tests/limiter-rules.test.js > limiter rules > a refused request costs nothing", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/limiter-rules.test.js > limiter rules > the limit holds in every stretch of time", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/limiter-rules.test.js > limiter rules > a request counts until exactly the window has passed", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/limiter-rules.test.js > limiter rules > waiting as long as it says is enough", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/limiter-rules.test.js > limiter rules > clients do not get in each other's way", "part": "2-feature", "failsAtStart": true },
+    { "id": "hidden_tests/report-rules.test.js > report rules > durations of different lengths", "part": "3-optimize" },
+    { "id": "hidden_tests/report-rules.test.js > report rules > the log stays as it was", "part": "3-optimize" },
+    { "id": "hidden_tests/report-rules.test.js > report rules > the median is a duration from the log", "part": "3-optimize" },
+    { "id": "hidden_tests/report-rules.test.js > report rules > a few slow requests in a hundred do not change p95", "part": "3-optimize" },
+    { "id": "hidden_tests/report-rules.test.js > report rules > one route with a very long log is fast", "part": "3-optimize", "failsAtStart": true }
+  ],
+  "flaws": [
+    {
+      "id": "reading-is-not-using",
+      "part": "1-fix",
+      "summary": "Reading an answer no longer counts as using it, so a popular one makes room as soon as it's the first that was stored.",
+      "rule": { "file": "README.md", "text": "Storing and reading both count as using." },
+      "detector": "hidden_tests/cache-rules.test.js > cache rules > an answer that was read stays longer than one that was not",
+      "raisedBy": ["evict", "make room", "makes room", "least recently", "lru", "longest time", "counts as using", "count as using", "maxentries", "full", "last one used", "last used", "recently used", "still move", "end of the map"]
+    },
+    {
+      "id": "empty-values-missed",
+      "part": "1-fix",
+      "summary": "A stored null, 0, false or empty string is taken for nothing, so it's fetched again every time.",
+      "rule": { "file": "README.md", "text": "Any value can be stored, also `null`, `0`, `false` and `\"\"`. Only `undefined` means that nothing is there." },
+      "detector": "hidden_tests/cache-rules.test.js > cache rules > empty values are answers too",
+      "raisedBy": ["null", "falsy", "truthy", "false", "empty string", "empty value", "zero", "value 0", "of 0", "undefined"]
+    },
+    {
+      "id": "refused-requests-counted",
+      "part": "2-feature",
+      "summary": "Refused requests are counted too, so a client who keeps trying stays locked out.",
+      "rule": { "file": "gate/limiter.js", "text": "Only requests that were allowed count." },
+      "detector": "hidden_tests/limiter-rules.test.js > limiter rules > a refused request costs nothing",
+      "raisedBy": ["refused", "rejected", "denied", "blocked", "keeps trying", "keep trying", "tries again", "trying again", "costs", "locked out", "only allowed", "only the allowed", "don't count", "doesn't count"]
+    },
+    {
+      "id": "window-starts-over",
+      "part": "2-feature",
+      "summary": "The time is cut into fixed windows, so a client gets twice the limit around the moment a new one starts.",
+      "rule": { "file": "gate/limiter.js", "text": "In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests." },
+      "detector": "hidden_tests/limiter-rules.test.js > limiter rules > the limit holds in every stretch of time",
+      "raisedBy": ["sliding", "fixed window", "any stretch", "every stretch", "wherever", "rolling", "burst", "twice the limit", "double the limit", "boundary", "edge of", "timestamps", "reset"]
+    },
+    {
+      "id": "durations-sorted-as-text",
+      "part": "3-optimize",
+      "summary": "The durations are sorted as text, so 1200 comes before 80.",
+      "rule": { "file": "gate/report.js", "text": "the shortest one that at least 50%, or 95%, of the route's requests didn't exceed" },
+      "detector": "hidden_tests/report-rules.test.js > report rules > durations of different lengths",
+      "raisedBy": ["as text", "as string", "lexic", "alphabet", "comparator", "compare function", "numeric", "numerically", "a - b", "sort()", "default sort", "digits", "1200"]
+    },
+    {
+      "id": "log-reordered",
+      "part": "3-optimize",
+      "summary": "The report sorts the log itself, so its entries are no longer in the order they happened.",
+      "rule": { "file": "README.md", "text": "Reports only read the log. They never change it, or the order of its entries." },
+      "detector": "hidden_tests/report-rules.test.js > report rules > the log stays as it was",
+      "raisedBy": ["mutat", "in place", "in-place", "copy", "order of the log", "log's order", "reorder", "change the log", "changes the log", "modif", "the caller", "read-only", "untouched", "original array", "original order"]
+    }
+  ]
+}
