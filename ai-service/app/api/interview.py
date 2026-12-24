@@ -49,6 +49,7 @@ from app.api.schemas import (
     StructuredEvaluationOutput,
     documented,
 )
+from app.llm.openrouter import ModelError
 from app.api.streaming import EventStreamResponse, IncompleteOutput, llm_error, stream_reply
 
 router = APIRouter(prefix="/api/interview", tags=["interview"])
@@ -234,6 +235,8 @@ async def generate_question(req: GenerateQuestionRequest):
     top_k = req.top_k or config.RAG_TOP_K
     try:
         retrieved = rag.retrieve(req.topic, top_k=top_k)
+    except ModelError as exc:
+        _raise_llm_http_error(exc)
     except Exception as e:
         global _rag_service
         _rag_service = None
@@ -319,6 +322,8 @@ def _prepare_next_question(req: NextQuestionRequest):
             user_id=req.user_id,
             session_id=req.session_id,
         )
+    except ModelError as exc:  # the query couldn't be embedded; Chroma is fine
+        _raise_llm_http_error(exc)
     except Exception as e:
         global _rag_service
         _rag_service = None

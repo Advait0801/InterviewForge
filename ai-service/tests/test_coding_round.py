@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.interview import coding_round
 from app.interview.coding_round import MAX_JUDGED, QUALITY, Message, chat_prompt, quality_prompt, read_communication
+from app.llm.openrouter import ModelError
 
 PATH = "/api/coding-round/grade"
 REQUEST = {
@@ -160,7 +161,7 @@ def test_an_incomplete_or_out_of_range_answer_is_a_503_never_a_guess(client, mod
 
 
 def test_provider_errors_keep_their_meaning(client, model):
-    model(RuntimeError("429 quota"))
+    model(ModelError("rate_limited"))
     assert client.post(PATH, json=REQUEST).status_code == 429
     model(RuntimeError("boom"))
     assert client.post(PATH, json=REQUEST).status_code == 503
@@ -197,16 +198,16 @@ def test_the_prompt_goes_through_the_template_and_has_one_system_message_first(m
             seen["text"] = messages[-1].content
             return super()._call(messages, *args, **kwargs)
 
-    def get_llm(provider=None, temperature=None):
+    def get_llm(model=None, temperature=None):
         seen["temperature"] = temperature
         return Recorder(responses=[json.dumps(answer())])
 
     monkeypatch.setattr(chains, "_get_llm", get_llm)
     parts = [("T", "B")]
-    result = chains.coding_round_quality_chain("gemini").invoke(quality_prompt("P", parts, REQUEST["diff"]))
+    result = chains.coding_round_quality_chain("m").invoke(quality_prompt("P", parts, REQUEST["diff"]))
     assert seen["types"] == ["system", "human"] and seen["temperature"] == 0
     assert "+y = {1: 2}" in seen["text"] and result["fit"]["score"] == 3
-    chains.coding_round_chat_chain("gemini").invoke(chat_prompt("P", parts, said(("a", "What does {x} do?"))))
+    chains.coding_round_chat_chain("m").invoke(chat_prompt("P", parts, said(("a", "What does {x} do?"))))
     assert seen["types"] == ["system", "human"] and "What does {x} do?" in seen["text"]
 
 
@@ -214,13 +215,3 @@ def test_the_rubric_gives_nothing_away():
     text = (coding_round.QUALITY_RULES + coding_round.CHAT_RULES).lower()
     for word in ("hidden", "planted", "flaw", "detector", "on purpose", "points"):
         assert word not in text
-
-
-@pytest.mark.parametrize(
-    "message, seconds",
-    [("Please retry in 4h2m12.876817356s. [links", 14533), ("retry in 23.5s", 24), ("Please retry in 1m3s.", 63), ("retry in 812.5ms", 1), ("retry in 40", 40), ("429 quota", 60)],
-)
-def test_a_provider_is_left_alone_for_as_long_as_it_asks(message, seconds):
-    from app.llm.chains import _extract_retry_seconds
-
-    assert _extract_retry_seconds(RuntimeError(message)) == seconds

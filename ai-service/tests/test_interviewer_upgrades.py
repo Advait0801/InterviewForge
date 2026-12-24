@@ -32,7 +32,7 @@ PINNED = {
 
 
 def _render(name, monkeypatch, **extra):
-    monkeypatch.setattr(chains, "_get_llm", lambda provider=None: FakeListChatModel(responses=["{}"]))
+    monkeypatch.setattr(chains, "_get_llm", lambda model=None: FakeListChatModel(responses=["{}"]))
     prompt = getattr(chains, name)(None).first
     values = {k: v for k, v in PAYLOAD.items() if k in prompt.input_variables}
     return prompt.format_messages(**values, **extra)
@@ -74,7 +74,7 @@ def test_exactly_one_system_message_and_it_comes_first(name, persona, monkeypatc
     """Gemini's client raises on any system message after the first. The first live eval
     run hit exactly that; a fake model doesn't care, so this pins the shape instead."""
     extra = {"level": 1, "level_description": "d", "previous_hints": "None.", "draft": "x"}
-    monkeypatch.setattr(chains, "_get_llm", lambda provider=None: FakeListChatModel(responses=["{}"]))
+    monkeypatch.setattr(chains, "_get_llm", lambda model=None: FakeListChatModel(responses=["{}"]))
     prompt = getattr(chains, name)(None).first
     values = {k: v for k, v in {**PAYLOAD, **extra}.items() if k in prompt.input_variables}
     messages = prompt.format_messages(**values, persona_instructions=chains.persona_instructions(persona))
@@ -84,7 +84,7 @@ def test_exactly_one_system_message_and_it_comes_first(name, persona, monkeypatc
 
 def test_grading_has_no_persona_slot(monkeypatch):
     """Tone must never move a score."""
-    monkeypatch.setattr(chains, "_get_llm", lambda provider=None: FakeListChatModel(responses=["{}"]))
+    monkeypatch.setattr(chains, "_get_llm", lambda model=None: FakeListChatModel(responses=["{}"]))
     evaluation = chains.structured_evaluation_chain(None).first
     assert "persona_instructions" not in evaluation.input_variables
     assert "persona_instructions" not in evaluation.partial_variables

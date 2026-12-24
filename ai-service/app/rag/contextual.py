@@ -42,13 +42,11 @@ WORKERS = int(os.getenv("CONTEXTUAL_WORKERS", "8"))
 
 def _summarise(document: str, chunk: str) -> Optional[str]:
     try:
-        from app.llm.chains import _get_llm
+        from app.llm.chains import invoke_text
 
-        llm = _get_llm(None)
         prompt = CONTEXT_PROMPT.format(document=document[:MAX_DOC_CHARS], chunk=chunk[:4000])
-        result = llm.invoke(prompt)
-        text = getattr(result, "content", None) or str(result)
-        line = " ".join(str(text).split())
+        text = invoke_text(prompt, label="contextual", timeout=2 * config.LLM_TIMEOUT_SECONDS)
+        line = " ".join(text.split())
         return line[:300] or None
     except Exception as exc:
         log.warning("contextual summary failed: %s", str(exc)[:120])

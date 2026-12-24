@@ -51,7 +51,7 @@ class TestRerank:
         assert [h["id"] for h in out] == ["2", "0", "1"]
 
     def test_llm_failure_keeps_first_stage_order(self, monkeypatch):
-        def boom(provider):
+        def boom(model):
             raise RuntimeError("provider down")
         monkeypatch.setattr("app.llm.chains._get_llm", boom)
         out = R.rerank("q", hits(4), keep=2)

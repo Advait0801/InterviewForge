@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.llm.chains import invoke_with_fallback, recommendation_chain
+from app.api.streaming import llm_error
 from app.api.schemas import RecommendationOutput, documented
 
 router = APIRouter(prefix="/api/recommendations", tags=["recommendations"])
@@ -21,14 +22,6 @@ class RecommendRequest(BaseModel):
     )
     weak_topics: List[str] = Field(default_factory=list)
     recent_notes: Optional[str] = Field(default=None, description="Optional short summary for the model.")
-
-
-def _raise_llm_http_error(exc: Exception) -> None:
-    text = str(exc)
-    lowered = text.lower()
-    if "429" in lowered or "quota" in lowered or "rate limit" in lowered or "resourceexhausted" in lowered:
-        raise HTTPException(status_code=429, detail=f"LLM rate limited: {text}")
-    raise HTTPException(status_code=503, detail=f"LLM unavailable: {text}")
 
 
 def _format_distribution(d: Dict[str, Any]) -> str:
@@ -57,6 +50,6 @@ async def recommend(req: RecommendRequest):
             },
         )
     except Exception as exc:
-        _raise_llm_http_error(exc)
+        raise llm_error(exc)
 
     return result

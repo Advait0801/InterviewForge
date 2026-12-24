@@ -30,7 +30,6 @@ from app.ingest.sources import is_allowed
 log = logging.getLogger(__name__)
 
 MAX_PAGES_PER_FETCH = int(os.getenv("LIVE_FETCH_MAX_PAGES", "3"))
-DISCOVERY_ENABLED = os.getenv("LIVE_FETCH_DISCOVERY", "gemini").strip().lower()
 
 
 @dataclass
@@ -97,43 +96,14 @@ def url_key(url: str) -> str:
 
 
 def discover_urls(query: str, *, limit: int = MAX_PAGES_PER_FETCH) -> List[str]:
-    """Find candidate URLs for a query.
+    """Candidate URLs for a query: none, because nothing searches the web (D-084, F-20).
 
-    Uses Gemini's Google Search grounding, which avoids taking on a separate
-    search-API dependency and key. Results are filtered through the allowlist, so
-    discovery can propose anything and only permitted domains survive.
+    Gemini's Google Search did this and was refused on the free tier every time. OpenRouter's web
+    search costs $0.014 a query, about as much as a whole interview. The rest of the path stays:
+    return URLs from here and set LIVE_FETCH_ENABLED=true to turn it on. Results are filtered
+    through the allowlist, so a search may propose anything.
     """
-    if DISCOVERY_ENABLED == "off":
-        return []
-    try:
-        from google import genai
-        from google.genai import types
-
-        from app.core import config
-
-        client = genai.Client(api_key=config.GEMINI_API_KEY)
-        resp = client.models.generate_content(
-            model=config.GEMINI_MODEL,
-            contents=(
-                "Find authoritative engineering-blog articles for this technical "
-                f"interview topic. Reply with URLs only.\n\nTopic: {query}"
-            ),
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-            ),
-        )
-        urls: List[str] = []
-        for cand in getattr(resp, "candidates", []) or []:
-            meta = getattr(cand, "grounding_metadata", None)
-            for chunk in (getattr(meta, "grounding_chunks", None) or []):
-                web = getattr(chunk, "web", None)
-                uri = getattr(web, "uri", None) if web else None
-                if uri and uri not in urls:
-                    urls.append(uri)
-        return urls[: limit * 4]  # over-fetch; most will fail the allowlist
-    except Exception as exc:  # discovery must never break the interview
-        log.warning("live discovery failed: %s", exc)
-        return []
+    return []
 
 
 def ingest_urls(

@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import FastAPI, Request
 from datetime import datetime, timezone
@@ -12,10 +13,15 @@ from app.api.coding_assistant import router as coding_assistant_router
 from app.api.coding_round import router as coding_round_router
 from app.api.recommendations import router as recommendations_router
 from app.api.resume import router as resume_router
+from app.core import config
 
 load_dotenv()
 
 app = FastAPI(title="InterviewForge AI Service", version="1.0.0")
+
+if not config.OPENROUTER_API_KEY:
+    # Not fatal: /health, tests and CI run without it. Every AI feature answers 503.
+    logging.getLogger(__name__).error("OPENROUTER_API_KEY is not set: every AI feature will answer 503 until it is.")
 
 
 def _openapi():

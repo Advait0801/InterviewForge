@@ -6,7 +6,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.core import config
+from app.core.observability import timed
 from app.llm.chains import invoke_with_fallback, voice_explanation_rubric_chain
+from app.llm.openrouter import ModelError, post, report
+from app.api.streaming import llm_error
 from app.api.schemas import TranscriptResponse, VoiceEvaluationResponse, documented
 
 router = APIRouter(prefix="/api/speech", tags=["speech"])
@@ -24,14 +27,6 @@ class EvaluateExplanationRequest(TranscribeRequest):
     context: Optional[str] = Field(default="", description="Optional reference context.")
 
 
-def _raise_llm_http_error(exc: Exception) -> None:
-    text = str(exc)
-    lowered = text.lower()
-    if "429" in lowered or "quota" in lowered or "rate limit" in lowered or "resourceexhausted" in lowered:
-        raise HTTPException(status_code=429, detail=f"LLM rate limited: {text}")
-    raise HTTPException(status_code=503, detail=f"LLM unavailable: {text}")
-
-
 def _decode_audio(audio_b64: str) -> bytes:
     try:
         return base64.b64decode(audio_b64, validate=True)
@@ -39,9 +34,9 @@ def _decode_audio(audio_b64: str) -> bytes:
         raise HTTPException(status_code=400, detail=f"Invalid audioBase64 payload: {exc}")
 
 
-# Whisper infers the container from the upload's file extension, so a Safari
-# recording (audio/mp4) sent as "recording.webm" is rejected as unreadable.
-_EXTENSION_BY_MIME = {
+# Whisper is told the container by name, so a Safari recording (audio/mp4) sent as "webm" is
+# rejected as unreadable.
+_FORMAT_BY_MIME = {
     "audio/webm": "webm",
     "audio/ogg": "ogg",
     "audio/mp4": "mp4",
@@ -51,6 +46,7 @@ _EXTENSION_BY_MIME = {
     "audio/wav": "wav",
     "audio/x-wav": "wav",
 }
+_FORMATS = {"flac", "m4a", "mp3", "mp4", "mpeg", "mpga", "oga", "ogg", "wav", "webm"}
 
 # Whisper's upload limit.
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
@@ -61,46 +57,44 @@ UNREADABLE_RECORDING = (
 )
 
 
-def _upload_name(req: TranscribeRequest) -> tuple[str, str]:
+def _audio_format(req: TranscribeRequest) -> str:
     mime = req.mimeType.split(";", 1)[0].strip().lower()
     if not mime.startswith("audio/"):
         raise HTTPException(status_code=400, detail=f"mimeType must be an audio type, got {req.mimeType!r}.")
-    if req.filename:
-        return req.filename, mime
-    return f"recording.{_EXTENSION_BY_MIME.get(mime, 'webm')}", mime
+    extension = (req.filename or "").rpartition(".")[2].lower()
+    return extension if extension in _FORMATS else _FORMAT_BY_MIME.get(mime, "webm")
 
 
 def _transcribe_audio(req: TranscribeRequest) -> str:
     """Blocking: makes a synchronous provider call. Run it via run_in_threadpool."""
-    if not config.OPENAI_API_KEY:
-        raise HTTPException(status_code=503, detail="Speech transcription unavailable: OPENAI_API_KEY not configured.")
-
-    filename, mime = _upload_name(req)
+    audio_format = _audio_format(req)
     audio_bytes = _decode_audio(req.audioBase64)
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="audioBase64 decoded to empty payload.")
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Recording is larger than the 25 MB transcription limit.")
 
-    import openai
-
+    # JSON, not the multipart form the OpenAI client would send: only this shape has a field for
+    # the privacy setting.
+    body = {
+        "model": config.TRANSCRIPTION_MODEL,
+        "input_audio": {"data": base64.b64encode(audio_bytes).decode(), "format": audio_format},
+        **({"language": req.language} if req.language else {}),
+    }
     try:
-        client = openai.OpenAI(api_key=config.OPENAI_API_KEY)
-        response = client.audio.transcriptions.create(
-            model="whisper-1",
-            file=(filename, audio_bytes, mime),
-            language=req.language or None,
-        )
-    except openai.BadRequestError:
-        # The provider rejected the audio itself: retrying the same bytes cannot help,
-        # so this is the caller's problem (422), not an outage (503).
-        raise HTTPException(status_code=422, detail=UNREADABLE_RECORDING)
-    except openai.RateLimitError as exc:
-        raise HTTPException(status_code=429, detail=f"Speech transcription rate limited: {exc}")
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Speech transcription failed: {exc}")
+        with timed("transcription", config.TRANSCRIPTION_MODEL) as call:
+            response = post("/audio/transcriptions", body, timeout=config.TRANSCRIPTION_TIMEOUT_SECONDS, call=call)
+    except ModelError as error:
+        report(error, chain="transcription", model=config.TRANSCRIPTION_MODEL)
+        if error.kind == "rejected":
+            # The provider rejected the audio itself: retrying the same bytes cannot help,
+            # so this is the caller's problem (422), not an outage (503).
+            raise HTTPException(status_code=422, detail=UNREADABLE_RECORDING)
+        if error.kind == "rate_limited":
+            raise HTTPException(status_code=429, detail=f"Speech transcription rate limited: {error}")
+        raise HTTPException(status_code=503, detail=f"Speech transcription failed: {error}")
 
-    text = (response.text or "").strip()
+    text = str(response.get("text") or "").strip()
     if not text:
         raise HTTPException(status_code=422, detail="No speech was detected in the recording.")
     return text
@@ -128,7 +122,7 @@ async def evaluate_explanation(req: EvaluateExplanationRequest):
             },
         )
     except Exception as exc:
-        _raise_llm_http_error(exc)
+        raise llm_error(exc)
 
     return {
         "transcript": transcript,
