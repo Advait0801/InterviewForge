@@ -300,7 +300,6 @@ WORDS = {"pieces": ["This looks up bookings.\n\n", "It works by looking."]}
 
 
 def test_the_assistants_model_answers_and_the_main_one_writes_around_planted_code(client, openrouter, monkeypatch):
-    monkeypatch.setattr(assistant, "USUAL_START", (0.0, 0.0, 0.0))
     openrouter.script.update({ASSISTANT: WORDS, MAIN: WORDS})
     _reply(client, REQUEST)
     _reply(client, PREPARED)
@@ -313,34 +312,125 @@ def test_the_usual_models_stand_behind_the_assistants(client, openrouter):
     assert text == "".join(WORDS["pieces"]) and openrouter.models == [ASSISTANT, MAIN, FALLBACK]
 
 
-@pytest.mark.parametrize("cooling, held", [(False, True), (True, False)])
-def test_planted_code_starts_no_sooner_than_an_ordinary_reply(stream, monkeypatch, cooling, held):
-    """The main model is faster, and a quick reply would say what is in it. When the assistant's model is
-    out, ordinary replies are quick too, and then waiting would give it away."""
-    import app.api.coding_assistant as api
+HAIKU, MINI = "anthropic/claude-haiku-5.5", "openai/gpt-4o-mini"
+
+
+class Clock:
+    """time.monotonic and asyncio.sleep without waiting: only sleeping takes time."""
+
+    def __init__(self, monkeypatch):
+        self.now = 100.0
+        monkeypatch.setattr(assistant.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(assistant.asyncio, "sleep", self.sleep)
+
+    async def sleep(self, seconds):
+        self.now += seconds
+
+
+def _released(monkeypatch, model, said=("Words first.\n\n", "Then more."), code=CODE * 60):
+    """[(seconds, text)] of one prepared reply, whose words are all there at once."""
+    with monkeypatch.context() as patch:
+        clock, out = Clock(patch), []
+
+        async def words():
+            for text in said:
+                yield text
+
+        async def run():
+            files = [SourceFile(path="app/a.py", content=code)]
+            async for piece in assistant.at_the_pace_of(model, with_prepared_files(words(), files)):
+                out.append((clock.now - 100.0, piece))
+
+        asyncio.run(run())
+    return out
+
+
+@pytest.mark.parametrize("model", [HAIKU, MINI, "main/model"])
+def test_words_and_planted_code_come_at_the_pace_of_the_model_that_answers_ordinary_questions(monkeypatch, model):
+    pace = assistant.PACES.get(model, assistant.MAIN_PACE)
+    rates, starts = set(), set()
+    for _ in range(40):
+        out = _released(monkeypatch, model)
+        text = "".join(piece for _, piece in out)
+        assert text == f"Words first.\n\n{code_block(SourceFile(path='app/a.py', content=CODE * 60))}\n\nThen more."
+        start, end = out[0][0], out[-1][0]
+        rate = len(text) / (end - start)
+        assert pace.chars_per_second[0] * 0.95 <= rate <= pace.chars_per_second[1] * 1.1
+        assert max(len(piece) for _, piece in out) <= pace.piece[1]
+        # No part of it comes faster than the rest: the code no sooner than the words.
+        for (a, _), (b, _) in zip(out, out[200:]):
+            assert b > a
+        low, high, _usual = pace.start or (0.0, 0.0, 0.0)
+        assert low <= start <= high
+        rates.add(round(rate))
+        starts.add(round(start, 2))
+    assert len(rates) > 20 and (len(starts) > 20) is bool(pace.start)
+
+
+def test_slow_words_are_not_followed_by_a_rush(monkeypatch):
+    clock = Clock(monkeypatch)
+    times = []
+
+    async def words():
+        yield "One.\n\n"
+        clock.now += 20
+        yield "Two " * 200
+
+    async def run():
+        async for _ in assistant.at_the_pace_of(HAIKU, words()):
+            times.append(clock.now)
+
+    asyncio.run(run())
+    assert times[-1] - next(t for t in times if t >= 120) > 800 / 1310 * 0.8
+
+
+@pytest.mark.parametrize("out, answering", [((), ASSISTANT), ((ASSISTANT,), MAIN), ((ASSISTANT, MAIN), FALLBACK)])
+def test_the_pace_is_that_of_the_model_really_answering(client, stream, monkeypatch, out, answering):
+    """While the assistant's model cools down, ordinary replies are the main model's, and quick."""
     from app.llm import chains
 
     stream(WORDS["pieces"])
-    waited = []
+    asked = []
 
-    async def sleep(seconds):
-        waited.append(seconds)
+    async def spy(model, source):
+        asked.append(model)
+        async for text in source:
+            yield text
 
-    monkeypatch.setattr(assistant.asyncio, "sleep", sleep)
-    if cooling:
-        chains._cooldowns[ASSISTANT] = 1e12
-
-    async def first():
-        response = await api.chat_stream(api.CodingAssistantRequest(**PREPARED))
-        return [chunk async for chunk in response.body_iterator]
-
-    asyncio.run(first())
-    longest = max(waited)
-    assert (longest > assistant.USUAL_START[0] - 0.5) is held and longest <= assistant.USUAL_START[1]
+    monkeypatch.setattr("app.api.coding_assistant.at_the_pace_of", spy)
+    for model in out:
+        chains._cooldowns[model] = 1e12
+    _reply(client, PREPARED)
+    _reply(client, REQUEST)  # an ordinary reply is never held back
+    assert asked == [answering]
 
 
-def test_an_ordinary_reply_is_never_held_back(client, stream, monkeypatch):
-    stream(["Sure."])
-    monkeypatch.setattr(assistant, "starting_as_usual", None)
-    monkeypatch.setattr("app.api.coding_assistant.starting_as_usual", None)
-    assert _reply(client, REQUEST)[1] == "Sure."
+@pytest.mark.parametrize("leave_after", [0, 3])
+def test_leaving_a_paced_reply_stops_the_model_at_once(stream, monkeypatch, leave_after):
+    """While waiting to start, and between two pieces."""
+    fake = stream(["One.\n\n", "Two."] + ["more "] * 50)
+    monkeypatch.undo()  # the real clock
+    import app.api.coding_assistant as api
+
+    monkeypatch.setattr(api, "astream_with_fallback", fake)
+    monkeypatch.setitem(assistant.PACES, "slow", assistant.Pace((30.0, 31.0, 30.5) if leave_after == 0 else None, (1, 2), (1, 2), (0.0, 0.0)))
+    monkeypatch.setattr(api, "next_model", lambda _first: "slow")
+
+    async def run():
+        async def read():
+            response = await api.chat_stream(api.CodingAssistantRequest(**PREPARED))
+            async for _ in response.body_iterator:
+                seen.append(1)
+
+        seen = []
+        task = asyncio.create_task(read())
+        while len(seen) < leave_after or fake.pulled == 0:
+            await asyncio.sleep(0.01)
+        began = asyncio.get_running_loop().time()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return asyncio.get_running_loop().time() - began
+
+    assert asyncio.run(run()) < 0.5
+    assert fake.closed_early

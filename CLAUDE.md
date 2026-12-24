@@ -218,7 +218,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
 - `ASSISTANT_MODEL` (Haiku) answers messages without planted code; the main model writes the words around planted code,
-  held back to Haiku's start time (`starting_as_usual`), or a quick reply would give it away (D-086). Keep both.
+  released at the pace of whichever model would answer an ordinary question now (`at_the_pace_of`: start, speed, piece size), or a
+  quick reply would give it away (D-086). After changing a model, measure its pace and update `PACES`.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
   recordings and pins the prompts by hash. `REMINDER_TO_TRACE` only goes with messages that carry no planted code, so
   changing it leaves those recordings valid. Requests carry `language`; JavaScript's rules are an addition to Python's.
@@ -234,7 +235,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   flaw: its own lines must have been in a saved version. Every flaw needs a line that neither the starter
   nor the part's reference has (a test checks each).
 - The grader is two calls that can't see each other's material. It gets the diff without the words in
-  comments and strings (`services/without-prose.ts`, one scanner per language, checked against TypeScript's parser), and it labels chat messages with quotes that code checks; code
+  comments and strings (`services/without-prose.ts`: a scanner for Python, the `acorn` parser for JavaScript; a file it can't read is withheld whole.
+  Never go back to guessing what a "/" means), and it labels chat messages with quotes that code checks; code
   turns labels into points. Don't go back to asking for an overall communication score.
 - Scoring is a claimed job in two stored steps (code, then model), resumed by the sweep. Anything new in it
   must be safe to run twice.

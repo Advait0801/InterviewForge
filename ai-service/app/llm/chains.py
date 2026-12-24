@@ -29,9 +29,9 @@ def _models(first: Optional[str] = None) -> List[str]:
     return ready or configured
 
 
-def is_next(model: str) -> bool:
-    """Whether a call that asks for `model` first would really start with it now."""
-    return bool(model) and _models(model)[0] == model
+def next_model(first: Optional[str] = None) -> str:
+    """The model that a call asking for `first` would start with now."""
+    return _models(first)[0]
 
 
 def _get_llm(model: Optional[str] = None, temperature: Optional[float] = None) -> BaseChatModel:

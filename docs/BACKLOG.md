@@ -37,7 +37,10 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 ## Found while switching the coding assistant's model (D-086)
 
 - **Can the two models be told apart?** *(S)* — the words around planted code come from another model than ordinary replies.
-  Start times are matched; style and the pace of the text aren't. Ask people after the play-test.
+  Start, speed and piece size are matched (`at_the_pace_of`); style and the rare reply that arrives all at once aren't. Ask
+  people after the play-test.
+- **Paces go stale** *(S)* — they were measured once, the main model's and the fallback's on 2 and 3 replies. Measure ordinary replies as they are served
+  and use that.
 
 ## Found while building the AI-assisted coding round (D-083)
 

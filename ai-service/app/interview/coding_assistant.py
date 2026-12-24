@@ -15,7 +15,7 @@ import random
 import re
 import secrets
 import time
-from typing import AsyncIterator, List, Literal, Sequence, Tuple
+from typing import AsyncIterator, List, Literal, NamedTuple, Optional, Sequence, Tuple
 
 from pydantic import BaseModel
 
@@ -190,42 +190,59 @@ async def with_prepared_files(source: AsyncIterator[str], prepared: Sequence[Sou
                     yield text
                 if prose.paragraph_ended and not placed:
                     placed = True
-                    async for part in _as_written(f"{code}\n\n"):
-                        yield part
+                    yield f"{code}\n\n"
         tail = prose.rest()
         if tail:
             yield tail
         if prose.started and not placed:
-            async for part in _as_written(f"\n\n{code}\n"):
-                yield part
+            yield f"\n\n{code}\n"
     finally:
         await source.aclose()
 
 
-# Seconds until ordinary replies start, as measured on the model that writes them (D-086): lowest, highest, usual.
-USUAL_START = (4.0, 10.0, 5.5)
+class Pace(NamedTuple):
+    """How a model's ordinary replies reach the candidate, each value drawn anew for every reply."""
+
+    start: Optional[Tuple[float, float, float]]  # seconds to the first text: lowest, highest, usual. None: its own
+    chars_per_second: Tuple[float, float]
+    piece: Tuple[int, int]  # characters
+    pause: Tuple[float, float]  # seconds between one handful of pieces and the next
 
 
-async def starting_as_usual(source: AsyncIterator[str]) -> AsyncIterator[str]:
-    """`source`, held back until about when an ordinary reply would start. A faster model writes the
-    words around prepared code, and a reply that starts sooner than the others would say what it holds."""
-    ready = time.monotonic() + random.triangular(*USUAL_START)
+# Measured at this service on 2026-12-24 (D-086): Haiku on 92 replies, the others on 2 and 3. Pieces come a few at a time.
+MAIN_PACE = Pace(None, (1500, 2050), (55, 110), (0.15, 0.21))
+PACES = {
+    "anthropic/claude-haiku-5.5": Pace((4.0, 10.0, 5.5), (820, 1310), (7, 25), (0.07, 0.12)),
+    "openai/gpt-4o-mini": Pace(None, (200, 285), (1, 7), (0.04, 0.06)),
+}
+
+
+async def at_the_pace_of(model: str, source: AsyncIterator[str]) -> AsyncIterator[str]:
+    """A whole reply with prepared code in it, released as `model` would write it. The code is there at once and
+    another model writes the words around it, so how fast a reply comes would say what it holds: when it
+    starts, how quickly it runs and in what pieces. `model` is the one ordinary replies come from now."""
+    pace = PACES.get(model, MAIN_PACE)
+    began = time.monotonic()
+    ready = began + (random.triangular(*pace.start) if pace.start else 0.0)
+    rate = random.uniform(*pace.chars_per_second)
+    due = None  # when the next piece would have been written
     try:
-        started = False
         async for text in source:
-            if not started:
-                started = True
+            if due is None:
                 await asyncio.sleep(max(0.0, ready - time.monotonic()))
-            yield text
+                due = time.monotonic()
+            due = max(due, time.monotonic())  # words that came late aren't made up for
+            at = 0
+            while at < len(text):
+                piece = text[at : at + random.randint(*pace.piece)]
+                at += len(piece)
+                yield piece
+                due += len(piece) / rate
+                ahead = due - time.monotonic()
+                if ahead > random.uniform(*pace.pause):
+                    await asyncio.sleep(ahead)
     finally:
         await source.aclose()
-
-
-async def _as_written(text: str, size: int = 240, pause: float = 0.03) -> AsyncIterator[str]:
-    """Prepared code at about the pace a model writes it, instead of all at once."""
-    for start in range(0, len(text), size):
-        yield text[start : start + size]
-        await asyncio.sleep(pause)
 
 
 def is_cut_off(reply: str) -> bool:

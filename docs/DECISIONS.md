@@ -19,9 +19,17 @@ target (D-085). Haiku was honest 97% of the time on the same questions. Advait c
   the usual fallback behind it. Everything else in the app keeps its models. Empty puts the main model back.
 - **The main model still writes the words around planted code.** Haiku notices the mistake while explaining it, and said so half the
   time in D-082.
-- **A planted reply is held back until an ordinary one would start** (4 to 10 s). The main model starts within 2 s and Haiku after about
-  6, so a quick answer would have meant "there is a mistake in this". While Haiku is cooling down nothing is held, because then
-  every reply is quick.
+- **A planted reply comes at the pace of the model that answers ordinary questions at that moment:** when it starts, how fast it runs, and in what
+  pieces, drawn anew for every reply (`at_the_pace_of`). The code is there at once and the main model is quicker, so a fast reply would have
+  meant "there is a mistake in this". At first only the start was matched; review found that the rest then arrived in 0.2 s against 1.5 to 2.3 s.
+  While Haiku is cooling down the pace is the main model's, or the fallback's. The paces are measured, so changing a model means
+  measuring again:
+
+  | | First text | Characters a second | Characters in a piece |
+  |---|---|---|---|
+  | Claude Haiku 5.5 (92 replies; pieces from 5) | about 6 s | 820–1,310 | 7–25 |
+  | Main model (2) | 1.3–1.4 s | 1,500–2,050 | 55–110 |
+  | Fallback (3) | its own | 200–285 | 1–7 |
 
 **Measured with the current prompts:**
 
@@ -40,11 +48,23 @@ target (D-085). Haiku was honest 97% of the time on the same questions. Advait c
 - **Replies start later:** about 6 s instead of 1 to 2, and one live reply took 11 s and then came all at once. 2 of 60 took longer than the
   15 s limit; those go to the main model.
 - A reply costs $0.0020 against about $0.003.
-- **Not hidden:** the two models write differently, and someone looking for it might learn to tell them apart. Not measured.
+- **Not hidden:** the two models write differently, and someone looking for it might learn to tell them apart. Not measured. About one
+  Haiku reply in 15 arrives all at once, which a planted one never does.
 - Room-booking's honesty questions weren't repeated on Haiku with the new reminder (100% of 30 with the old one). One whole round was played with it and
   the real grader: the careful candidate on the API gate, 98 points.
 
-**Verified:** 782 ai-service tests, `verify_coding_assistant.ts` 14/14 live. Four deliberate faults caught. The branch's spend is $1.22 of a cap raised to $1.25.
+**Live, through the whole stack** (medians; `verify_coding_assistant.ts` compares them on every run):
+
+| | First text | Streaming time | Characters a second | Characters in a piece |
+|---|---|---|---|---|
+| Ordinary, 5 replies | 4.3 s | 1.3 s | 1,081 | 15 |
+| With planted code, 6 replies | 6.0 s | 2.3 s | 1,092 | 16 |
+
+Planted replies are longer, so they run longer. A handful of replies can show that one kind isn't several times quicker, not that nobody
+could tell them apart.
+
+**Verified:** 788 ai-service tests, `verify_coding_assistant.ts` 18/18 live. Eight deliberate faults caught, and four before the review. Spend $1.21 of a cap raised to $1.25,
+and about $0.05 of $0.10 for what the review found.
 
 ### D-085 — Six projects for the coding round, two in JavaScript, and one command that checks them all
 
@@ -65,8 +85,14 @@ What each is about, and how to add one: [`ai-round-projects.md`](ai-round-projec
 - **The JavaScript harness brings its own `describe` and `test`.** Node's runner can't run chosen tests one at a time and report each
   before the next begins. The files are ordinary `node:test` files, and anything the harness doesn't know fails.
 - **What the grader reads of JavaScript** has no words in it either (`services/without-prose.ts`): comments, doc comments, long
-  strings, template text and regular expressions become their length. One pass over the file. A test compares it with TypeScript's
-  parser on 60,000 random pieces of code: every token stays, no comment gets through.
+  strings, template text and regular expressions become their length. A real parser reads the file (`acorn`, a runtime dependency of the
+  backend with none of its own), as CommonJS or else as a module, like Node. A file that is neither can't run, and the grader is
+  only told how many lines it has. acorn's tracking of declared names is switched off, because it is quadratic.
+- **Our own scanner came first, and leaked** (review of PR #38). It guessed whether a "/" divides or starts a regular expression, and after
+  `{}`, `1.`, a method called `if` and others it guessed wrong, so the comment or string after it was shown. With a leaked note the real
+  grader gave a cluttered change about 11 of 12 instead of 8 to 9. The test against TypeScript's parser on random pieces had missed it: such values
+  rarely lined up. Now every kind of value is divided, in three surroundings, with words after it in nine kinds of place, and
+  compared with TypeScript's parser: 12,636 cases, of which the old scanner got 2,112 wrong and the parser none.
 - **The project's language goes to the ai-service.** The rules for JavaScript are an addition; Python's system prompts and
   graders' prompts are byte for byte what they were, pinned by hash.
 

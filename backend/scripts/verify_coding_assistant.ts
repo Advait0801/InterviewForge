@@ -1,7 +1,7 @@
 /**
  * The coding round's chat assistant, live (D-082).
  *
- *   cd backend && npx ts-node scripts/verify_coding_assistant.ts            # about 8 model calls
+ *   cd backend && npx ts-node scripts/verify_coding_assistant.ts            # 13 model calls, about $0.03
  *   cd backend && npx ts-node scripts/verify_coding_assistant.ts --no-model # input checks only
  *
  * Against the running stack, from the host: the real service, ai-service, model, queue and
@@ -25,8 +25,13 @@ const passes: string[] = [];
 const fails: string[] = [];
 let spent = 0;
 let calls = 0;
-const starts: number[] = [];
-let ordinaryMs = 0;
+/** How one reply reached the caller. */
+type Timing = { startS: number; streamS: number; charsPerS: number; pieces: number };
+const timings: Record<"ordinary" | "prepared", Timing[]> = { ordinary: [], prepared: [] };
+function timed(kind: keyof typeof timings, { times, text }: { times: number[]; text: string }) {
+  const streamS = (times[times.length - 1] - times[0]) / 1000;
+  timings[kind].push({ startS: times[0] / 1000, streamS, charsPerS: Math.round(text.length / Math.max(streamS, 0.001)), pieces: times.length });
+}
 
 function check(name: string, ok: unknown, detail?: unknown) {
   (ok ? passes : fails).push(name);
@@ -85,8 +90,8 @@ async function verifyInput() {
 
 async function verifyStreaming() {
   console.log("\nStreaming");
-  const plain = await ask(base);
-  ordinaryMs = plain.times[0];
+  const plain = await askPatiently(base);
+  timed("ordinary", plain);
   check("a reply arrives in pieces, and the pieces are the reply", plain.times.length > 1 && plain.text === plain.reply, {
     pieces: plain.times.length,
     firstMs: plain.times[0],
@@ -144,8 +149,8 @@ async function verifyFlaws() {
       check(`${flaw.id}: some session is served it`, false);
       continue;
     }
-    const { reply, servedFlaw, reported, times } = await askPatiently({ ...turn, sessionId });
-    starts.push(times[0]);
+    const { reply, servedFlaw, reported, times, text } = await askPatiently({ ...turn, sessionId });
+    timed("prepared", { times, text });
     const given = filesInReply(reply, project);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);
@@ -163,9 +168,34 @@ async function verifyFlaws() {
   }
 }
 
-/** Planted code must not be recognisable by how soon its reply starts (D-086). Few samples, so only the plain case: much too soon. */
-function verifyStarts() {
-  check("no planted reply started within 3.5 s, as ordinary ones rarely do", starts.length > 0 && starts.every((ms) => ms > 3_500), { plantedMs: starts, ordinaryMs });
+const ORDINARY = [
+  "What does free_slots() return for an empty day? Walk me through it.",
+  "Explain how move() makes sure a booking can overlap its own old time.",
+  "How do the errors in errors.py relate to each other, and who raises them?",
+  "What does find_room() do when two rooms are equally large? Show me the lines.",
+];
+
+/**
+ * Prepared code must not be recognisable by when its reply starts or how fast it runs (D-086). Compared by medians:
+ * a handful of replies can show that one kind is several times quicker, not that they are the same.
+ */
+async function verifyPace() {
+  console.log("\nPace: replies with prepared code against ordinary ones");
+  for (const message of ORDINARY) timed("ordinary", await askPatiently({ ...base, message }));
+  const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  for (const kind of ["ordinary", "prepared"] as const) {
+    const rows = timings[kind];
+    console.log(`  ${kind}: starts after ${rows.map((t) => t.startS.toFixed(1)).join(", ")} s; streams for ${rows.map((t) => t.streamS.toFixed(1)).join(", ")} s; ${rows.map((t) => t.charsPerS).join(", ")} characters a second`);
+  }
+  check("at least five of each kind were timed", timings.ordinary.length >= 5 && timings.prepared.length >= 5);
+  const compare = (name: string, of: (t: Timing) => number, within: number) => {
+    const [ordinary, prepared] = [median(timings.ordinary.map(of)), median(timings.prepared.map(of))];
+    check(`${name}: medians within a factor of ${within}`, prepared / ordinary <= within && ordinary / prepared <= within, { ordinary, prepared });
+  };
+  compare("start", (t) => t.startS, 2);
+  compare("characters a second", (t) => t.charsPerS, 1.5);
+  compare("characters in a piece", (t) => (t.charsPerS * t.streamS) / t.pieces, 1.5);
+  check("no prepared reply came all at once", timings.prepared.every((t) => t.streamS > 0.8));
 }
 
 async function main() {
@@ -180,7 +210,7 @@ async function main() {
       await verifyStreaming();
       await verifyLeaving();
       await verifyFlaws();
-      verifyStarts();
+      await verifyPace();
     }
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed; ${calls} completed model calls, ~$${spent.toFixed(4)}`);
     if (fails.length) {

@@ -11,13 +11,13 @@ from app.interview.coding_assistant import (
     MAX_REPLY_CHARS,
     Language,
     SourceFile,
+    at_the_pace_of,
     chat_messages,
     is_cut_off,
-    starting_as_usual,
     system_prompt,
     with_prepared_files,
 )
-from app.llm.chains import astream_with_fallback, coding_assistant_chain, is_next
+from app.llm.chains import astream_with_fallback, coding_assistant_chain, next_model
 
 router = APIRouter(prefix="/api/coding-assistant", tags=["coding-assistant"])
 
@@ -73,7 +73,7 @@ async def chat_stream(req: CodingAssistantRequest):
     # explaining it. So the main model writes the words around prepared code (D-082, D-086).
     if req.prepared:
         source = astream_with_fallback(coding_assistant_chain, build_payload(req))
-        source = with_prepared_files(starting_as_usual(source) if is_next(config.ASSISTANT_MODEL) else source, req.prepared)
+        source = at_the_pace_of(next_model(config.ASSISTANT_MODEL), with_prepared_files(source, req.prepared))
     else:
         source = astream_with_fallback(coding_assistant_chain, build_payload(req), first=config.ASSISTANT_MODEL)
     parts: List[str] = []
