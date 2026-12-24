@@ -123,7 +123,7 @@ def run_eval(*, k: int, use_filter: bool = True, previous_answer_tier: Optional[
         "config": {
             "chunk_size": config.CHUNK_SIZE_CHARS,
             "chunk_overlap": config.CHUNK_OVERLAP_CHARS,
-            "embedding_provider": config.EMBEDDING_PROVIDER,
+            "embedding_model": config.EMBEDDING_MODEL,
             "collection": config.CHROMA_COLLECTION,
         },
         "query_count": len(per_query),
@@ -148,7 +148,7 @@ def to_markdown(report: Dict[str, Any]) -> str:
         f"- Queries: **{report['query_count']}**, k = **{k}**, "
         f"metadata filter: **{'on' if report['filtered'] else 'off'}**",
         f"- Chunking: {report['config']['chunk_size']}/{report['config']['chunk_overlap']} chars, "
-        f"embeddings: `{report['config']['embedding_provider']}`",
+        f"embeddings: `{report['config']['embedding_model']}`",
         "",
         "## Overall",
         "",
@@ -197,7 +197,7 @@ def main() -> None:
     from app.core.observability import snapshot
 
     spend = snapshot()
-    print(f"\nModel spend this run: {spend['calls']} calls, ~${spend['estimatedCostUsd']:.4f} (rerank; embeddings not counted)")
+    print(f"\nModel spend this run: {spend['calls']} calls, ${spend['estimatedCostUsd']:.4f} (embeddings, and reranks if on)")
 
     if args.out:
         os.makedirs(args.out, exist_ok=True)

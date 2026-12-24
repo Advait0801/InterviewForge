@@ -297,11 +297,7 @@ def main():
 
 
 def measure(n):
-    """Interleaved pairs, same request, medians: JSON total vs stream first text and done.
-
-    Paced to stay under the free tier's 15 requests/minute; a 429 retry inside the provider
-    client would otherwise land in one side's timings.
-    """
+    """Interleaved pairs, same request, medians: JSON total vs stream first text and done."""
     import statistics
 
     payload = {"company": "amazon", "stage": "coding", "difficulty": "medium"}
@@ -310,14 +306,12 @@ def measure(n):
         t0 = time.perf_counter()
         call("POST", f"{AI}/api/interview/next-question", payload)
         plain.append(round((time.perf_counter() - t0) * 1000))
-        time.sleep(4.5)
         s = Stream(AI, "/api/interview/next-question/stream", payload)
         s.read_all()
         first.append(s.first("delta"))
         done.append(s.first("done"))
         chunks.append(sum(e["type"] == "delta" for e in s.events))
         print(f"  pair {i + 1}: JSON {plain[-1]} | stream first text {first[-1]}, done {done[-1]}, {chunks[-1]} deltas")
-        time.sleep(4.5)
     med = statistics.median
     print(f"\nmedians over {n}: JSON {med(plain)} ms | stream first text {med(first)} ms, done {med(done)} ms, "
           f"{med(chunks)} deltas")

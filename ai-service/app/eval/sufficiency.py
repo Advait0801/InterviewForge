@@ -43,13 +43,13 @@ async def _judge(question: str, context: str) -> Dict[str, Any]:
 
     from app.llm.chains import _get_llm, invoke_with_fallback
 
-    def factory(provider=None):
+    def factory(model=None):
         parser = JsonOutputParser()
         prompt = ChatPromptTemplate.from_messages([
             ("system", RUBRIC),
             ("human", "## Question\n{question}\n\n## Retrieved context\n{context}"),
         ])
-        return prompt | _get_llm(provider) | parser
+        return prompt | _get_llm(model) | parser
 
     return await invoke_with_fallback(factory, {"question": question, "context": context[:12000]})
 

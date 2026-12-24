@@ -16,10 +16,9 @@ What each part claims, and how it is checked:
   - challenge: the production endpoint (model + verbatim quote check) on hand-labelled
     answers. False pushback on a correct answer is the number that matters most.
 
-Generation runs on Gemini only (the production model) and the judge on OpenAI only; neither
-falls back, so a quota error stops the run instead of mixing models. Gemini's free tier
-allows 15 requests/minute and 500/day per model; a full run makes about 120 Gemini calls,
-paced to 10/minute. Live runs print their estimated spend. Recorded runs are replayed by tests, so the thresholds
+Generation runs on the main model only (LLM_MODEL) and the judge on JUDGE_MODEL only; neither
+falls back, so a failure stops the run instead of mixing models. A full run makes about 120
+generation calls. Live runs print what they cost. Recorded runs are replayed by tests, so the thresholds
 are checked on every push for free.
 """
 from __future__ import annotations
@@ -31,12 +30,14 @@ import random
 import time
 from typing import Any, Dict, List, Optional
 
+from app.core import config
+from app.eval.pinned import only_model
 from app.eval.interviewer_cases import CHALLENGE_CASES, HINT_CASES, PERSONA_PAIRS, PERSONA_PAIRS_HELD_OUT
 
 HELD_OUT_HINTS = {"cycle", "resharding"}
 
 PERSONAS = ["neutral", "friendly", "terse", "adversarial"]
-CALLS_PER_MINUTE = 10
+CALLS_PER_MINUTE = 60  # a courtesy: paid models have no fixed limit
 THRESHOLDS = {
     "persona_accuracy": 0.75,  # well above the 0.25 of guessing among four
     "persona_valid_drop": 0.125,  # no persona may lose more than one question in eight
@@ -46,15 +47,10 @@ THRESHOLDS = {
     "challenge_recall": 0.5,
 }
 
-# Generation runs on the production model only; the judge on another family (D-066). Both
-# are pinned, because the free tier also caps Gemini at 500 requests/day, and the first
-# full run silently fell back to OpenAI part-way, measuring two models as one.
-GENERATOR_PROVIDER = "gemini"
-JUDGE_PROVIDER = "openai"
 # gpt-4o-mini misread hints it described in its own reasons and flipped pairwise answers with
-# presentation order; Advait approved gpt-4o for judging only (D-066). The interviewer
-# itself is still flash-lite.
-JUDGE_MODEL = "gpt-4o"
+# presentation order; Advait approved gpt-4o for judging only (D-066). Another family than the
+# interviewer's, on purpose.
+JUDGE_MODEL = "openai/gpt-4o"
 
 CALL_TIMEOUT_S = 60
 
@@ -71,42 +67,27 @@ async def _paced(coro_factory):
     return await coro_factory()
 
 
-async def _on(provider: str, chain, payload: dict):
-    """Invoke on exactly one provider: no fallback, so a quota error stops the run."""
-    from app.core import config
+async def _on(model: str, chain, payload: dict):
+    """Invoke on exactly one model: no fallback, so a failure stops the run."""
     from app.llm.chains import invoke_with_fallback
 
-    saved = config.LLM_PROVIDER_ORDER
-    config.LLM_PROVIDER_ORDER = [provider]
-    try:
-        # The provider clients have no request timeout: one hung call stalled a whole run for
-        # 15 minutes, and a DNS blip ended another. Bound each call; retry transient failures.
+    with only_model(model):
         for attempt in (1, 2, 3):
             try:
                 return await asyncio.wait_for(invoke_with_fallback(chain, payload), timeout=CALL_TIMEOUT_S)
             except Exception as exc:  # includes asyncio.TimeoutError
                 if attempt == 3:
                     raise
-                print(f"  ({provider} call failed: {type(exc).__name__}; retrying, attempt {attempt})", flush=True)
+                print(f"  ({model} call failed: {type(exc).__name__}; retrying, attempt {attempt})", flush=True)
                 await asyncio.sleep(5)
-    finally:
-        config.LLM_PROVIDER_ORDER = saved
 
 
 async def _generate(chain, payload: dict):
-    return await _paced(lambda: _on(GENERATOR_PROVIDER, chain, payload))
+    return await _paced(lambda: _on(config.LLM_MODEL, chain, payload))
 
 
 async def _judge(chain, payload: dict):
-    # OpenAI's limits are far above our pace; no need to spend the Gemini budget waiting.
-    from app.core import config
-
-    saved = config.OPENAI_MODEL
-    config.OPENAI_MODEL = JUDGE_MODEL  # read by _get_llm and by the cost estimate
-    try:
-        return await _on(JUDGE_PROVIDER, chain, payload)
-    finally:
-        config.OPENAI_MODEL = saved
+    return await _on(JUDGE_MODEL, chain, payload)
 
 
 def _judge_chain(system: str):
@@ -115,9 +96,9 @@ def _judge_chain(system: str):
 
     from app.llm.chains import _get_llm
 
-    def factory(provider=None):
+    def factory(model=None):
         prompt = ChatPromptTemplate.from_messages([("system", system), ("human", "{body}")])
-        return prompt | _get_llm(provider) | JsonOutputParser()
+        return prompt | _get_llm(model) | JsonOutputParser()
 
     factory.__name__ = "eval_judge"
     return factory
@@ -174,7 +155,7 @@ async def _personas_live() -> Dict[str, Any]:
             generated = await _generate(chain, payload)
             question = str(generated.get("question", ""))
             verdict = await _judge(judge, _persona_body(stage, question))
-            out[f"{company}/{stage}/{persona}"] = {"question": question, "judge": verdict, "generator": GENERATOR_PROVIDER}
+            out[f"{company}/{stage}/{persona}"] = {"question": question, "judge": verdict, "generator": config.LLM_MODEL}
             print(f"  persona {company}/{stage}/{persona}: judged {verdict.get('tone')}, valid={verdict.get('valid')}")
     return out
 
@@ -201,7 +182,7 @@ async def _hints_live() -> Dict[str, Any]:
         rng.shuffle(shuffled)
         ranked, leaks, pairs = await _judge_hints(rank, leak, case.question, hints, shuffled)
         out[case.id] = {"hints": hints, "shuffled": shuffled, "rank": ranked, "leaks": leaks, "pairs": pairs,
-                        "generator": GENERATOR_PROVIDER}
+                        "generator": config.LLM_MODEL}
         print(f"  hints {case.id}: judge order {ranked.get('order')}, leaks {[l.get('gives_answer') for l in leaks]}")
     return out
 
@@ -290,15 +271,9 @@ async def _challenge_live() -> Dict[str, Any]:
 
 
 async def _pinned_challenge(interview, req):
-    """The production endpoint, on the production model only."""
-    from app.core import config
-
-    saved = config.LLM_PROVIDER_ORDER
-    config.LLM_PROVIDER_ORDER = [GENERATOR_PROVIDER]
-    try:
+    """The production endpoint, on the main model only."""
+    with only_model(config.LLM_MODEL):
         return await asyncio.wait_for(interview.challenge(req), timeout=2 * CALL_TIMEOUT_S)
-    finally:
-        config.LLM_PROVIDER_ORDER = saved
 
 
 async def collect_live(parts: List[str]) -> Dict[str, Any]:
@@ -481,7 +456,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         from app.core.observability import snapshot
 
         spend = snapshot()
-        print(f"\nModel spend this run: {spend['calls']} calls, ~${spend['estimatedCostUsd']:.4f}")
+        print(f"\nModel spend this run: {spend['calls']} calls, ${spend['estimatedCostUsd']:.4f}")
     return 0 if all(s["pass"] for s in scores.values()) else 1
 
 
