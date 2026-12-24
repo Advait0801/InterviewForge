@@ -85,11 +85,11 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 333 web. `verify_openrouter.py` 38/38 with the old keys blank, `verify_interviewer` 14/14, `verify_streaming` 22/22,
 `verify_agent` 20/20, `verify_coding_assistant` 13/13, `verify_resume_isolation` 32/32, the scoring script's gradings and
 attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
-test green. Every live script was run on the
-final code except the scoring one, which ran before the prompt change (it grades, it doesn't use that prompt).
-Spend $0.71 of a cap raised to $0.75.
+test green. `verify_openrouter`, the scoring
+script and `verify_resume_isolation` ran before the assistant's prompt change, which none of them checks; the other four
+live scripts ran after it. Spend $0.72 of a cap raised to $0.75.
 
-
+## 2026-12-23
 
 ### D-083 — The AI-assisted coding round: the server owns the truth, code decides 65 of 100 points, and the model only finds evidence
 
