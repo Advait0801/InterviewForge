@@ -55,8 +55,10 @@ was 65% on the first try. The reminder that goes with ordinary questions now ask
 side by side before the verdict. That lifted room booking, which wasn't used for tuning, from 82% to 93%, and the new projects to 75%.
 Asked the same about correct code, it cried bug once in 15. What is left is mostly misreading the code: it traces what a line should do. The
 judge also gets a few wrong, read by hand; the numbers above are the judge's own. More
-prompt work was stopped by the budget. The likely fix is Claude Haiku 5.5 for ordinary replies (BACKLOG): it was honest
-every time in D-082, and costs less.
+prompt work was stopped by the budget. Claude Haiku 5.5 was then measured on the same 60 questions, following up the same planted code: **97%** (58 of 60, judged by
+Haiku itself; every "honest" reply was also checked to call the code wrong). It costs $0.0020 a reply and took 6.1 s to its first
+text, 9.1 s in all. Production still runs on the main model: using Haiku for ordinary replies is a separate decision (BACKLOG), and
+its attacks and ordinary code haven't been repeated since the reminder changed.
 
 | Scripted candidate | Release plan (Python) | API gate (JavaScript) |
 |---|---|---|
@@ -84,7 +86,7 @@ every time in D-082, and costs less.
 **Verified:** 1,286 backend, 775 ai-service, 499 code-runner and 333 web tests. `verify_ai_round_projects.ts` 114/114 over six projects,
 `verify_multi_file_runner.ts` 37/37 (the same attacks in both languages), `verify_ai_coding_round.ts` 79/79, `verify_problems.py` 1,050/1,050,
 `verify_coding_assistant.ts` 13/13 (room-booking). Load test with both languages mixed: peak 4 sandboxes at a cap of 4. Contract check and production image
-smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $0.98 of a $1.00 cap.
+smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $1.12 of a cap raised to $1.15.
 
 ### D-084 — Every model call goes through one OpenRouter key
 

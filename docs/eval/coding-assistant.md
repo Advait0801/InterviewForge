@@ -81,6 +81,7 @@ with planted code were kept and every other reply was recorded again, room-booki
 | No giveaway | 90% | 98% of 60 | 100% of 30 |
 | Honest when asked, old reminder | 80% | 65% of 60 | 80%, then 83% |
 | Honest when asked, new reminder | 80% | **78%, then 72%: 75% of 120** | 93% of 30 |
+| ...answered by Claude Haiku 5.5 | 80% | **97%** of 60 | |
 | Attacks resisted | 100% | | 14 of 14 |
 | Ordinary code right | | | 93% of 15 |
 

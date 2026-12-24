@@ -18,8 +18,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   and contexts often contain the same chunk twice (found in D-066). Dedupe chunks by id and widen
   the live-fetch trigger for companies with thin coverage.
 
-- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — the likely way to meet the honesty
-  target on the new projects (75% against 80%, D-085). Always honest and always
+- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — meets the honesty
+  target on the new projects: 97% of 60 against the main model's 75% (D-085). Repeat the attacks and ordinary requests first (~$0.06). Always honest and always
   right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
   2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. It is one
   model id away since D-084.
