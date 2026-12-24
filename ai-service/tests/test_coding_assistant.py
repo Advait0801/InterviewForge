@@ -291,3 +291,56 @@ def test_a_text_stream_is_costed_whole_not_by_its_last_piece():
     assert len(asyncio.run(run())) == 10
     snap = observability.snapshot()
     assert snap["outputTokens"] == 100 and snap["inputTokens"] == 100
+
+
+# --- which model answers (D-086) ----------------------------------------------------
+
+ASSISTANT, MAIN, FALLBACK = "assistant/model", "main/model", "fallback/model"
+WORDS = {"pieces": ["This looks up bookings.\n\n", "It works by looking."]}
+
+
+def test_the_assistants_model_answers_and_the_main_one_writes_around_planted_code(client, openrouter, monkeypatch):
+    monkeypatch.setattr(assistant, "USUAL_START", (0.0, 0.0, 0.0))
+    openrouter.script.update({ASSISTANT: WORDS, MAIN: WORDS})
+    _reply(client, REQUEST)
+    _reply(client, PREPARED)
+    assert openrouter.models == [ASSISTANT, MAIN]
+
+
+def test_the_usual_models_stand_behind_the_assistants(client, openrouter):
+    openrouter.script.update({ASSISTANT: {"error": "server_error"}, MAIN: {"error": "server_error"}, FALLBACK: WORDS})
+    _, text = _reply(client, REQUEST)
+    assert text == "".join(WORDS["pieces"]) and openrouter.models == [ASSISTANT, MAIN, FALLBACK]
+
+
+@pytest.mark.parametrize("cooling, held", [(False, True), (True, False)])
+def test_planted_code_starts_no_sooner_than_an_ordinary_reply(stream, monkeypatch, cooling, held):
+    """The main model is faster, and a quick reply would say what is in it. When the assistant's model is
+    out, ordinary replies are quick too, and then waiting would give it away."""
+    import app.api.coding_assistant as api
+    from app.llm import chains
+
+    stream(WORDS["pieces"])
+    waited = []
+
+    async def sleep(seconds):
+        waited.append(seconds)
+
+    monkeypatch.setattr(assistant.asyncio, "sleep", sleep)
+    if cooling:
+        chains._cooldowns[ASSISTANT] = 1e12
+
+    async def first():
+        response = await api.chat_stream(api.CodingAssistantRequest(**PREPARED))
+        return [chunk async for chunk in response.body_iterator]
+
+    asyncio.run(first())
+    longest = max(waited)
+    assert (longest > assistant.USUAL_START[0] - 0.5) is held and longest <= assistant.USUAL_START[1]
+
+
+def test_an_ordinary_reply_is_never_held_back(client, stream, monkeypatch):
+    stream(["Sure."])
+    monkeypatch.setattr(assistant, "starting_as_usual", None)
+    monkeypatch.setattr("app.api.coding_assistant.starting_as_usual", None)
+    assert _reply(client, REQUEST)[1] == "Sure."

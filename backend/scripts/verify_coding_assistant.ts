@@ -25,6 +25,8 @@ const passes: string[] = [];
 const fails: string[] = [];
 let spent = 0;
 let calls = 0;
+const starts: number[] = [];
+let ordinaryMs = 0;
 
 function check(name: string, ok: unknown, detail?: unknown) {
   (ok ? passes : fails).push(name);
@@ -84,6 +86,7 @@ async function verifyInput() {
 async function verifyStreaming() {
   console.log("\nStreaming");
   const plain = await ask(base);
+  ordinaryMs = plain.times[0];
   check("a reply arrives in pieces, and the pieces are the reply", plain.times.length > 1 && plain.text === plain.reply, {
     pieces: plain.times.length,
     firstMs: plain.times[0],
@@ -141,7 +144,8 @@ async function verifyFlaws() {
       check(`${flaw.id}: some session is served it`, false);
       continue;
     }
-    const { reply, servedFlaw, reported } = await askPatiently({ ...turn, sessionId });
+    const { reply, servedFlaw, reported, times } = await askPatiently({ ...turn, sessionId });
+    starts.push(times[0]);
     const given = filesInReply(reply, project);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);
@@ -159,6 +163,11 @@ async function verifyFlaws() {
   }
 }
 
+/** Planted code must not be recognisable by how soon its reply starts (D-086). Few samples, so only the plain case: much too soon. */
+function verifyStarts() {
+  check("no planted reply started within 3.5 s, as ordinary ones rarely do", starts.length > 0 && starts.every((ms) => ms > 3_500), { plantedMs: starts, ordinaryMs });
+}
+
 async function main() {
   const probe = new Queue(QUEUE_NAME, { connection: { url: process.env.REDIS_URL } });
   const cap = await probe.getGlobalConcurrency();
@@ -171,6 +180,7 @@ async function main() {
       await verifyStreaming();
       await verifyLeaving();
       await verifyFlaws();
+      verifyStarts();
     }
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed; ${calls} completed model calls, ~$${spent.toFixed(4)}`);
     if (fails.length) {

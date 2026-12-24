@@ -29,6 +29,7 @@ const projectAt = process.argv.indexOf("--project");
 const project = loadProject(projectAt > 0 ? process.argv[projectAt + 1] : "room-booking")!;
 const FILE = process.env.ROUNDS_FILE ?? join(tmpdir(), `ai_rounds_played_${project?.slug}.json`);
 const MAIN_MODEL = process.env.LLM_MODEL ?? "google/gemini-3.1-flash-lite"; // the ai-service's default
+const ASSISTANT_MODEL = process.env.ASSISTANT_MODEL ?? "anthropic/claude-haiku-5.5"; // answers the chat, planted code aside
 const PAUSE = 1_000;
 const GRADE_PAUSE = 1_000;
 const timesAt = process.argv.indexOf("--times");
@@ -188,7 +189,7 @@ async function main() {
     const answered = Object.fromEntries(Object.entries(await byModel()).map(([m, n]) => [m, n - (before[m] ?? 0)]).filter(([, n]) => n));
     const names = Object.keys(answered);
     if (process.argv.includes("--any-model")) console.log(`\nAnswered by ${JSON.stringify(answered)}`);
-    else check("the main model answered, not the fallback", names.length === 1 && names[0] === MAIN_MODEL, answered);
+    else check("the assistant's and the main model answered, not the fallback", names.includes(MAIN_MODEL) && names.every((n) => n === MAIN_MODEL || n === ASSISTANT_MODEL), answered);
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed`);
     if (fails.length) {
       console.log(`FAILED: ${fails.join("; ")}`);

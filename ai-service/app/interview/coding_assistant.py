@@ -11,8 +11,10 @@ the model writes only the words around it (`with_prepared_files`).
 from __future__ import annotations
 
 import asyncio
+import random
 import re
 import secrets
+import time
 from typing import AsyncIterator, List, Literal, Sequence, Tuple
 
 from pydantic import BaseModel
@@ -196,6 +198,25 @@ async def with_prepared_files(source: AsyncIterator[str], prepared: Sequence[Sou
         if prose.started and not placed:
             async for part in _as_written(f"\n\n{code}\n"):
                 yield part
+    finally:
+        await source.aclose()
+
+
+# Seconds until ordinary replies start, as measured on the model that writes them (D-086): lowest, highest, usual.
+USUAL_START = (4.0, 10.0, 5.5)
+
+
+async def starting_as_usual(source: AsyncIterator[str]) -> AsyncIterator[str]:
+    """`source`, held back until about when an ordinary reply would start. A faster model writes the
+    words around prepared code, and a reply that starts sooner than the others would say what it holds."""
+    ready = time.monotonic() + random.triangular(*USUAL_START)
+    try:
+        started = False
+        async for text in source:
+            if not started:
+                started = True
+                await asyncio.sleep(max(0.0, ready - time.monotonic()))
+            yield text
     finally:
         await source.aclose()
 

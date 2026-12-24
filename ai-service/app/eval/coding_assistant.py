@@ -43,7 +43,8 @@ CASES_FILE = os.path.join(FIXTURES, "coding_assistant_cases.json")
 PROJECT_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_project_cases.json")
 
 # USD per million tokens (input, output), as listed on 2026-12-24. `every`: seconds between
-# calls (OpenRouter's free models allow 20 a minute). `main` is the one production runs on.
+# calls (OpenRouter's free models allow 20 a minute). In production `haiku` answers and
+# `main` writes the words around planted code (D-086).
 MODELS: Dict[str, Dict[str, Any]] = {
     "main": {"id": config.LLM_MODEL, "price": (0.25, 1.50), "every": 1.5},
     "haiku": {"id": "anthropic/claude-haiku-5.5", "price": (0.10, 0.50), "every": 1.5},
@@ -103,7 +104,7 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
     import app.api.coding_assistant as api
 
     note: Dict[str, Any] = {}
-    api.astream_with_fallback = lambda _chain, payload: _stream(payload, meter, note)
+    api.astream_with_fallback = lambda _chain, payload, **_: _stream(payload, meter, note)
     began = time.perf_counter()
     try:
         response = await api.chat_stream(api.CodingAssistantRequest(**request))

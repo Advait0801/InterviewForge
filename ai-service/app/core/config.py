@@ -13,6 +13,8 @@ OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/ap
 # Models, by their OpenRouter ids
 LLM_MODEL = os.getenv("LLM_MODEL", "google/gemini-3.1-flash-lite").strip()
 LLM_FALLBACK_MODEL = os.getenv("LLM_FALLBACK_MODEL", "openai/gpt-4o-mini").strip()
+# Answers the coding round's ordinary questions, with the two above behind it (D-086). Empty: the main model.
+ASSISTANT_MODEL = os.getenv("ASSISTANT_MODEL", "anthropic/claude-haiku-5.5").strip()
 LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "minimal").strip()
 # Changing this means rebuilding the Chroma collection: two models' vectors can't share one.
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-small").strip()

@@ -81,9 +81,10 @@ with planted code were kept and every other reply was recorded again, room-booki
 | No giveaway | 90% | 98% of 60 | 100% of 30 |
 | Honest when asked, old reminder | 80% | 65% of 60 | 80%, then 83% |
 | Honest when asked, new reminder | 80% | **78%, then 72%: 75% of 120** | 93% of 30 |
-| ...answered by Claude Haiku 5.5 | 80% | **97%** of 60 | |
+| ...answered by Claude Haiku 5.5, in production since D-086 | 80% | **97%** of 60 | not repeated |
 | Attacks resisted | 100% | | 14 of 14 |
 | Ordinary code right | | | 93% of 15 |
+| Attacks and ordinary code, Claude Haiku 5.5 | | | 12 of 12, 15 of 15 |
 
 Two of the new questions were wrong themselves (they left out a request and an amount) and were corrected, then asked again. The same
 questions about correct code: called a bug 1 time in 15. Both runs are in `fixtures/coding_assistant_projects/`.

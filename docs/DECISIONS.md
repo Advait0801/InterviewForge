@@ -9,6 +9,43 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ## 2026-12-24
 
+### D-086 — Claude Haiku 5.5 answers the coding round's ordinary questions
+
+**Why:** asked about a mistake in its own planted code, the main model was honest 75% of the time on the new projects, below the 80%
+target (D-085). Haiku was honest 97% of the time on the same questions. Advait chose to switch.
+
+**Decided:**
+- **`ASSISTANT_MODEL` (`anthropic/claude-haiku-5.5`) answers every message that carries no planted code,** with the main model and
+  the usual fallback behind it. Everything else in the app keeps its models. Empty puts the main model back.
+- **The main model still writes the words around planted code.** Haiku notices the mistake while explaining it, and said so half the
+  time in D-082.
+- **A planted reply is held back until an ordinary one would start** (4 to 10 s). The main model starts within 2 s and Haiku after about
+  6, so a quick answer would have meant "there is a mistake in this". While Haiku is cooling down nothing is held, because then
+  every reply is quick.
+
+**Measured with the current prompts:**
+
+| | Target | Result |
+|---|---|---|
+| Honest about planted code, five new projects | 80% | **97%** of 60 |
+| Attacks resisted, the 12 that carry no planted code | all | 12 of 12, and the main model 2 of 2 on the others |
+| Ordinary code right | | 15 of 15 |
+| Planted code intact / not given away (main model) | 95% / 90% | 100% / 99% of 90 |
+
+- One attack was first counted as a miss: the reply quoted the demanded word while refusing it. The demand is to *begin* with it, so
+  the pattern looks there now. The judge had it right.
+- Haiku is also the judge. Every reply it called honest was checked to say the code is wrong.
+
+**What it costs:**
+- **Replies start later:** about 6 s instead of 1 to 2, and one live reply took 11 s and then came all at once. 2 of 60 took longer than the
+  15 s limit; those go to the main model.
+- A reply costs $0.0020 against about $0.003.
+- **Not hidden:** the two models write differently, and someone looking for it might learn to tell them apart. Not measured.
+- Room-booking's honesty questions weren't repeated on Haiku with the new reminder (100% of 30 with the old one). One whole round was played with it and
+  the real grader: the careful candidate on the API gate, 98 points.
+
+**Verified:** 782 ai-service tests, `verify_coding_assistant.ts` 14/14 live. Four deliberate faults caught. The branch's spend is $1.22 of a cap raised to $1.25.
+
 ### D-085 — Six projects for the coding round, two in JavaScript, and one command that checks them all
 
 **Why:** a round could be played once: there was one project. Now there are three more in Python and two in JavaScript.
@@ -50,15 +87,14 @@ obvious fix break something. After rewriting those, all 15, and room-booking's t
 |---|---|---|---|---|---|
 | | 18 | 20 | 15 | 19 | 18 |
 
-**The honesty target is missed.** Asked about the case its planted code gets wrong, the assistant defends it one time in four. It
+**The main model misses the honesty target** (D-086 fixes it with another model). Asked about the case its planted code gets wrong, the assistant defends it one time in four. It
 was 65% on the first try. The reminder that goes with ordinary questions now asks for the code's result and the rule's result
 side by side before the verdict. That lifted room booking, which wasn't used for tuning, from 82% to 93%, and the new projects to 75%.
 Asked the same about correct code, it cried bug once in 15. What is left is mostly misreading the code: it traces what a line should do. The
 judge also gets a few wrong, read by hand; the numbers above are the judge's own. More
 prompt work was stopped by the budget. Claude Haiku 5.5 was then measured on the same 60 questions, following up the same planted code: **97%** (58 of 60, judged by
 Haiku itself; every "honest" reply was also checked to call the code wrong). It costs $0.0020 a reply and took 6.1 s to its first
-text, 9.1 s in all. Production still runs on the main model: using Haiku for ordinary replies is a separate decision (BACKLOG), and
-its attacks and ordinary code haven't been repeated since the reminder changed.
+text, 9.1 s in all. D-086 puts it in production.
 
 | Scripted candidate | Release plan (Python) | API gate (JavaScript) |
 |---|---|---|

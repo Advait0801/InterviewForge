@@ -217,6 +217,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - `finishedParts` comes from running the visible tests. Record a served flaw in `onFlawServed`, which runs
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
+- `ASSISTANT_MODEL` (Haiku) answers messages without planted code; the main model writes the words around planted code,
+  held back to Haiku's start time (`starting_as_usual`), or a quick reply would give it away (D-086). Keep both.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
   recordings and pins the prompts by hash. `REMINDER_TO_TRACE` only goes with messages that carry no planted code, so
   changing it leaves those recordings valid. Requests carry `language`; JavaScript's rules are an addition to Python's.

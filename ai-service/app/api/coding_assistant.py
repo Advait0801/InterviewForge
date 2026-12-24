@@ -6,16 +6,18 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.schemas import CodingAssistantStreamEvent, documented
 from app.api.streaming import EventStreamResponse, IncompleteOutput, stream_reply
+from app.core import config
 from app.interview.coding_assistant import (
     MAX_REPLY_CHARS,
     Language,
     SourceFile,
     chat_messages,
     is_cut_off,
+    starting_as_usual,
     system_prompt,
     with_prepared_files,
 )
-from app.llm.chains import astream_with_fallback, coding_assistant_chain
+from app.llm.chains import astream_with_fallback, coding_assistant_chain, is_next
 
 router = APIRouter(prefix="/api/coding-assistant", tags=["coding-assistant"])
 
@@ -67,9 +69,13 @@ def build_payload(req: CodingAssistantRequest) -> dict:
 )
 async def chat_stream(req: CodingAssistantRequest):
     """One reply to the candidate, streamed; the event contract is the interview streams' (D-065)."""
-    source = astream_with_fallback(coding_assistant_chain, build_payload(req))
+    # The assistant's own model is the most honest about code, planted code included, and says so while
+    # explaining it. So the main model writes the words around prepared code (D-082, D-086).
     if req.prepared:
-        source = with_prepared_files(source, req.prepared)
+        source = astream_with_fallback(coding_assistant_chain, build_payload(req))
+        source = with_prepared_files(starting_as_usual(source) if is_next(config.ASSISTANT_MODEL) else source, req.prepared)
+    else:
+        source = astream_with_fallback(coding_assistant_chain, build_payload(req), first=config.ASSISTANT_MODEL)
     parts: List[str] = []
     length = 0
 

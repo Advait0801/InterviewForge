@@ -18,12 +18,6 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   and contexts often contain the same chunk twice (found in D-066). Dedupe chunks by id and widen
   the live-fetch trigger for companies with thin coverage.
 
-- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — meets the honesty
-  target on the new projects: 97% of 60 against the main model's 75% (D-085). Repeat the attacks and ordinary requests first (~$0.06). Always honest and always
-  right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
-  2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. It is one
-  model id away since D-084.
-
 ## Found while verifying UI B (D-068)
 
 - **All 10 companies on the interview page** *(S, web)* — the backend supports 10; the page offers
@@ -36,12 +30,14 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while moving to OpenRouter (D-084)
 
-- **Honesty about planted code** *(S)* — 93% on room-booking since D-085, 75% on the five newer projects. Eight of their
-  questions were missed in both runs (`fixtures/coding_assistant_projects/`): mostly "what does this give for...", where the model
-  traces what a line should do.
 - **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
   endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
 - **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.
+
+## Found while switching the coding assistant's model (D-086)
+
+- **Can the two models be told apart?** *(S)* — the words around planted code come from another model than ordinary replies.
+  Start times are matched; style and the pace of the text aren't. Ask people after the play-test.
 
 ## Found while building the AI-assisted coding round (D-083)
 
