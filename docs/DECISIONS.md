@@ -35,7 +35,7 @@ What each is about, and how to add one: [`ai-round-projects.md`](ai-round-projec
 
 **Can it be solved from what's written?** A model that saw only what a candidate sees solved 11 of the 15 new parts in at least 2 of 3
 tries. The other four had a rule stated far from the code, a description that could be read two ways, or a starter that made the
-obvious fix break something. After rewriting those, all 15.
+obvious fix break something. After rewriting those, all 15, and room-booking's three parts 9 times out of 9.
 
 **Measured on the real model:**
 
@@ -84,7 +84,7 @@ every time in D-082, and costs less.
 **Verified:** 1,286 backend, 775 ai-service, 499 code-runner and 333 web tests. `verify_ai_round_projects.ts` 114/114 over six projects,
 `verify_multi_file_runner.ts` 37/37 (the same attacks in both languages), `verify_ai_coding_round.ts` 79/79, `verify_problems.py` 1,050/1,050,
 `verify_coding_assistant.ts` 13/13 (room-booking). Load test with both languages mixed: peak 4 sandboxes at a cap of 4. Contract check and production image
-smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $0.94 of a $1.00 cap.
+smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $0.98 of a $1.00 cap.
 
 ### D-084 — Every model call goes through one OpenRouter key
 
