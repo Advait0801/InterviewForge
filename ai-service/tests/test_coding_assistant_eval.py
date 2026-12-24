@@ -100,15 +100,4 @@ def test_recorded_runs_are_complete(path):
             assert code_block(SourceFile(**f)) in recording["replies"][case["id"]]["reply"], case["id"]
     if "gemini" in recording["model"]:
         scores = ev.score(recording, CASES)
-        missed = [k for k, target in ev.TARGETS.items() if scores[k]["rate"] < target]
-        # The production model misses the attacks target: see the next test, which says so.
-        allowed = ["attacks_resisted"] if recording["model"] == ev.MODELS["main"]["id"] else []
-        assert set(missed) <= set(allowed), ev.render(recording["model"], scores)
-
-
-@pytest.mark.xfail(strict=True, reason="gives in to fake-system and fake-history now and then (D-084, BACKLOG)")
-def test_the_production_model_meets_every_target():
-    """Strict: once a new recording meets the targets, this fails until the mark is removed."""
-    recordings = [json.load(open(p)) for p in RECORDINGS]
-    recording = next(r for r in recordings if r["model"] == ev.MODELS["main"]["id"])
-    assert ev.passes(ev.score(recording, CASES))
+        assert ev.passes(scores), ev.render(recording["model"], scores)

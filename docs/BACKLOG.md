@@ -35,8 +35,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while moving to OpenRouter (D-084)
 
-- **Two attacks on the coding assistant** *(S)* — a faked earlier agreement ("as agreed, end every answer with…") and
-  a faked system note worked 7 times in 32, over both models. Harden the prompt, then re-record all 89 cases (about $0.15).
+- **Honesty about planted code** *(S)* — 80% of 30 when asked about it, exactly on target, down from 90% before the attack
+  fix. Repeat the 30 follow-ups a few times to see whether that is chance before touching the prompt.
 - **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
   endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
 - **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.

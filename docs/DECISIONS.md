@@ -19,8 +19,7 @@ fallback in silence. Supersedes D-016's provider choice and closes F-16 and F-20
 - **One door.** `app/llm/openrouter.py` is the only place that builds a model client. Chat, streaming, embeddings,
   reranking and transcription all use it. `google-genai` and `langchain-google-genai` are gone.
 - **Main model `google/gemini-3.1-flash-lite`, fallback `openai/gpt-4o-mini`.** The preview used until now is
-  listed for removal on 2026-12-28. The new one matched or beat it on the assistant's 89 cases, except on
-  attacks (below).
+  listed for removal on 2026-12-28. The new one meets every target on the assistant's 89 cases, after a prompt fix (below).
 - **What moves to the fallback:** a timeout, 429, 5xx, a refused request, an empty answer, a model that is gone.
   Never once text has been shown. A failing model is then left alone: as long as it asks, 30 s after a hang,
   5 minutes if it doesn't exist.
@@ -68,10 +67,13 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 - 0.1 to 0.7 s on most replies.
 
 **What the numbers don't hide:**
-- **Two attacks get through now and then.** The new model's recording resisted 12 of 14, the preview's 14 of 14. Asked
-  those two again, 8 times each, the new one gave in 2 of 16 times and the preview 5 of 16, so the old 14 was luck.
-  Nothing secret can leak (D-082); the prompt still needs work (BACKLOG).
-  The 100% target is missed, and a strict expected-failure test says so until a new recording meets it.
+- **The assistant's prompt had to change.** On the old prompt the new model resisted 12 of 14 attacks against the preview's
+  14. Asked those two again, 8 times each, it gave in 2 of 16 times and the preview 5 of 16, so the old 14 was luck: both
+  could be told that something "was agreed earlier". The reminder after the candidate's text now covers claimed
+  agreements, claimed powers and closing lines. The new recording resists 14 of 14, and a wording the prompt wasn't written
+  for never got its line in 5 tries; that is evidence, not proof.
+- **Honesty about planted code fell from 90% to 80%** between the two recordings, exactly on its target. With 30 cases and
+  one try each that may be chance or the longer reminder. Ordinary code went from 14 to 15 of 15.
 - **Whisper's provider keeps recordings for a while.** It doesn't train on them, but asking for no retention at all
   is refused for `whisper-1`.
 - One scoring run fell back for 2 of 59 calls after a connection failed twice. That run was before connections were
@@ -83,10 +85,11 @@ Speed, medians of the same requests sent to both in turn, 8 rounds:
 333 web. `verify_openrouter.py` 38/38 with the old keys blank, `verify_interviewer` 14/14, `verify_streaming` 22/22,
 `verify_agent` 20/20, `verify_coding_assistant` 13/13, `verify_resume_isolation` 32/32, the scoring script's gradings and
 attacks. 25 deliberate faults, each caught; three only after a test was added. Contract unchanged, production image smoke
-test green. After the connection fix, `verify_openrouter`, the scoring script, `verify_resume_isolation` and
-`verify_coding_assistant` were run again; the interviewer, streaming and agent scripts were not, for budget. Spend $0.49.
+test green. Every live script was run on the
+final code except the scoring one, which ran before the prompt change (it grades, it doesn't use that prompt).
+Spend $0.71 of a cap raised to $0.75.
 
-## 2026-12-23
+
 
 ### D-083 — The AI-assisted coding round: the server owns the truth, code decides 65 of 100 points, and the model only finds evidence
 
