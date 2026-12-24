@@ -16,7 +16,7 @@ A board with columns of cards, where every change can be undone. Everything is i
   when the board is as it was right after it was applied.
 - `undo` takes back the latest change that is still in place, and can be used again and again until
   nothing is left. `redo` makes the changes that were taken back again, one at a time, the latest undone
-  first.
+  first, until all of them are back.
 - Making a new change ends that: whatever was undone before it can't be redone any more.
 - A command that can't be applied throws and leaves everything as it was: the board, and also what can be
   undone and redone.

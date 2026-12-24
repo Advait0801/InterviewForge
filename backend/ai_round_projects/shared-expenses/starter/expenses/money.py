@@ -23,7 +23,11 @@ def format_amount(cents: int) -> str:
 
 
 def split(cents: int, places: int) -> list:
-    """The share of each place on a bill, in order. The README says how a bill is split."""
+    """The share of each place on a bill, in order, by the rules in the README.
+
+    For a refund, split the bill it takes back and turn the signs round: split(-1000, 3) is
+    split(1000, 3) with a minus sign before every share.
+    """
     if places < 1:
         raise InvalidAmount("A bill needs at least one person")
     share = round(cents / places)

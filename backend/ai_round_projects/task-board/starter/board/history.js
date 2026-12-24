@@ -27,7 +27,8 @@ class History {
   redo() {
     const command = this.undone.pop();
     if (!command) return false;
-    this.run(command);
+    command.apply(this.board);
+    this.made.push(command);
     return true;
   }
 

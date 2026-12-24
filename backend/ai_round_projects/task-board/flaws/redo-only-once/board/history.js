@@ -28,7 +28,7 @@ class History {
   redo() {
     const command = this.undone.pop();
     if (!command) return false;
-    this.run(command); // made like any other change
+    this.run(command); // the same two steps as for any change
     return true;
   }
 

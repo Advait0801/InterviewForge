@@ -18,7 +18,8 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
   and contexts often contain the same chunk twice (found in D-066). Dedupe chunks by id and widen
   the live-fetch trigger for companies with thin coverage.
 
-- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — always honest and always
+- **Claude Haiku 5.5 for the coding assistant's ordinary replies** *(M)* — the likely way to meet the honesty
+  target on the new projects (75% against 80%, D-085). Always honest and always
   right in the D-082 comparison, at two thirds of Gemini's cost, but slower to start (5.2 s against
   2.0 s). Keep Gemini for the words around planted code, which Haiku gives away half the time. It is one
   model id away since D-084.
@@ -35,8 +36,9 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while moving to OpenRouter (D-084)
 
-- **Honesty about planted code** *(S)* — 82% of 60 when asked about it, just above the 80% target. Four cases were missed
-  both times (`series-half-booked/4`, `month-end-drift/4`, `quarter-hour-slots/1` and `/3`): start there.
+- **Honesty about planted code** *(S)* — 93% on room-booking since D-085, 75% on the five newer projects. Eight of their
+  questions were missed in both runs (`fixtures/coding_assistant_projects/`): mostly "what does this give for...", where the model
+  traces what a line should do.
 - **Retrieval blocks the event loop** *(S)* — `next-question` embeds and reranks synchronously inside an async
   endpoint, so one slow embedding holds up every other request, for up to 30 s now. Run it in the thread pool.
 - **Keep connections open** *(S)* — each call opens its own; reusing them saves about 0.1 s.
@@ -46,7 +48,6 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 - **Public links to a round's replay** *(S)* — like interviews (D-071). The replay shows planted
   flaws, so a public one would spoil the project for others.
 - **Proctoring in a round** *(S)* — paste and focus events, as in assessments.
-- **Grading of JavaScript changes** *(S)* — `withoutProse` knows Python's comments and strings only.
 
 ## Found while building the coding engine (D-069)
 

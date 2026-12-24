@@ -28,7 +28,7 @@ class History {
   redo() {
     const command = this.undone.pop();
     if (!command) return false;
-    command.apply(this.board); // not run(): that would forget the rest of what was undone
+    command.apply(this.board);
     this.made.push(command);
     return true;
   }

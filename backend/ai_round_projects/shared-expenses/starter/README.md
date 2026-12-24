@@ -16,7 +16,8 @@ Keeps track of who paid for what in a group, and who owes whom. Everything is in
 - The shares of a bill always add up to exactly the bill. Each share is first rounded down to a
   whole cent; the cents left over then go out one each, starting with the first person on the bill.
 - A refund is an expense with a negative amount. It is split exactly like the bill it takes back,
-  with every sign turned round.
+  with every sign turned round: if the shares of the bill were 3.34, 3.33 and 3.33, those of the
+  refund are -3.34, -3.33 and -3.33.
 - A bill lists the people who share it. Someone who brought a guest is listed twice and pays two
   shares.
 - A balance is what the group owes a person: positive for someone who paid more than their share,

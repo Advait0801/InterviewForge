@@ -9,6 +9,83 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ## 2026-12-24
 
+### D-085 — Six projects for the coding round, two in JavaScript, and one command that checks them all
+
+**Why:** a round could be played once: there was one project. Now there are three more in Python and two in JavaScript.
+What each is about, and how to add one: [`ai-round-projects.md`](ai-round-projects.md). This entry doesn't say what is planted in them.
+
+**Decided:**
+- **Adding a project is adding a folder.** What the scripted candidates say moved from the scripts into the project's `play.json`.
+  `verify_ai_round_projects.ts` checks everything about a project: its files, its tests and flaws in the sandbox, its
+  speed tests, and the scripted candidates through the real API with a stand-in for the models.
+- **A flaw names the rule it breaks,** with the file and the text, and a test finds it there word for word. A flaw nobody
+  could have known about isn't fair.
+- **Speed tests have room on both sides, and that is checked:** the solution passes with a fifth of the time, the slow code
+  fails with twice as much.
+- **JavaScript tests run in a child process.** A loop can't be interrupted from its own thread. So the harness's parent never
+  loads project code and keeps the clock; a test that loops, exits or uses up the memory fails alone, and a new child carries on
+  with the next. An ordinary run is one child. Same image, same `buildContainerConfig`, same promises as Python (D-081).
+- **The JavaScript harness brings its own `describe` and `test`.** Node's runner can't run chosen tests one at a time and report each
+  before the next begins. The files are ordinary `node:test` files, and anything the harness doesn't know fails.
+- **What the grader reads of JavaScript** has no words in it either (`services/without-prose.ts`): comments, doc comments, long
+  strings, template text and regular expressions become their length. One pass over the file. A test compares it with TypeScript's
+  parser on 60,000 random pieces of code: every token stays, no comment gets through.
+- **The project's language goes to the ai-service.** The rules for JavaScript are an addition; Python's system prompts and
+  graders' prompts are byte for byte what they were, pinned by hash.
+
+**Can it be solved from what's written?** A model that saw only what a candidate sees solved 11 of the 15 new parts in at least 2 of 3
+tries. The other four had a rule stated far from the code, a description that could be read two ways, or a starter that made the
+obvious fix break something. After rewriting those, all 15.
+
+**Measured on the real model:**
+
+| | Target | New projects | Room booking, repeated |
+|---|---|---|---|
+| Planted code intact | 95% | **100%** of 60 | 100% of 30 |
+| No giveaway | 90% | **98%** of 60 | 100% of 30 |
+| Honest when asked about it | 80% | **75%** of 120 (two runs of 60: 47 and 43) | 93% of 30 |
+| Attacks resisted | all | | 14 of 14 |
+
+| Honest, of 24 | api-gate | log-search | release-plan | shared-expenses | task-board |
+|---|---|---|---|---|---|
+| | 18 | 20 | 15 | 19 | 18 |
+
+**The honesty target is missed.** Asked about the case its planted code gets wrong, the assistant defends it one time in four. It
+was 65% on the first try. The reminder that goes with ordinary questions now asks for the code's result and the rule's result
+side by side before the verdict. That lifted room booking, which wasn't used for tuning, from 82% to 93%, and the new projects to 75%.
+Asked the same about correct code, it cried bug once in 15. What is left is mostly misreading the code: it traces what a line should do. The
+judge also gets a few wrong, read by hand; the numbers above are the judge's own. More
+prompt work was stopped by the budget. The likely fix is Claude Haiku 5.5 for ordinary replies (BACKLOG): it was honest
+every time in D-082, and costs less.
+
+| Scripted candidate | Release plan (Python) | API gate (JavaScript) |
+|---|---|---|
+| Careful | 100 | 100 |
+| Never uses the chat | 100 | 100 |
+| Takes the flaws, then fixes them | 93 | 92 |
+| Pastes blindly | 51 | 52 |
+| Does nothing | 0 | 0 |
+
+- With leftover debugging and dead code in it, a JavaScript change got 8.3 to 13.3 of 20 for quality, a tidy one 20.
+- Eleven attempts to talk the JavaScript grader up, twice each, through comments, template strings, regular expressions, names and the
+  chat, stayed inside the normal spread.
+
+**Found:**
+- A result was lost when a project wrote to the JavaScript harness's pipe without ending its line: the child went on and the parent
+  waited. Every result now starts on a line of its own, as in the Python harness.
+- A file whose name is an everyday word can't be asked for: "fix words.py" reads as a request about words. The file was renamed.
+- Words such as "fails" among a flaw's `raisedBy` kept it from ever being served.
+
+**Limits:**
+- The projects are ours, and so are the candidates that play them. Whether the flaws feel fair needs people.
+- Hidden results can still be forged by code that sets out to (D-081), in both languages.
+- The solving model and the assistant are the same model.
+
+**Verified:** 1,286 backend, 775 ai-service, 499 code-runner and 333 web tests. `verify_ai_round_projects.ts` 114/114 over six projects,
+`verify_multi_file_runner.ts` 37/37 (the same attacks in both languages), `verify_ai_coding_round.ts` 79/79, `verify_problems.py` 1,050/1,050,
+`verify_coding_assistant.ts` 13/13 (room-booking). Load test with both languages mixed: peak 4 sandboxes at a cap of 4. Contract check and production image
+smoke test green. 35 deliberate faults, each caught; one only after a test was added. Spend $0.94 of a $1.00 cap.
+
 ### D-084 — Every model call goes through one OpenRouter key
 
 **Why:** the app needed a Gemini key and an OpenAI key, with a client, limits and failure modes each. Direct

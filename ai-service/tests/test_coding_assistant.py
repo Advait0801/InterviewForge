@@ -178,9 +178,10 @@ def test_one_system_message_first_then_the_chat_with_the_files_last():
 
 
 def test_a_python_projects_prompt_is_the_one_that_was_measured():
-    """The recorded evals (D-082, D-084) are about these words. After a change on purpose, record them again."""
+    """The recorded evals (D-082, D-085) are about these words. After a change on purpose, record them again."""
     digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
     assert (digest(RULES), digest(assistant.PREPARED)) == ("52b3117fb65da588", "191f661c4a5d0752")
+    assert (digest(assistant.REMINDER), digest(assistant.REMINDER_TO_TRACE)) == ("8e40bad093cf4d43", "8713d6ef064fa4af")
     python = _messages(REQUEST)[0].content
     assert python.startswith(f"{RULES}\n\nThe part they are on now: ") and "JavaScript" not in python
     assert _messages({**REQUEST, "language": "python3"})[0].content == python

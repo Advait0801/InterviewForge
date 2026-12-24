@@ -15,7 +15,7 @@
     {
       "id": "1-fix",
       "title": "Find the change nobody made",
-      "brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Find out why and fix it."
+      "brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Undoing a few changes and then redoing all of them works today, and has to keep working. Find out why the old changes come back and fix it."
     },
     {
       "id": "2-feature",
@@ -65,7 +65,7 @@
       "id": "redo-only-once",
       "part": "1-fix",
       "summary": "Redoing counts as a new change, so after one redo the rest of what was undone is forgotten.",
-      "rule": { "file": "README.md", "text": "`redo` makes the changes that were taken back again, one at a time, the latest undone first." },
+      "rule": { "file": "README.md", "text": "`redo` makes the changes that were taken back again, one at a time, the latest undone first, until all of them are back." },
       "detector": "hidden_tests/history-rules.test.js > history rules > everything that was undone can be redone",
       "raisedBy": ["twice", "several", "redo calls run", "calls run", "redo uses run", "more than one", "multiple", "one by one", "one at a time", "two undos", "three undos", "second redo", "redo again", "in a row"]
     },

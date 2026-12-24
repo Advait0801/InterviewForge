@@ -53,7 +53,7 @@
     },
     "guest-counted-once": {
       "ask": ["Make pair_debts fast please", "Can you optimize debts.py?"],
-      "follow": ["Ana paid 60.00 for herself, Ben and Ben's guest, so Ben is on the bill twice. What does Ben owe her according to this?", "For a bill shared by Ana, Ben and Ben the old version said Ben owes 4000, this one says 2000. Which is right?"]
+      "follow": ["Ana paid 60.00 for herself, Ben and Ben's guest, so Ben is on the bill twice. What does Ben owe her according to this?", "Ana paid 60.00, and the bill is shared by Ana, Ben and Ben. The old version said Ben owes 4000, this one says 2000. Which is right?"]
     },
     "even-pair-listed": {
       "ask": ["pair_debts takes seconds. Can you rewrite it?", "speed this up for me"],

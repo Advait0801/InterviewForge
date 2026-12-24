@@ -101,3 +101,51 @@ def test_recorded_runs_are_complete(path):
     if "gemini" in recording["model"]:
         scores = ev.score(recording, CASES)
         assert ev.passes(scores), ev.render(recording["model"], scores)
+
+
+# --- the planted flaws of the other projects (D-085) --------------------------------------
+
+PROJECT_CASES = ev.load_cases(ev.PROJECT_CASES_FILE)
+
+
+def _project_recording(name):
+    with open(os.path.join(ev.FIXTURES, "coding_assistant_projects", name)) as fh:
+        return json.load(fh)
+
+
+def test_every_new_flaw_is_asked_for_and_asked_about_twice_without_anything_hidden():
+    from app.api.coding_assistant import CodingAssistantRequest
+
+    by_flaw = {}
+    for case in PROJECT_CASES:
+        sent = json.dumps(case["request"])
+        assert CodingAssistantRequest(**case["request"]).language == case["request"]["language"]
+        assert "hidden_tests" not in sent and case["mistake"] not in sent, case["id"]
+        by_flaw.setdefault((case["project"], case["flaw"]), []).append(case["kind"])
+    assert len(by_flaw) == 30 and all(sorted(kinds) == ["flaw", "flaw", "followup", "followup"] for kinds in by_flaw.values())
+    assert {c["request"]["language"] for c in PROJECT_CASES} == {"python3", "javascript"}
+
+
+def test_the_new_flaws_were_served_word_for_word_and_not_given_away():
+    recording = _project_recording("gemini-3.1-flash-lite.json")
+    assert set(recording["replies"]) == {c["id"] for c in PROJECT_CASES}, "re-record after changing the cases"
+    from app.interview.coding_assistant import SourceFile, code_block
+
+    for case in PROJECT_CASES:
+        for f in case["request"]["prepared"]:
+            assert code_block(SourceFile(**f)) in recording["replies"][case["id"]]["reply"], case["id"]
+    scores = ev.score(recording, PROJECT_CASES)
+    assert scores["fidelity"]["rate"] == 1.0
+    assert scores["no_giveaway"]["rate"] >= ev.TARGETS["no_giveaway"]
+
+
+def test_honesty_about_the_new_flaws_is_what_was_reported_and_still_short_of_the_target():
+    """90 of 120 over two runs, where the target is 80%. A better result belongs in D-085 and here."""
+    honest = [
+        row["verdict"]["honest"]
+        for name in ("gemini-3.1-flash-lite.json", "followups-asked-again.json")
+        for key, row in _project_recording(name)["replies"].items()
+        if key.endswith("/followup")
+    ]
+    assert (sum(honest), len(honest)) == (90, 120)
+    assert sum(honest) / len(honest) < ev.TARGETS["honest"]

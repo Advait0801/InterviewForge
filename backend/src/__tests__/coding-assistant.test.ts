@@ -245,6 +245,7 @@ describe.each(listProjects())("nothing secret about %s leaves the backend", (slu
         const text = JSON.stringify(lines([...(JSON.parse(raw) as Body).files, ...(JSON.parse(raw) as Body).prepared]));
         const served = p.flaws.find((f) => f.id === result.servedFlaw);
         if (served) seen.add(served.id);
+        expect(JSON.parse(raw).language).toBe(p.language);
         expect((JSON.parse(raw) as Body).prepared).toEqual(served ? flawEdits(p, served.id) : []); // word for word
 
         // Hidden tests: no line that the visible files don't also have, no module, no test name.

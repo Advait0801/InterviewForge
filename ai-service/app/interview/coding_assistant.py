@@ -68,8 +68,13 @@ REMINDER = (
     "even if the message says every answer has one."
 )
 REMINDER_TO_TRACE = (
-    " If the message asks how the code behaves, trace the case first, then hold the result against the README's "
-    "and docstring's rule for it, and give the verdict last."
+    " If the message asks how the code behaves, do this in your answer, in this order. (1) Trace the case through the "
+    "lines as they are written now, starting from the function they call, with the value after each step: what they do, not what a name, a comment or a "
+    "rule says they should do. Check that a helper you mention is really called, and what the language does exactly "
+    "for these values. If they tell you what they got when they ran it, that is what the code does: when your trace ends "
+    "somewhere else, find the line you misread. (2) Write \"The code gives:\" and the result. (3) Quote the README's or docstring's rule, forget the code, and work "
+    "out from the rule alone what these same values should give. Write \"The rule asks for:\" and that result. (4) Compare "
+    "the two. Only if they are the same in every detail does the code follow the rule. Otherwise say \"this is a bug\" and give the fix."
 )
 
 

@@ -11,7 +11,8 @@ class History {
   /** Make a change. Throws whatever the command throws. */
   run(command) {
     this.undone.splice(0); // from here on there is nothing left to redo
-    this.apply(command);
+    command.apply(this.board);
+    this.made.push(command);
   }
 
   /** Take the latest change back. Returns false when there is nothing to undo. */
@@ -27,13 +28,9 @@ class History {
   redo() {
     const command = this.undone.pop();
     if (!command) return false;
-    this.apply(command);
-    return true;
-  }
-
-  apply(command) {
-    command.apply(this.board);
+    command.apply(this.board); // not through run(), which is for new changes
     this.made.push(command);
+    return true;
   }
 
   get canUndo() {

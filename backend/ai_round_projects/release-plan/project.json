@@ -96,7 +96,7 @@
       "id": "handed-out-too-early",
       "part": "2-feature",
       "summary": "Tasks that end in the same minute are finished one at a time, and work is handed out in between, so a less important task can take a worker first.",
-      "rule": { "file": "planner/schedule.py", "text": "When several tasks end in the same minute, all of them are done before anything new is handed out." },
+      "rule": { "file": "planner/schedule.py", "text": "Every task that ends now is done, all of them before anything new is handed out." },
       "detector": "hidden_tests.test_schedule_rules.ScheduleRuleTests.test_everything_that_ends_together_is_done_before_work_is_handed_out",
       "raisedBy": ["same minute", "same time", "same moment", "end together", "ends together", "finish together", "at once", "simultaneous", "both end", "both finish", "in between"]
     },

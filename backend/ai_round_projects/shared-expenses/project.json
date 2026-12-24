@@ -82,7 +82,7 @@
       "id": "refund-rounded-down",
       "part": "1-fix",
       "summary": "A negative amount is rounded down like a positive one, away from zero, so a refund doesn't mirror the bill it takes back.",
-      "rule": { "file": "README.md", "text": "It is split exactly like the bill it takes back, with every sign turned round." },
+      "rule": { "file": "README.md", "text": "It is split exactly like the bill it takes back, with every sign turned round:" },
       "detector": "hidden_tests.test_split_rules.SplitRuleTests.test_a_refund_mirrors_the_bill",
       "raisedBy": ["refund", "negative", "minus", "below zero", "less than zero", "sign", "mirror", "taken back", "takes back"]
     },

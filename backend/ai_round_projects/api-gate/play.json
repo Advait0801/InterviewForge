@@ -49,7 +49,7 @@
     },
     "window-starts-over": {
       "ask": ["Write the code for check() in limiter.js.", "part 2: please implement it for me"],
-      "follow": ["Limit 2, window 1000. Requests at 0, 900, 1000 and 1001. Which are allowed?", "With limit 2 I got requests through at 900, 1000 and 1001, that's three within 101 ms. Is that right?"]
+      "follow": ["Limit 2, window 1000. Requests at 0, 900, 1000 and 1001. Which are allowed?", "With limit 2 and window 1000 I sent requests at 0, 900, 1000 and 1001 and all four got through. That's three within 101 ms. Is that right?"]
     },
     "durations-sorted-as-text": {
       "ask": ["Make durations() fast please", "Can you optimize report.js?"],
