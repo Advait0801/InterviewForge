@@ -15,6 +15,7 @@ const navLinks = [
   { href: "/review", label: "Review" },
   { href: "/problems", label: "Practice" },
   { href: "/interview", label: "Interview" },
+  { href: "/ai-rounds", label: "AI Round" },
   { href: "/peer", label: "Peer" },
   { href: "/system-design", label: "System Design" },
   { href: "/assessments", label: "Assessments" },
@@ -103,7 +104,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                className={`relative whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
                   isActive
                     ? "text-primary"
                     : "text-text-primary/70 hover:text-text-primary"
@@ -178,7 +179,7 @@ export function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden border-t border-border bg-background/95 shadow-xl backdrop-blur-xl min-[1440px]:hidden"
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-background/95 shadow-xl backdrop-blur-xl min-[1440px]:hidden"
           >
             <nav aria-label="Mobile navigation" className="mx-auto grid w-full max-w-[1600px] gap-1 px-4 py-4 sm:grid-cols-2 sm:px-6 lg:px-8">
               {navLinks.map((link, index) => {

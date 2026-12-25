@@ -89,7 +89,11 @@ export type StartStreamEvent = components["schemas"]["InterviewStartStreamEvent"
 export type AnswerStreamEvent = components["schemas"]["InterviewAnswerStreamEvent"];
 export type StartInterviewOptions = operations["startInterviewStream"]["requestBody"]["content"]["application/json"];
 
-type StreamEvent = StartStreamEvent | AnswerStreamEvent;
+export type AiRound = components["schemas"]["AiRound"];
+export type AiReport = components["schemas"]["AiRoundReport"];
+export type AiReplay = components["schemas"]["AiRoundReplay"];
+type ChatEvent = components["schemas"]["AiRoundChatStreamEvent"];
+type StreamEvent = StartStreamEvent | AnswerStreamEvent | ChatEvent;
 async function consumeStream<E extends StreamEvent>(
   pending: Promise<{ response: Response; error?: unknown }>,
   onEvent: (event: E) => void,
@@ -179,6 +183,21 @@ function difficultyMixValue(value: string): Assessment["difficulty_mix"] {
 }
 
 export const api = {
+  listAiRounds: () => unwrap(client.GET("/ai-rounds", { headers: authHeaders() })),
+  listAiProjects: () => unwrap(client.GET("/ai-rounds/projects", { headers: authHeaders() })),
+  startAiRound: (project: string) => unwrap(client.POST("/ai-rounds", { headers: authHeaders(), body: { project } })),
+  getAiRound: (id: string) => unwrap(client.GET("/ai-rounds/{id}", { params: { path: { id } }, headers: authHeaders() })),
+  saveAiFiles: (id: string, baseRevision: number, files: { path: string; content: string }[]) => unwrap(client.PUT("/ai-rounds/{id}/files", { params: { path: { id } }, headers: authHeaders(), body: { baseRevision, files } })),
+  runAiTests: (id: string) => unwrap(client.POST("/ai-rounds/{id}/runs", { params: { path: { id } }, headers: authHeaders() })),
+  nextAiPart: (id: string, from: string) => unwrap(client.POST("/ai-rounds/{id}/next-part", { params: { path: { id } }, headers: authHeaders(), body: { from } })),
+  finishAiRound: (id: string) => unwrap(client.POST("/ai-rounds/{id}/finish", { params: { path: { id } }, headers: authHeaders() })),
+  getAiReport: (id: string) => unwrap(client.GET("/ai-rounds/{id}/report", { params: { path: { id } }, headers: authHeaders() })),
+  retryAiReport: (id: string) => unwrap(client.POST("/ai-rounds/{id}/report/retry", { params: { path: { id } }, headers: authHeaders() })),
+  getAiReplay: (id: string) => unwrap(client.GET("/ai-rounds/{id}/replay", { params: { path: { id } }, headers: authHeaders() })),
+  chatAiRound: (id: string, message: string, onEvent: (event: ChatEvent) => void, signal: AbortSignal) =>
+    consumeStream<ChatEvent>(client.POST("/ai-rounds/{id}/chat/stream", {
+      params: { path: { id } }, headers: authHeaders(), body: { message }, parseAs: "stream", signal,
+    }), onEvent, signal),
   getComplexity: (id: string, signal?: AbortSignal) => unwrap(client.GET("/submissions/{id}/complexity", { params: { path: { id } }, headers: authHeaders(), signal })),
   measureComplexity: (id: string, signal?: AbortSignal) => unwrap(client.POST("/submissions/{id}/complexity", { params: { path: { id } }, headers: authHeaders(), signal })),
   getRatings: () => unwrap(client.GET("/ratings/me", { headers: authHeaders() })),
