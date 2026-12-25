@@ -7,6 +7,34 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ---
 
+## 2026-12-25
+
+### D-087 — The AI-assisted coding round has screens
+
+**What:** the web half of D-083, built by GPT 6 from one brief plus two follow-ups (PR #39: `47e28ac`, `a05e3ea`, `63c8b69`) and checked
+live before the merge. `/ai-rounds` (projects, disclosure, past rounds), `/ai-rounds/[id]` (files, editor, tests, chat, clock) and
+`/ai-rounds/[id]/report` (score, planted mistakes revealed, replay).
+
+**Decided:**
+- **Every action waits for the save,** because the server uses the last saved files. Saves go one at a time; autosave runs 4 s after typing stops.
+  A `stale_revision` never overwrites silently: the candidate picks a version.
+- **The chat has Copy but no Apply.** Reading the answer before using it is what the round tests. Replies show no raw HTML and no images.
+- **The clock counts from `remainingMs` with `performance.now()`,** never from the computer's time.
+- `react-markdown` and `remark-gfm` are new dependencies of `web/`.
+
+**Found in review:**
+- **Switching files overwrote code.** `@monaco-editor/react` 4.7.0 sets a value on a read-only editor without hiding the change event, and the previous
+  render's handler took it as an edit to the previous file. Opening the README saved its text over the file open before it, under a
+  "Saved" label. Edits are now credited to the model's own URI, and text set by the page is ignored.
+- **Monaco's `tabFocusMode` belongs to the whole page:** a read-only file in a round stopped Tab from indenting on problem pages.
+- The unit tests replace the editor, so they saw neither. After a change to the editor, switch files in a real browser and compare every
+  file with `GET /ai-rounds/{id}`.
+
+**Verified:** 379 web tests, lint, build. Live on room-booking: chat, Stop, a conflict with another tab, a reload, time running out with unsaved text, all 14 files
+equal to the server's after every kind of switch, 320 px, both themes. GPT 6 ran axe on the three pages: no violations.
+
+**Not covered:** whether the planted mistakes feel fair. That needs people: Advait plays two rounds next.
+
 ## 2026-12-24
 
 ### D-086 — Claude Haiku 5.5 answers the coding round's ordinary questions
