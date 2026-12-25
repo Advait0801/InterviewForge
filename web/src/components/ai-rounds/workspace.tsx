@@ -270,8 +270,11 @@ export function Workspace({
           </button>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-rows-1 gap-px bg-border xl:grid-cols-[1.7fr_1fr_1.2fr]">
-        <section aria-label="Files and editor" className={panel("Editor")}>
+      <div className="grid min-h-0 flex-1 grid-rows-1 gap-px bg-border xl:grid-cols-[minmax(656px,2.3fr)_1fr_1.2fr]">
+        <section
+          aria-label="Files and editor"
+          className={panel("Editor") + " xl:flex-row"}
+        >
           <Files
             round={round}
             drafts={drafts}

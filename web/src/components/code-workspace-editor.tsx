@@ -7,7 +7,11 @@ import { useTheme } from "@/components/ui/theme-provider";
 
 export type WorkspaceLanguage = "python3" | "cpp" | "c" | "java" | "javascript" | "go" | "rust";
 
-const MONACO_LANG: Record<WorkspaceLanguage, string> = {
+type EditorLanguage = WorkspaceLanguage | "markdown" | "plaintext";
+
+const MONACO_LANG: Record<EditorLanguage, string> = {
+  markdown: "markdown",
+  plaintext: "plaintext",
   python3: "python",
   cpp: "cpp",
   c: "c",
@@ -83,7 +87,7 @@ export function CodeWorkspaceEditor({
   tabSize = 4,
   label,
 }: {
-  language: WorkspaceLanguage;
+  language: EditorLanguage;
   value: string;
   onChange: (v: string) => void;
   readOnly?: boolean;
@@ -147,7 +151,7 @@ export function CodeWorkspaceEditor({
         onMount={onMount}
         onChange={(v) => onChange(v ?? "")}
         options={{
-          ...(path ? { tabFocusMode: true } : {}),
+          ...(path ? { tabFocusMode: !!readOnly } : {}),
           tabSize,
           insertSpaces: true,
           detectIndentation: false,

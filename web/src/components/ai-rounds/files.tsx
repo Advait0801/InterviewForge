@@ -2,6 +2,14 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CodeWorkspaceEditor } from "@/components/code-workspace-editor";
 import type { AiRound } from "@/lib/api";
 
+function fileLanguage(path: string) {
+  const name = path.toLowerCase();
+  if (name.endsWith(".md")) return "markdown";
+  if (name.endsWith(".py")) return "python3";
+  if (name.endsWith(".js")) return "javascript";
+  return "plaintext";
+}
+
 function tree(files: AiRound["files"]) {
   const nodes = new Map<string, boolean>();
   for (const file of files) {
@@ -44,6 +52,9 @@ export function Files({
     (n) => !closed.some((p) => n.path.startsWith(p + "/")),
   );
   const file = round.files.find((f) => f.path === current)!;
+  const readOnly = !file.editable || locked;
+  const language = fileLanguage(current);
+  const shortcut = /Mac/i.test(navigator.platform) ? "Ctrl+Shift+M" : "Ctrl+M";
   const tabList = useRef<HTMLDivElement>(null);
   useEffect(() => {
     tabList.current
@@ -66,7 +77,7 @@ export function Files({
       <div
         role="tree"
         aria-label="Project files"
-        className="max-h-36 shrink-0 overflow-auto border-b border-border p-2 font-mono text-xs"
+        className="max-h-36 shrink-0 overflow-auto border-b border-border p-2 font-mono text-xs xl:max-h-none xl:w-44 xl:border-r xl:border-b-0"
       >
         {nodes.map(({ folder, path, pieces }, i) => {
           const expanded = !closed.includes(path);
@@ -118,56 +129,63 @@ export function Files({
           );
         })}
       </div>
-      <div
-        ref={tabList}
-        role="tablist"
-        aria-label="Open files"
-        className="flex shrink-0 overflow-x-auto border-b border-border"
-      >
-        {tabs.map((path, i) => (
-          <button
-            role="tab"
-            id={"file-" + i}
-            key={path}
-            aria-controls="file-panel"
-            aria-selected={current === path}
-            tabIndex={current === path ? 0 : -1}
-            onClick={() => open(path)}
-            onFocus={() => open(path)}
-            className="shrink-0 border-b-2 border-transparent p-2 font-mono text-xs aria-selected:border-primary aria-selected:text-primary"
-            onKeyDown={(e) => {
-              if (e.key === "Home") move(e, "tab", 0);
-              if (e.key === "End") move(e, "tab", -1);
-              if (e.key === "ArrowLeft") move(e, "tab", i - 1);
-              if (e.key === "ArrowRight") move(e, "tab", i + 1);
-            }}
-          >
-            {path}
-            {mark(path)}
-          </button>
-        ))}
-      </div>
-      <div
-        id="file-panel"
-        role="tabpanel"
-        aria-labelledby={"file-" + tabs.indexOf(current)}
-        className="flex min-h-48 flex-1 flex-col"
-      >
-        <p className="p-2 text-xs text-text-secondary">
-          {!file.editable || locked ? "Read-only" : "Editable"} · Press Tab to
-          leave the editor.
-        </p>
-        <CodeWorkspaceEditor
-          language={round.language}
-          path={round.id + "/" + current}
-          label={
-            current + (!file.editable || locked ? " read-only" : " editor")
-          }
-          tabSize={round.language === "javascript" ? 2 : 4}
-          value={drafts.get(current) ?? file.content}
-          readOnly={!file.editable || locked}
-          onChange={(value) => edit(current, value)}
-        />
+      <div className="contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col">
+        <div
+          ref={tabList}
+          role="tablist"
+          aria-label="Open files"
+          className="flex shrink-0 overflow-x-auto border-b border-border"
+        >
+          {tabs.map((path, i) => (
+            <button
+              role="tab"
+              id={"file-" + i}
+              key={path}
+              aria-controls="file-panel"
+              aria-selected={current === path}
+              tabIndex={current === path ? 0 : -1}
+              onClick={() => open(path)}
+              onFocus={() => open(path)}
+              className="shrink-0 border-b-2 border-transparent p-2 font-mono text-xs aria-selected:border-primary aria-selected:text-primary"
+              onKeyDown={(e) => {
+                if (e.key === "Home") move(e, "tab", 0);
+                if (e.key === "End") move(e, "tab", -1);
+                if (e.key === "ArrowLeft") move(e, "tab", i - 1);
+                if (e.key === "ArrowRight") move(e, "tab", i + 1);
+              }}
+            >
+              {path}
+              {mark(path)}
+            </button>
+          ))}
+        </div>
+        <div
+          id="file-panel"
+          role="tabpanel"
+          aria-labelledby={"file-" + tabs.indexOf(current)}
+          className="flex min-h-48 flex-1 flex-col"
+        >
+          <p className="p-2 text-xs text-text-secondary">
+            {readOnly ? (
+              "Read-only · Press Tab to leave the editor."
+            ) : (
+              <>
+                Editable · Tab indents, Shift+Tab outdents. Press{" "}
+                <kbd>{shortcut}</kbd> to toggle Tab between indentation and
+                moving focus.
+              </>
+            )}
+          </p>
+          <CodeWorkspaceEditor
+            language={language}
+            path={round.id + "/" + current}
+            label={current + (readOnly ? " read-only" : " editor")}
+            tabSize={language === "javascript" ? 2 : 4}
+            value={drafts.get(current) ?? file.content}
+            readOnly={readOnly}
+            onChange={(value) => edit(current, value)}
+          />
+        </div>
       </div>
     </>
   );

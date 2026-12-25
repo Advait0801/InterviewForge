@@ -5,6 +5,28 @@ import { offsetLabel } from "@/components/interview/replay-timeline";
 import type { AiReport, AiReplay } from "@/lib/api";
 import { Reply } from "./markdown";
 
+const mistakeEvents = {
+  mistake_given: "The assistant gave you a mistake",
+  mistake_used: "You used it",
+  mistake_removed: "You removed it",
+};
+
+function partLabel(id: string) {
+  const number = id.match(/^([0-9]+)(?:-|$)/)?.[1];
+  if (number) return "Part " + number;
+  return id
+    .replace(/[-_]/g, " ")
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function itemLabel(part: string | null, label: string) {
+  if (!part) return label;
+  const prefix = partLabel(part);
+  return label.toLowerCase().includes(prefix.toLowerCase())
+    ? label
+    : prefix + " · " + label;
+}
+
 const outcomes = {
   rejected: "You didn't use it",
   fixed: "You used it, then fixed it",
@@ -59,7 +81,7 @@ export function Score({
           assistantMistakes.map((m, i) => (
             <Card key={i} className="space-y-2 border-l-4 border-l-primary">
               <p className="text-sm text-text-secondary">
-                {offsetLabel(m.offsetSeconds)} · {m.part}
+                {offsetLabel(m.offsetSeconds)} · {partLabel(m.part)}
               </p>
               <h3 className="text-lg font-semibold">
                 {m.outcome === null
@@ -93,8 +115,7 @@ export function Score({
               {c.items.map((item, i) => (
                 <div key={i} className="space-y-1 border-t border-border pt-3">
                   <h4 className="font-semibold">
-                    {item.part && item.part + " · "}
-                    {item.label}
+                    {itemLabel(item.part, item.label)}
                     {c.counted && " · " + item.points + " / " + item.max}
                   </h4>
                   <p className="text-text-secondary">{item.reason}</p>
@@ -128,7 +149,8 @@ function EventBody({ event }: { event: Event }) {
       return (
         <>
           <strong>
-            {event.role === "user" ? "You" : "Assistant"} · {event.part}
+            {event.role === "user" ? "You" : "Assistant"} ·{" "}
+            {partLabel(event.part)}
           </strong>
           {event.role === "assistant" ? (
             <Reply text={event.text} />
@@ -153,7 +175,7 @@ function EventBody({ event }: { event: Event }) {
       return (
         <>
           <strong>
-            {event.type.replaceAll("_", " ")} · {event.part}
+            {mistakeEvents[event.type]} · {partLabel(event.part)}
           </strong>
           <p>{event.description}</p>
         </>

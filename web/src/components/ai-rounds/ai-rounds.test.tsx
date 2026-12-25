@@ -608,3 +608,57 @@ it("reloads a changed part without advancing it twice", async () => {
   expect(screen.queryByText("Next part")).toBeNull();
   expect(paths()).toEqual(["next-part", "sample"]);
 });
+
+it("names parts in feedback and replay and describes each mistake event", async () => {
+  const part = "1-color";
+  const entry = {
+    part,
+    offsetSeconds: 4,
+    description: "Sample",
+    reason: "Palette",
+    outcome: "fixed",
+  };
+  const item = { part, points: 1, max: 1, reason: "Specific", quote: null };
+  fetcher
+    .mockResolvedValueOnce(
+      json({
+        ...partial,
+        assistantMistakes: [entry],
+        categories: [
+          {
+            ...partial.categories[0],
+            counted: true,
+            points: 2,
+            items: [
+              { ...item, label: "Choose a color" },
+              { ...item, label: "Part 1 · Check the ribbon" },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      json({
+        ...replay,
+        events: [
+          { ...entry, type: "part_started", title: "Choose a color" },
+          { ...entry, type: "message", role: "user", text: "What colors?" },
+          ...["mistake_given", "mistake_used", "mistake_removed"].map(
+            (type) => ({ ...entry, type }),
+          ),
+        ],
+      }),
+    );
+  render(<ReportPage />);
+  expect(await screen.findByText("00:04 · Part 1")).toBeVisible();
+  expect(screen.getByText("Part 1 · Choose a color · 1 / 1")).toBeVisible();
+  expect(screen.getByText("Part 1 · Check the ribbon · 1 / 1")).toBeVisible();
+  expect(screen.getByText("You · Part 1")).toBeVisible();
+  for (const wording of [
+    "The assistant gave you a mistake",
+    "You used it",
+    "You removed it",
+  ])
+    expect(screen.getByText(wording + " · Part 1")).toBeVisible();
+  expect(document.body).not.toHaveTextContent(part);
+});
