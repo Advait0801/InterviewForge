@@ -133,6 +133,11 @@ export default function InterviewPage() {
                 </p>
               </div>
 
+              <Link href="/ai-rounds" className="block rounded-2xl border border-border bg-surface p-5 hover:border-primary">
+                <span className="font-semibold text-primary">AI Round →</span>
+                <p className="mt-1 text-text-secondary">Work through three tasks in one project with an AI assistant. You have 60 minutes to write and verify your code.</p>
+              </Link>
+
               <Link href="/peer" className="inline-block font-semibold text-primary underline">Practise with a peer</Link>
 
               {/* Company selector */}
