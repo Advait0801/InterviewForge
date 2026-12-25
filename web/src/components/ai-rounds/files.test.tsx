@@ -7,19 +7,20 @@ vi.mock("@monaco-editor/react", () => ({
   default: ({
     language,
     options,
-    value,
+    defaultValue,
   }: {
     language: string;
-    options: { tabFocusMode: boolean; tabSize: number };
-    value: string;
+    options: { readOnly: boolean; tabFocusMode?: boolean; tabSize: number };
+    defaultValue: string;
   }) => (
     <div
       data-testid="model"
       data-language={language}
+      data-read-only={options.readOnly}
       data-tab-focus={options.tabFocusMode}
       data-size={options.tabSize}
     >
-      {value}
+      {defaultValue}
     </div>
   ),
 }));
@@ -57,14 +58,17 @@ it.each([
     vi.spyOn(window.navigator, "platform", "get").mockReturnValue(platform);
     const view = render(show());
     const model = screen.getByTestId("model");
-    expect(model).toHaveAttribute("data-tab-focus", "true");
+    expect(model).not.toHaveAttribute("data-tab-focus");
+    expect(model).toHaveAttribute("data-read-only", "true");
     expect(screen.getByText(/Read-only · Press Tab/)).toBeVisible();
     openFile("kite.js");
-    expect(model).toHaveAttribute("data-tab-focus", "false");
+    expect(model).not.toHaveAttribute("data-tab-focus");
+    expect(model).toHaveAttribute("data-read-only", "false");
     expect(screen.getByText(keys)).toBeVisible();
     expect(screen.getByText(/Tab indents, Shift\+Tab outdents/)).toBeVisible();
     view.rerender(show(true));
-    expect(model).toHaveAttribute("data-tab-focus", "true");
+    expect(model).not.toHaveAttribute("data-tab-focus");
+    expect(model).toHaveAttribute("data-read-only", "true");
   },
 );
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
+import Editor, { type BeforeMount, type OnChange, type OnMount } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useTheme } from "@/components/ui/theme-provider";
@@ -76,6 +76,24 @@ function getReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// Monaco's toggle is global, but getOption(tabFocusMode) only sees the local
+// editor setting. Use an action precondition to test the effective context key.
+function restoreTabIndentation(editor: Monaco.editor.IStandaloneCodeEditor) {
+  const id = "round.restoreTabIndentation";
+  const action = editor.addAction({
+    id,
+    label: "Restore Tab indentation",
+    precondition: "editorTabMovesFocus",
+    run: (ed) => ed.trigger("round", "editor.action.toggleTabFocusMode", {}),
+  });
+  void editor.getAction(id)?.run();
+  action.dispose();
+}
+
+type ChangeProps =
+  | { path: string; onChange: (value: string, modelPath: string) => void }
+  | { path?: undefined; onChange: (value: string) => void };
+
 export function CodeWorkspaceEditor({
   language,
   value,
@@ -89,15 +107,44 @@ export function CodeWorkspaceEditor({
 }: {
   language: EditorLanguage;
   value: string;
-  onChange: (v: string) => void;
   readOnly?: boolean;
   className?: string;
   preserveCursor?: boolean;
-  path?: string;
   tabSize?: number;
   label?: string;
-}) {
+} & ChangeProps) {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const fileMode = path !== undefined;
+  const file = useRef({ path, value });
+  // A cached model can be stale even when two consecutive value props are
+  // equal. Reconcile on model attachment as well as session updates.
+  function syncFile(model?: Monaco.editor.ITextModel | null) {
+    const expected = file.current;
+    if (model && model.uri.path === "/" + expected.path && model.getValue() !== expected.value) {
+      model.setValue(expected.value);
+    }
+  }
+
+  useLayoutEffect(() => {
+    file.current = { path, value };
+    if (fileMode) syncFile(editorRef.current?.getModel());
+  }, [fileMode, path, value]);
+
+  useLayoutEffect(() => {
+    if (!fileMode) return;
+    return () => {
+      if (editorRef.current) restoreTabIndentation(editorRef.current);
+    };
+  }, [fileMode]);
+
+  const handleChange: OnChange = (text, event) => {
+    if (path === undefined) return onChange(text ?? "");
+    // setValue emits a flush, including while the previous render's listener
+    // is still installed. Route only real edits, using the live model URI.
+    const model = editorRef.current?.getModel();
+    if (!event.isFlush && model) onChange(model.getValue(), model.uri.path.slice(1));
+  };
+
   const selectionToRestore = useRef<Monaco.Selection | null>(null);
   useLayoutEffect(() => {
     const editor = editorRef.current;
@@ -125,7 +172,10 @@ export function CodeWorkspaceEditor({
       const models = new Set<Monaco.editor.ITextModel>();
       function remember() {
         const model = ed.getModel();
-        if (model) models.add(model);
+        if (model) {
+          models.add(model);
+          syncFile(model);
+        }
       }
       remember();
       ed.onDidChangeModel(remember);
@@ -135,23 +185,26 @@ export function CodeWorkspaceEditor({
   };
 
   return (
-    <div data-proctoring-editor className={className ?? "min-h-0 min-w-0 flex-1"} onCopyCapture={() => {
+    <div data-proctoring-editor onKeyDownCapture={(event) => {
+      // Keep native Tab traversal local to read-only files. Never write the
+      // shared Monaco setting to implement read-only navigation.
+      if (fileMode && readOnly && event.key === "Tab") event.stopPropagation();
+    }} className={className ?? "min-h-0 min-w-0 flex-1"} onCopyCapture={() => {
       const editor = editorRef.current;
       const selection = editor?.getSelection();
       const chars = selection ? editor?.getModel()?.getValueLengthInRange(selection) ?? 0 : 0;
       document.dispatchEvent(new CustomEvent("if-editor-copy", { detail: { chars } }));
     }}>
       <Editor
-        path={path}
+        path={path && "file:///" + path.split("/").map(encodeURIComponent).join("/")}
         height="100%"
         language={MONACO_LANG[language]}
         theme={editorTheme}
-        value={value}
+        {...(fileMode ? { defaultValue: value } : { value })}
         beforeMount={beforeMount}
         onMount={onMount}
-        onChange={(v) => onChange(v ?? "")}
+        onChange={handleChange}
         options={{
-          ...(path ? { tabFocusMode: !!readOnly } : {}),
           tabSize,
           insertSpaces: true,
           detectIndentation: false,

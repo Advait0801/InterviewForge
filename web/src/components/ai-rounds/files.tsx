@@ -52,6 +52,7 @@ export function Files({
     (n) => !closed.some((p) => n.path.startsWith(p + "/")),
   );
   const file = round.files.find((f) => f.path === current)!;
+  const prefix = round.id + "/";
   const readOnly = !file.editable || locked;
   const language = fileLanguage(current);
   const shortcut = /Mac/i.test(navigator.platform) ? "Ctrl+Shift+M" : "Ctrl+M";
@@ -178,12 +179,15 @@ export function Files({
           </p>
           <CodeWorkspaceEditor
             language={language}
-            path={round.id + "/" + current}
+            path={prefix + current}
             label={current + (readOnly ? " read-only" : " editor")}
             tabSize={language === "javascript" ? 2 : 4}
             value={drafts.get(current) ?? file.content}
             readOnly={readOnly}
-            onChange={(value) => edit(current, value)}
+            onChange={(value, modelPath) => {
+              if (modelPath.startsWith(prefix))
+                edit(modelPath.slice(prefix.length), value);
+            }}
           />
         </div>
       </div>

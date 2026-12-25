@@ -29,11 +29,13 @@ vi.mock("@/components/code-workspace-editor", () => ({
   CodeWorkspaceEditor: ({
     value,
     onChange,
+    path,
     readOnly,
     label,
   }: {
     value: string;
-    onChange: (s: string) => void;
+    onChange: (s: string, path: string) => void;
+    path: string;
     readOnly: boolean;
     label: string;
   }) => (
@@ -41,7 +43,7 @@ vi.mock("@/components/code-workspace-editor", () => ({
       aria-label={label}
       value={value}
       readOnly={readOnly}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(e.target.value, path)}
     />
   ),
 }));
