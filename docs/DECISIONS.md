@@ -80,7 +80,7 @@ The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-pla
 - The judge is Haiku. People may be better at it.
 
 **Verified:** 826 ai-service, 1,310 backend, 499 code-runner and 379 web tests. `verify_coding_assistant.ts` 24/24 live, now comparing the shape of both kinds as well as
-the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.48 of
+the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.49 of
 a cap of $0.50.
 
 ## 2026-12-25
