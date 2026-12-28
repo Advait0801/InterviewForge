@@ -218,6 +218,8 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
   into a prompt.
 - `finishedParts` comes from running the visible tests. Record a served flaw in `onFlawServed`, which runs
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
+- What else a request for code asks is read from the message by `what_else.py`. Only `ASSISTANT_MODEL` may answer it, and `usable` drops an answer whole that holds
+  code or a version of its own: the other models write their own fix. Whatever isn't answered or explained is said to be open, the same way for both kinds.
 - `code_wanted` says that a message asks for code. It must come from the message alone, or it tells the ai-service what is planted.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
 - `ASSISTANT_MODEL` (Haiku) answers questions and drafts code. Planted code waits as long as a draft would take, and both come at the same pace
