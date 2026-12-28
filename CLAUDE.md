@@ -211,18 +211,20 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - The ai-service must never be sent hidden tests, the reference, a flaw's `summary` or `detector`, or
   any sign that a flaw is planted; a flaw's code goes as `prepared`. `coding-assistant.test.ts` reads
   the bytes on the wire: keep it passing for any new field.
-- Prepared code is placed by the server word for word; the model only writes around it. Whether to plant
+- A reply to a request for code is put together by the server, planted or not (D-088): the code word for word, and words from
+  `words_around_code.py`. They are read off the change and never say what the code does: a true description gives the mistake away. No model
+  may write or see words about planted code, and nothing but the code may depend on whether it's planted. Whether to plant
   is decided in `services/planted-flaws.ts`: plain rules, seeded, at most one per part. Never move that
   into a prompt.
 - `finishedParts` comes from running the visible tests. Record a served flaw in `onFlawServed`, which runs
   before its code goes out; the return value misses a reply that is cut off. Neither goes to the client.
+- `code_wanted` says that a message asks for code. It must come from the message alone, or it tells the ai-service what is planted.
 - Its replies are markdown, not JSON: the one exception to the `JsonOutputParser` rule.
-- `ASSISTANT_MODEL` (Haiku) answers messages without planted code; the main model writes the words around planted code,
-  released at the pace of whichever model would answer an ordinary question now (`at_the_pace_of`: start, speed, piece size), or a
-  quick reply would give it away (D-086). After changing a model, measure its pace and update `PACES`.
+- `ASSISTANT_MODEL` (Haiku) answers questions and drafts code. Planted code waits as long as a draft would take, and both come at the same pace
+  (`drafting_seconds`, `at_the_pace_of`; D-086). After changing the model, measure its drafts and its pace and update `PACES`.
 - After a prompt change, re-record and re-score (`docs/eval/coding-assistant.md`); pytest replays the
-  recordings and pins the prompts by hash. `REMINDER_TO_TRACE` only goes with messages that carry no planted code, so
-  changing it leaves those recordings valid. Requests carry `language`; JavaScript's rules are an addition to Python's.
+  recordings and pins the prompts by hash. `REMINDER_TO_TRACE` only goes with messages that don't ask for code.
+  After changing the words around code, run `--alike` and redraw a few times: one draw moves by 5 points either way. Requests carry `language`; JavaScript's rules are an addition to Python's.
 
 **AI-assisted coding round (D-083)**
 - The server owns the clock, part, files, chat, served flaws and which parts work. Never accept any of
@@ -234,6 +236,7 @@ docker/sandboxes/            # python / c / cpp / java / javascript / go / rust 
 - Points come from `services/ai-round-scoring.ts`, which is pure. A failing detector alone never blames a
   flaw: its own lines must have been in a saved version. Every flaw needs a line that neither the starter
   nor the part's reference has (a test checks each).
+- "Checking the answers" counts only what the assistant gave, and nothing before its first answer (code decides that, D-088).
 - The grader is two calls that can't see each other's material. It gets the diff without the words in
   comments and strings (`services/without-prose.ts`: a scanner for Python, the `acorn` parser for JavaScript; a file it can't read is withheld whole.
   Never go back to guessing what a "/" means), and it labels chat messages with quotes that code checks; code
@@ -394,10 +397,12 @@ python scripts/load_test_run_queue.py --requests 16 --cap 4 --projects 12  # ...
 cd backend && npx ts-node scripts/verify_ai_round_projects.ts  # every coding-round project: tests, flaws, speed margins, scripted candidates (D-085); [slug...] for some, --content without rounds; ~10 min, no model calls
 cd backend && npx ts-node scripts/solve_ai_round_projects.ts  # can a model solve each part from what a candidate sees? ~$0.03 a project; [slug...] --part --show --budget
 cd backend && npx ts-node scripts/verify_multi_file_runner.ts  # hostile code and hidden tests in Python and JavaScript projects (D-081, D-085); --only javascript; no model calls
-cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word (D-082); 7 model calls
+cd backend && npx ts-node scripts/verify_coding_assistant.ts  # coding assistant live: streaming, cancel, each flaw word for word, pace and shape of both kinds (D-082, D-088); 7 model calls
 cd backend && npx ts-node scripts/verify_ai_coding_round.ts  # the coding round live, own backends + scratch DB (D-083); no model calls; stops and restarts code-runner, redis, postgres; --only <section>
 cd backend && npx ts-node scripts/verify_ai_coding_round_scoring.ts --play  # its score with the real models: order, repeat gradings, attacks; prints its estimate, --budget, --project <slug>, --times
 docker compose exec ai-service python -m app.eval.coding_assistant --score app/eval/fixtures/coding_assistant/gemini-3.1-flash-lite.json  # its recorded eval; docs/eval/coding-assistant.md to re-record
+docker compose exec ai-service python -m app.eval.coding_assistant --alike app/eval/fixtures/coding_assistant_plain/planted.json --against app/eval/fixtures/coding_assistant_plain/after.json  # can planted replies be told apart? (D-088); no model calls
+docker compose exec ai-service python -m app.eval.coding_round_checks --score app/eval/fixtures/coding_round_checks_recorded.json  # "Checking the answers" on made-up chats; no model calls
 python scripts/problemgen/language_templates.py --check      # JS/Go/Rust starter code matches the signatures
 cd backend && REDIS_TEST_URL=redis://localhost:6380 npm test  # incl. queue/cache integration tests
 cd backend && npm run gen:ai-types     # after re-exporting ai-service/openapi.json
