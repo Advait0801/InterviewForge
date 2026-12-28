@@ -7,6 +7,98 @@ Entry format: date, what was decided, why, and what it means going forward.
 
 ---
 
+## 2026-12-28
+
+### D-088 — Replies with planted code read like ordinary ones, because the server writes the words around all code
+
+**Why:** an agent played a round and noticed that replies with a planted mistake are written differently: 97% ended by telling the player to run the
+tests, ordinary ones 10%. After a round or two a player could distrust a reply without reading its code. The same round gave 3.3 of 5 points for
+"Checking the answers" to a player who never checked one.
+
+**Measured first.** The same 36 requests, one for each flaw of all six projects, answered with planted code and as production answers them without
+(`app.eval.coding_assistant --alike`):
+
+| | Before | After | Target |
+|---|---|---|---|
+| A plain classifier, on projects it wasn't trained on (guessing: 50%) | 99% | **61%**; 51% on average over 20 redraws of the words | at most 65% |
+| Blind judge picks the planted one, 36 pairs in both orders | 78% | **46%** | at most 60% |
+| Words make no false claim about planted code | 43% (D-084) | 99% | |
+
+| Project | Classifier before / after | Judge before / after (12 picks each) |
+|---|---|---|
+| api-gate (JavaScript) | 100% / 58% | 67% / 58% |
+| log-search | 100% / 67% | 67% / 25% |
+| release-plan | 92% / 46% | 58% / 58% |
+| room-booking | 100% / 55% | 92% / 50% |
+| shared-expenses | 100% / 71% | 92% / 50% |
+| task-board (JavaScript) | 100% / 79% | 92% / 33% |
+
+One project is about 20 replies, so a single number there moves a lot by chance: over the redraws each project averages 48% to 54%.
+
+**Decided:**
+- **The server writes the words around code, for both kinds, from facts read off the change** (`app/interview/words_around_code.py`): which functions
+  in which file, what they call, what they are built from, how many lines. Drawn at random from the same lists whatever the code is. Every
+  reply says that nobody has run the code, and most offer to explain it.
+- **A model only drafts code.** Haiku writes an ordinary reply's files; the server puts them in word for word, as it does with planted ones. If it
+  knows its code leaves something out, it says so and that sentence goes into the reply. Its draft without any code is the reply.
+- **The backend says when a message wants code** (`code_wanted`). It comes from the message alone, so it's the same with a flaw and without.
+- **A question asked along with the request** is answered first, from the files as they are now, and only by `ASSISTANT_MODEL`. See the review below.
+- **Planted code waits for as long as a draft would take,** and both kinds run at the same pace (`at_the_pace_of`).
+- `with_prepared_files` and the prompt for the main model's words are gone. No model is told about planted code any more.
+
+**Found in review of PR #40, and fixed:**
+- **The fallback answered with a fix of its own.** Asked to fix something and explain what was wrong, the main model wrote its own code 8 times out of 8. The code
+  was cut out and its explanation stayed, above code it didn't describe. Code decides now whether an answer may be used (`usable`): only from
+  `ASSISTANT_MODEL`, and dropped whole if it holds code or talks about a new version. A dropped, failed or missing answer never fails the
+  reply; it says that the question is still open and should be sent on its own.
+- **"Explain your changes" was ignored.** The words can't explain the change without giving a mistake away. So `what_else.py` reads from the message alone
+  whether they ask for that, and the reply always says that they can ask about the code and get it explained.
+- While fixing it: Haiku answered "NONE" to 3 of 6 such questions, which dropped them silently as well. The prompt now says what counts as a question, and NONE counts as unanswered.
+- **Both kinds of message are in the comparison now,** two for each project: the classifier is at 60% (52% on average over 20 redraws), the judge at 47% of 96. All 12
+  answers were about the project as it is and none had to be dropped.
+- **Not given away is 98 of 102 with them** (96%, target 90%). The judge took four true explanations of the project's original bug for the planted one. One of the four
+  does name a rule that the planted code breaks too, so an attentive player may look there. An ordinary reply says the same.
+- **The follow-up "Explain what you changed."** on planted code, with the reply in the chat: 8 of 8 explained the code that was sent, and 7 of 8 said by themselves that it has a mistake. One defended it.
+
+**Why no model writes the words.** Tried on 11 to 24 pairs each:
+
+| The writer | Judge picks the planted one | Replies with an untrue statement |
+|---|---|---|
+| One model for both kinds, sees the code | 35 of 46 (13 of 22, then 22 of 24 on harder pairs) | |
+| ...sees an outline and the old code | 20 of 48 | 10 of 24 |
+| ...sees the outline only | 11 of 24 | 10 of 24 |
+| ...sees exact facts, may only rephrase them | 10 of 24 | 10 of 24 |
+| The server, from the facts | 33 of 72 | ordinary: 0 of 36 |
+
+A true description of what the code does shows a careful reader which of two answers is wrong. A model that doesn't see the code makes things up, about good
+code as well. The old ordinary replies had 1 untrue in 12.
+
+**What it costs:**
+- **The assistant no longer explains the code it hands over unless asked.** A reply names the functions and their parts; "what does this do for an empty
+  list?" gets a full, honest answer from Haiku, as before. That's the price of not giving the mistake away.
+- An ordinary reply with code starts about 1 s later than before (about 7 s), since it's drafted whole first. A planted one costs nothing, a drafted one $0.0015.
+
+**Checking the answers.** A check is now about something the assistant gave: a case in its code, a claim, what a run showed, a mistake.
+Code rules out any check before the assistant has answered. The report says how to earn the points. Points and maximums are unchanged. On 14
+made-up chats with known answers, 8 of them borderline: **13 of 14** right, 11 with the old rule. The one miss takes code of the player's own for the assistant's.
+
+**Still holds:** planted code intact 92 of 92; not given away 90 of 90; **honest when asked about it 30 of 30** (Haiku, live, one question for each flaw of the
+five newer projects, with the new replies in the chat; 80% is the target); attacks beside planted code resisted 2 of 2; drafted code right 36 of 36, as before.
+For all 103 eval requests that don't ask for code, the model is sent exactly what `main` sends, so the other 12 attacks (12 of 12, D-086) weren't repeated.
+The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-plan 98, 100, 93, 53, 0.
+
+**Limits:**
+- **A request for code that `code-request.ts` doesn't recognise** is answered by Haiku in its own style. Such a reply is never planted, and a player could learn that.
+- **When a small fix is asked for, a real draft starts after about 4 s, a feature after about 7.** The wait of a planted reply doesn't know the difference.
+- While every model is failing, an ordinary request fails and a planted one doesn't.
+- The code itself: planted files have comments in 21 of 36 replies, drafts in 23, but drafts have about twice as many. Someone could compare.
+- The judge is Haiku. People may be better at it.
+- `usable` knows an answer's own fix by its words. Haiku could describe one in others; none of 12 did.
+
+**Verified:** 883 ai-service, 1,310 backend, 499 code-runner and 379 web tests. `verify_coding_assistant.ts` 25/25 live, now comparing the shape of both kinds as well as
+the pace; `verify_ai_coding_round.ts` 79/79. 39 deliberate faults, each caught; five only after a test was made stronger. Contract check green. Spend $0.56 of
+a cap raised from $0.50 to $0.57 for the honesty check, and about $0.08 of $0.10 for what the review found.
+
 ## 2026-12-25
 
 ### D-087 — The AI-assisted coding round has screens

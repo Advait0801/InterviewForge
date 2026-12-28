@@ -755,6 +755,12 @@ export interface components {
         };
         /** CodingAssistantRequest */
         CodingAssistantRequest: {
+            /**
+             * Code Wanted
+             * @description The message asks for the implementation itself: the reply is whole files with words around them.
+             * @default false
+             */
+            code_wanted?: boolean;
             /** Files */
             files: components["schemas"]["SourceFile"][];
             /**
@@ -777,7 +783,7 @@ export interface components {
             part_title: string;
             /**
              * Prepared
-             * @description Files to put in the reply word for word; the model writes the text around them.
+             * @description Files to put in the reply word for word, in place of a model's own.
              * @default []
              */
             prepared?: components["schemas"]["SourceFile"][];

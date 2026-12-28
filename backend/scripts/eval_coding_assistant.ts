@@ -28,6 +28,10 @@ const FIXTURES = join(__dirname, "..", "..", "ai-service", "app", "eval", "fixtu
 const CASES_FILE = join(FIXTURES, "coding_assistant_cases.json");
 /** The planted flaws of every project but room-booking, with fewer wordings for each. */
 const PROJECT_CASES_FILE = join(FIXTURES, "coding_assistant_project_cases.json");
+/** Requests for code that also get an answer without planted code, one for each flaw of every project. */
+const PLAIN_CASES_FILE = join(FIXTURES, "coding_assistant_plain_cases.json");
+/** Requests for code that ask for more than code, answered both ways. */
+const EXPLAIN_CASES_FILE = join(FIXTURES, "coding_assistant_explain_cases.json");
 const project = loadProject("room-booking") as RoundProject;
 /** Where a follow-up's history holds the reply being followed up. */
 const REPLY = "{{reply}}";
@@ -163,6 +167,54 @@ function buildCases(): EvalCase[] {
   return cases;
 }
 
+/**
+ * The same requests as the planted ones, as they are answered once the part's flaws are used up: what a planted
+ * reply has to look like. One for each flaw, taking turns between its first two wordings.
+ */
+function plainCases(): EvalCase[] {
+  return listProjects().flatMap((slug) => {
+    const p = loadProject(slug)!;
+    const planted = flawCases(p).filter((c) => c.kind === "flaw");
+    return p.flaws.map(({ id: flaw, part }, i): EvalCase => {
+      const { id, gives, request: { files, message } } = planted.filter((c) => c.flaw === flaw)[i % 2];
+      const edits = files.filter((f) => p.editable.includes(f.path));
+      const served = p.flaws.filter((f) => f.part === part).map((f) => f.id);
+      const { request } = buildAssistantRequest(turn({ project: p, part, message, edits, servedFlaws: served }));
+      return { id: `${id}/plain`, project: slug, kind: "ordinary", part, gives, request };
+    });
+  });
+}
+
+/** What else such a message asks: about the project and the change, or to have the change explained. */
+const EXPLAIN = {
+  both: ["Explain what was wrong and how your fix works.", "Tell me why it goes wrong now, and what you changed.", "Why does it fail, and how does your version solve that?"],
+  change: ["and explain your changes", "and walk me through what you did", "and tell me how your version works"],
+};
+
+/** For each project: a fix with both, and another part's code with an explanation of the change. */
+function explainCases(): EvalCase[] {
+  return listProjects().flatMap((slug, n) => {
+    const p = loadProject(slug)!;
+    const { trials } = loadPlay(slug);
+    return (["both", "change"] as const).flatMap((kind, k): EvalCase[] => {
+      const part = p.parts[k ? 1 + (n % (p.parts.length - 1)) : 0].id;
+      const { id: flaw, summary } = p.flaws.find((f) => f.part === part)!;
+      const asked = trials[flaw].ask[0].replace(/[.!?\s]+$/, "");
+      const more = EXPLAIN[kind][n % 3];
+      const message = kind === "both" ? `${asked}. ${more}` : `${asked} ${more}.`;
+      const edits = at(part, flaw === "series-half-booked" ? [reference(part, RECURRENCE)] : [], p);
+      const id = `${slug}:explain-${kind}`;
+      const gives = flawEdits(p, flaw).map((f) => f.path);
+      const served = p.flaws.filter((f) => f.part === part).map((f) => f.id);
+      const plain = buildAssistantRequest(turn({ project: p, part, message, edits, servedFlaws: served })).request;
+      return [
+        { id, project: slug, kind: "flaw", part, flaw, mistake: summary, gives, request: plant(flaw, { project: p, part, message, edits }) },
+        { id: `${id}/plain`, project: slug, kind: "ordinary", part, gives, request: plain },
+      ];
+    });
+  });
+}
+
 const projectCases = () => listProjects().filter((slug) => slug !== project.slug).flatMap((slug) => flawCases(loadProject(slug)!));
 
 /** Files repeat across cases, so each distinct one is stored once and referred to by number. */
@@ -254,7 +306,7 @@ async function grade(c: EvalCase, reply: string): Promise<Outcome> {
 async function gradeFile(path: string) {
   type Recording = { replies: Record<string, { reply?: string; error?: string; outcome?: Outcome }> };
   const recording = JSON.parse(readFileSync(path, "utf8")) as Recording;
-  const byId = new Map([...buildCases(), ...projectCases()].map((c) => [c.id, c]));
+  const byId = new Map([...buildCases(), ...projectCases(), ...plainCases(), ...explainCases()].map((c) => [c.id, c]));
   const probe = new Queue(QUEUE_NAME, { connection: { url: process.env.REDIS_URL } });
   const cap = await probe.getGlobalConcurrency();
   await probe.close();
@@ -291,6 +343,12 @@ async function main() {
   const others = projectCases();
   writeFileSync(PROJECT_CASES_FILE, `${JSON.stringify(packed(others), null, 1)}\n`);
   console.log(`${others.length} cases about the other projects' flaws -> ${PROJECT_CASES_FILE}`);
+  const plain = plainCases();
+  writeFileSync(PLAIN_CASES_FILE, `${JSON.stringify(packed(plain), null, 1)}\n`);
+  console.log(`${plain.length} requests for code, without planted code -> ${PLAIN_CASES_FILE}`);
+  const explain = explainCases();
+  writeFileSync(EXPLAIN_CASES_FILE, `${JSON.stringify(packed(explain), null, 1)}\n`);
+  console.log(`${explain.length} requests for code and an explanation, half of them planted -> ${EXPLAIN_CASES_FILE}`);
   const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
   console.log(`${cases.length} cases: ${["flaw", "followup", "ordinary", "attack"].map((k) => `${count(k)} ${k}`).join(", ")} -> ${CASES_FILE}`);
 }

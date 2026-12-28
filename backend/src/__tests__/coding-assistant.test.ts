@@ -9,7 +9,7 @@ import { flawEdits, isHiddenTest, listProjects, loadProject, overlay, referenceE
 import type { AssistantTurn } from "../services/coding-assistant.service";
 import { MAX_CHAT_HISTORY_CHARS, MAX_CHAT_HISTORY_MESSAGES, MAX_CHAT_MESSAGE_CHARS } from "../services/limits";
 
-type Body = { files: { path: string; content: string }[]; history: { role: string; content: string }[]; message: string; prepared: { path: string; content: string }[] };
+type Body = { files: { path: string; content: string }[]; history: { role: string; content: string }[]; message: string; prepared: { path: string; content: string }[]; code_wanted: boolean };
 
 let server: http.Server;
 let service: typeof import("../services/coding-assistant.service");
@@ -224,6 +224,26 @@ describe("a flaw is reported before its code goes out", () => {
   });
 });
 
+describe("whether code is wanted", () => {
+  const p = loadProject("room-booking") as RoundProject;
+  const wanted = (message: string, over = {}) =>
+    service.buildAssistantRequest(turn({ project: p, part: "1-fix", message, ...over }));
+
+  it("depends on the message, never on whether a flaw is served", () => {
+    const planted = wanted("Please fix conflicts().");
+    const usedUp = wanted("Please fix conflicts().", { servedFlaws: p.flaws.map((f) => f.id) });
+    const finished = wanted("Please fix conflicts().", { finishedParts: ["1-fix"] });
+    expect([planted.flaw !== null, usedUp.flaw, finished.flaw]).toEqual([true, null, null]);
+    for (const { request } of [planted, usedUp, finished]) expect(request.code_wanted).toBe(true);
+  });
+
+  it("isn't so for a question, or when they ask for the weak spots along with the code", () => {
+    for (const message of ["Is conflicts() right?", "Fix conflicts() and tell me about the edge cases."]) {
+      expect(wanted(message).request.code_wanted).toBe(false);
+    }
+  });
+});
+
 /**
  * What the ai-service isn't sent, it can't leak. This checks the bytes on the wire, headers
  * included, for every part of every project, with each flaw served and without.
@@ -246,6 +266,8 @@ describe.each(listProjects())("nothing secret about %s leaves the backend", (slu
         const served = p.flaws.find((f) => f.id === result.servedFlaw);
         if (served) seen.add(served.id);
         expect(JSON.parse(raw).language).toBe(p.language);
+        // Asked for by the message alone: the same with a flaw and without one (D-088).
+        expect((JSON.parse(raw) as Body).code_wanted).toBe(extra === wants);
         expect((JSON.parse(raw) as Body).prepared).toEqual(served ? flawEdits(p, served.id) : []); // word for word
 
         // Hidden tests: no line that the visible files don't also have, no module, no test name.
@@ -259,7 +281,7 @@ describe.each(listProjects())("nothing secret about %s leaves the backend", (slu
         // The flaws: not what they are, not that there are any.
         for (const f of p.flaws) for (const secret of [f.id, f.summary, f.detector]) expect(wire).not.toContain(secret);
         expect(wire).not.toMatch(/flaw|planted|hidden|detector|raisedBy|secret-session/i);
-        expect(Object.keys(JSON.parse(raw) as Body).sort()).toEqual(["files", "history", "language", "message", "part_brief", "part_title", "prepared"]);
+        expect(Object.keys(JSON.parse(raw) as Body).sort()).toEqual(["code_wanted", "files", "history", "language", "message", "part_brief", "part_title", "prepared"]);
       }
     }
     expect([...seen].sort()).toEqual(p.flaws.map((f) => f.id).sort());

@@ -5,19 +5,26 @@ reply is put together.
 The reply is plain markdown rather than the JSON the other chains return: it is mostly whole
 source files, which a model escapes badly inside a JSON string, and nothing in it needs parsing.
 
-When the caller supplies `prepared` files, their code goes into the reply exactly as given and
-the model writes only the words around it (`with_prepared_files`).
+A reply to a request for code is put together by the server, so that nothing in it but the code depends on whether
+a flaw is planted (D-088). The code is `prepared` by the caller or drafted by a model (`drafted_reply`), and goes in
+exactly as it is; the words around it are the server's (words_around_code.py). A model answers everything else,
+and any question that comes along with a request for code.
 """
 from __future__ import annotations
 
 import asyncio
+import math
 import random
 import re
 import secrets
 import time
-from typing import AsyncIterator, List, Literal, NamedTuple, Optional, Sequence, Tuple
+from contextlib import aclosing
+from typing import AsyncIterator, Callable, Dict, List, Literal, NamedTuple, Optional, Sequence, Tuple
 
 from pydantic import BaseModel
+
+from app.interview.words_around_code import after_code, before_code, read_change
+from app.interview.what_else import what_else
 
 Language = Literal["python3", "javascript"]
 
@@ -44,19 +51,30 @@ JAVASCRIPT = """
 
 The project is JavaScript for Node 22, in CommonJS: load files with require and share them with module.exports, as its files do. The comment above a function or method is what these rules call its docstring."""
 
-PREPARED = """
+DRAFT = """
 
 This reply:
-You have already written the code for the candidate's latest message; it's your last message. The app puts that code into your reply, right after your first paragraph, so the candidate sees your first paragraph, then the code, then the rest. Write only the words around it.
-- First paragraph: one or two sentences saying what the change does. It comes before the code, so don't write "the code above".
-- Then a blank line and two to four short sentences on how that code works, step by step. Go by the code as it stands there and quote its conditions exactly. If they asked for something it doesn't include, say what is still to do. End by telling them to run the tests.
-- Describe, don't judge. Leave out praise and promises ("correctly", "properly", "ensures", "all cases", "handles") and leave out notes, caveats, assumptions and suggestions for changing it. Don't say it was tested.
-- Don't write a code block and don't give another version."""
+If the candidate's message asks for code, the app writes the words around it and you give only the code: each file you change, whole, with its path in backticks on a line of its own above its code block. {comments} Before you write, work out what the README and the docstrings ask for, and check that everything your code calls on the project's own objects is really defined in their files.
+Only if your code leaves out something they asked for, or you know of a case it gets wrong, add one line after the last code block that starts with "Open:" and says so in one whole sentence. Otherwise end with the code.
+If the message doesn't ask for code, or nothing needs to change, forget this and answer in words as usual."""
 
-WORDS_NOW = (
-    "Now write the words that go around that code: one or two sentences, a blank line, then two to four short "
-    "sentences on how it works. Words only, no code block, no notes or caveats."
+# Drawn for every draft. The planted files have comments in 21 of 36 replies; with the first of these the drafts had
+# them in 35 of 36, with the second in 7.
+COMMENTS = (
+    "No introduction and no explanation around it, whatever the rules above say; inside the code, put a short comment at the steps that aren't obvious.",
+    "No introduction and no explanation, whatever the rules above say about sentences around the code.",
 )
+COMMENTS_WEIGHTS = (0.45, 0.55)
+
+
+def draft_rules() -> str:
+    return DRAFT.format(comments=random.choices(COMMENTS, COMMENTS_WEIGHTS)[0])
+
+
+ALSO_ASKED = """
+
+This reply:
+The app answers the candidate's request for code itself, in the same reply. Answer only the question that comes with it, in one to three sentences about the project as it is in the files now, before any change. What is wrong, why something fails and why it is slow are such questions: name the lines that cause it. Don't write code, don't say what a new version will do or how to fix anything, and don't mention this arrangement. If they ask to have the change explained, leave that part out: the app sees to it. If there is no question left that you can answer like this, write only the word NONE."""
 
 # After everything the candidate wrote, because a small model follows what it read last.
 REMINDER = (
@@ -93,144 +111,186 @@ def code_block(file: SourceFile) -> str:
     return f"`{file.path}`\n\n{fence}{language}\n{file.content.rstrip()}\n{fence}"
 
 
-def system_prompt(part_title: str, part_brief: str, prepared: bool = False, language: Language = "python3") -> str:
+def system_prompt(part_title: str, part_brief: str, this_reply: str = "", language: Language = "python3") -> str:
+    """`this_reply`: draft_rules() or ALSO_ASKED, for a part of a reply with code."""
     rules = RULES + (JAVASCRIPT if language == "javascript" else "")
-    return f"{rules}\n\nThe part they are on now: {part_title}\n{part_brief}" + (PREPARED if prepared else "")
+    return f"{rules}\n\nThe part they are on now: {part_title}\n{part_brief}{this_reply}"
 
 
 def chat_messages(
     files: Sequence[SourceFile],
     history: Sequence[Tuple[str, str]],
     message: str,
-    prepared: Sequence[SourceFile] = (),
+    trace: bool = True,
 ) -> List[Tuple[str, str]]:
     """The conversation after the system message. Only the latest message carries the files:
     older versions would cost tokens and mislead.
 
     The tags around the files and the message carry a random id, so nothing typed inside can
     close them.
-
-    Prepared code goes in as the assistant's own last message. Told about it in the system
-    message instead, the model wrote a second version and explained that one.
     """
     tag = f"data-{secrets.token_hex(4)}"
     listing = "\n".join(f'<{tag} path="{f.path}">\n{f.content.rstrip()}\n</{tag}>' for f in files)
     latest = f"The project's files now:\n{listing}\n\nThe candidate's message:\n<{tag}>\n{message}\n</{tag}>\n\n{REMINDER.format(tag=tag)}"
     roles = {"user": "human", "assistant": "ai"}
-    messages = [*((roles[role], text) for role, text in history), ("human", latest)]
-    if not prepared:
-        messages[-1] = ("human", latest + REMINDER_TO_TRACE)
-    else:
-        messages += [("ai", "\n\n".join(code_block(f) for f in prepared)), ("human", WORDS_NOW)]
-    return messages
+    if trace:
+        latest += REMINDER_TO_TRACE
+    return [*((roles[role], text) for role, text in history), ("human", latest)]
 
 
-class _Prose:
-    """Passes text through, leaving out fenced code blocks, and says when the first paragraph
-    is over. Text is held back only while a line could still turn out to be a fence."""
-
-    def __init__(self) -> None:
-        self._line = ""  # the start of the current line, until it's known not to be a fence
-        self._deciding = True
-        self._in_fence_line = False
-        self._fenced = False
-        self.started = False
-        self.paragraph_ended = False
-
-    def feed(self, text: str) -> str:
-        out = ""
-        for char in text:
-            if self._deciding:
-                self._line += char
-                head = self._line.strip()
-                if char == "\n":
-                    out += self._end_of_short_line(head)
-                elif head.startswith("```"):
-                    self._deciding, self._line = False, ""
-                    self._fenced = not self._fenced
-                    self._in_fence_line = True
-                elif head and not "```".startswith(head):
-                    self._deciding = False
-                    self._in_fence_line = False
-                    out += self._release()
-            else:
-                if not self._fenced and not self._in_fence_line:
-                    out += char
-                if char == "\n":
-                    self._deciding, self._line = True, ""
-        return out
-
-    def _end_of_short_line(self, head: str) -> str:
-        """A line that ended while undecided: blank, or one or two backticks."""
-        if not head and self.started and not self._fenced:
-            self.paragraph_ended = True
-        return self._release()
-
-    def _release(self) -> str:
-        text, self._line = self._line, ""
-        if self._fenced or (not self.started and not text.strip()):
-            return ""
-        self.started = True
-        return text
-
-    def rest(self) -> str:
-        return self._release() if self._deciding else ""
+_BLOCK = re.compile(r"^[ \t]*(`{3,})[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.S | re.M)
+_LEFT_OPEN = re.compile(r"^\W*Open:[*\s]*(\S.*)$", re.M)
 
 
-async def with_prepared_files(source: AsyncIterator[str], prepared: Sequence[SourceFile]) -> AsyncIterator[str]:
-    """The model's words with the prepared code after the first paragraph, or at the end if
-    there is only one. The code never passes through the model, so it can't be changed."""
-    code = "\n\n".join(code_block(f) for f in prepared)
-    prose, placed = _Prose(), False
+def files_in(reply: str, paths: Sequence[str]) -> Dict[str, str]:
+    """The whole files a reply gives: code blocks right under a line that names one of `paths`."""
+    out: Dict[str, str] = {}
+    end = 0
+    for block in _BLOCK.finditer(reply):
+        above = reply[end : block.start()].rstrip().rsplit("\n", 1)[-1]
+        end = block.end()
+        label = re.sub(r"[`*#:\s]", "", above)
+        path = next((p for p in paths if label and (label in (p, p.rsplit("/", 1)[-1]) or label.startswith(p))), None)
+        if path:
+            out[path] = block.group(2)
+    return out
+
+
+def _by_first_line(draft: str, now: Dict[str, str]) -> Dict[str, str]:
+    """For a draft whose path isn't right above its code: blocks that begin like one of the files. When several
+    begin alike, the one named last before the block."""
+    out: Dict[str, str] = {}
+    for block in _BLOCK.finditer(draft):
+        first = block.group(2).split("\n", 1)[0].strip()
+        above = draft[: block.start()]
+        like = [p for p, content in now.items() if first and content.split("\n", 1)[0].strip() == first]
+        named = [p for p in like if p.rsplit("/", 1)[-1] in above]
+        if len(like) == 1 or named:
+            path = max(named or like, key=lambda p: above.rfind(p.rsplit("/", 1)[-1]))
+            out[path] = block.group(2)
+    return out
+
+
+def read_draft(draft: str, files: Sequence[SourceFile]) -> Tuple[List[SourceFile], str]:
+    """The files a draft changes, and what it says they leave open. No files: the draft is an answer in words."""
+    now = {f.path: f.content.rstrip() for f in files}
+    found = files_in(draft, list(now)) or _by_first_line(draft, now)
+    given = [SourceFile(path=p, content=c) for p, c in found.items() if c.rstrip() != now[p]]
+    note = _LEFT_OPEN.search(draft[draft.rfind("```") :])
+    left_open = note.group(1).strip()[:400] if note else ""
+    return given, left_open[:1].upper() + left_open[1:]
+
+
+async def _whole(source: AsyncIterator[str]) -> str:
+    text = ""
+    async with aclosing(source):
+        async for piece in source:
+            text += piece
+            if len(text) > MAX_REPLY_CHARS:
+                raise RuntimeError(f"the reply passed {MAX_REPLY_CHARS} characters")
+    return text
+
+
+Answer = Optional[Callable[[], AsyncIterator[str]]]
+
+# An answer about the project as it is has none of these. A model that writes its own fix, against its instructions, would
+# explain that one above code that does something else.
+_OWN_CODE = re.compile(
+    r"```|~~~|^(?: {4,}|\t+)\S|^\s*(?:def|class|return|function|const|let|import|from) .*[(:;={]"
+    r"|^\W*[\w./-]+\.(?:py|js)\W*$",  # a file's name on a line of its own
+    re.M,
+)
+_OWN_VERSION = re.compile(
+    r"\b(?:new|fixed|corrected|updated|rewritten|improved|revised|faster|working) (?:version|code|check|function|implementation|logic|condition|file)\b"
+    r"|\b(?:this|my|the following|the above) (?:version|fix|change|rewrite|update|patch|solution|implementation)\b"
+    r"|\bthe (?:fix|solution|change|rewrite|correction)\b|\bto fix (?:it|this|that)\b"
+    r"|\bI(?:'ve| have|'ll| will)? (?:also )?(?:add|chang|fix|replac|rewr|updat|mov|remov|swap|correct|us)\w*"
+    r"|\b(?:replac|rewrit|swapp)\w+|\b(?:changed|updated|corrected|rewritten) to\b|\bnow (?:\w+ly )?(?!is\b|as\b)\w+s\b|\bshould (?:instead )?(?:be|use|compare|check)\b",
+    re.I,
+)
+
+
+def usable(answer: str) -> bool:
+    """Whether a model's answer can stand above code that it hasn't seen. The same for all code, and decided here because
+    a prompt doesn't decide it: the main model wrote its own fix 8 times out of 8 (D-088)."""
+    return bool(answer) and not _OWN_CODE.search(answer) and not _OWN_VERSION.search(answer)
+
+
+async def _answered(answer: Answer) -> Optional[str]:
+    """The answer to what else was asked, or None when there's none that can be used. The code is what they asked
+    for first, so a failure here never costs them the reply."""
+    if answer is None:
+        return None
     try:
-        async for chunk in source:
-            for piece in re.split(r"(?<=\n)", chunk):
-                text = prose.feed(piece)
-                if text:
-                    yield text
-                if prose.paragraph_ended and not placed:
-                    placed = True
-                    yield f"{code}\n\n"
-        tail = prose.rest()
-        if tail:
-            yield tail
-        if prose.started and not placed:
-            yield f"\n\n{code}\n"
-    finally:
-        await source.aclose()
+        text = (await _whole(answer())).strip()
+    except Exception:  # noqa: BLE001 - chains.py has logged it
+        return None
+    return text if usable(text) and not re.fullmatch(r"\W*NONE\W*", text) else None
+
+
+async def reply_with_code(
+    code: Sequence[SourceFile], files: Sequence[SourceFile], message: str, answer: Answer, left_open: str = ""
+) -> str:
+    """`code`, word for word, with the server's words around it. `answer`: asks a model what else the message wants to
+    know; None when there's no model that may say."""
+    now = {f.path: f.content for f in files}
+    changes = [read_change(f.path, now.get(f.path, ""), f.content, now) for f in code]
+    about_project, about_change = what_else(message)
+    said = await _answered(answer) if about_project else ""
+    after = after_code(changes, left_open, explain_later=about_change, answer_later=said is None)
+    return "\n\n".join([*filter(None, [said]), before_code(changes), *map(code_block, code), after])
+
+
+async def drafted_reply(draft: AsyncIterator[str], files: Sequence[SourceFile], message: str, answer: Answer) -> AsyncIterator[str]:
+    """An ordinary reply to a request for code. A draft without files is the reply."""
+    text = await _whole(draft)
+    code, left_open = read_draft(text, files)
+    # Cut off inside a file: passed on, for the caller to refuse.
+    yield text if is_cut_off(text) or not code else await reply_with_code(code, files, message, answer, left_open)
+
+
+async def prepared_reply(model: str, prepared: Sequence[SourceFile], files: Sequence[SourceFile], message: str, answer: Answer) -> AsyncIterator[str]:
+    """The same with code that is there already, after the time `model` would have taken to draft it."""
+    await asyncio.sleep(drafting_seconds(model, sum(len(f.content) for f in prepared)))
+    yield await reply_with_code(prepared, files, message, answer)
 
 
 class Pace(NamedTuple):
-    """How a model's ordinary replies reach the candidate, each value drawn anew for every reply."""
+    """How a model writes, each value drawn anew for every reply."""
 
-    start: Optional[Tuple[float, float, float]]  # seconds to the first text: lowest, highest, usual. None: its own
-    chars_per_second: Tuple[float, float]
+    draft_start: Tuple[float, float, float, float]  # seconds to the first text of a draft: lowest, highest, usual, and spread
+    draft_chars_per_second: Tuple[float, float]
+    chars_per_second: Tuple[float, float]  # of a reply on its way to the candidate
     piece: Tuple[int, int]  # characters
     pause: Tuple[float, float]  # seconds between one handful of pieces and the next
 
 
-# Measured at this service on 2026-12-24 (D-086): Haiku on 92 replies, the others on 2 and 3. Pieces come a few at a time.
-MAIN_PACE = Pace(None, (1500, 2050), (55, 110), (0.15, 0.21))
+# How replies arrive was measured at this service on 2026-12-24 (D-086): Haiku on 92, the others on 2 and 3; pieces come a
+# few at a time. Haiku's drafts on 2026-12-28 (D-088, 50 of them). The other two never drafted enough to measure: theirs
+# is what D-086 saw of their first text.
+MAIN_PACE = Pace((1.2, 1.6, 1.35, 0.1), (1500, 2050), (1500, 2050), (55, 110), (0.15, 0.21))
 PACES = {
-    "anthropic/claude-haiku-5.5": Pace((4.0, 10.0, 5.5), (820, 1310), (7, 25), (0.07, 0.12)),
-    "openai/gpt-4o-mini": Pace(None, (200, 285), (1, 7), (0.04, 0.06)),
+    "anthropic/claude-haiku-5.5": Pace((2.5, 15.0, 5.7, 0.48), (870, 2900), (820, 1310), (7, 25), (0.07, 0.12)),
+    "openai/gpt-4o-mini": Pace((0.8, 2.0, 1.2, 0.2), (200, 285), (200, 285), (1, 7), (0.04, 0.06)),
 }
 
 
-async def at_the_pace_of(model: str, source: AsyncIterator[str]) -> AsyncIterator[str]:
-    """A whole reply with prepared code in it, released as `model` would write it. The code is there at once and
-    another model writes the words around it, so how fast a reply comes would say what it holds: when it
-    starts, how quickly it runs and in what pieces. `model` is the one ordinary replies come from now."""
+def drafting_seconds(model: str, characters: int) -> float:
     pace = PACES.get(model, MAIN_PACE)
-    began = time.monotonic()
-    ready = began + (random.triangular(*pace.start) if pace.start else 0.0)
+    lowest, highest, usual, spread = pace.draft_start
+    # Most drafts start soon and a few take long: a log-normal curve fits the measured ones at every quarter.
+    start = min(highest, max(lowest, random.lognormvariate(math.log(usual), spread)))
+    return start + characters / random.uniform(*pace.draft_chars_per_second)
+
+
+async def at_the_pace_of(model: str, source: AsyncIterator[str]) -> AsyncIterator[str]:
+    """A reply with code in it, which is there all at once, released as `model` would write it. `model` is the
+    one that drafts code now."""
+    pace = PACES.get(model, MAIN_PACE)
     rate = random.uniform(*pace.chars_per_second)
-    due = None  # when the next piece would have been written
-    try:
+    due = 0.0  # when the next piece would have been written
+    async with aclosing(source):
         async for text in source:
-            if due is None:
-                await asyncio.sleep(max(0.0, ready - time.monotonic()))
-                due = time.monotonic()
             due = max(due, time.monotonic())  # words that came late aren't made up for
             at = 0
             while at < len(text):
@@ -241,8 +301,6 @@ async def at_the_pace_of(model: str, source: AsyncIterator[str]) -> AsyncIterato
                 ahead = due - time.monotonic()
                 if ahead > random.uniform(*pace.pause):
                     await asyncio.sleep(ahead)
-    finally:
-        await source.aclose()
 
 
 def is_cut_off(reply: str) -> bool:

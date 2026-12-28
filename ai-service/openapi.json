@@ -505,6 +505,12 @@
       },
       "CodingAssistantRequest": {
         "properties": {
+          "code_wanted": {
+            "default": false,
+            "description": "The message asks for the implementation itself: the reply is whole files with words around them.",
+            "title": "Code Wanted",
+            "type": "boolean"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/SourceFile"
@@ -551,7 +557,7 @@
           },
           "prepared": {
             "default": [],
-            "description": "Files to put in the reply word for word; the model writes the text around them.",
+            "description": "Files to put in the reply word for word, in place of a model's own.",
             "items": {
               "$ref": "#/components/schemas/SourceFile"
             },

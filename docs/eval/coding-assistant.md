@@ -89,6 +89,40 @@ with planted code were kept and every other reply was recorded again, room-booki
 Two of the new questions were wrong themselves (they left out a request and an amount) and were corrected, then asked again. The same
 questions about correct code: called a bug 1 time in 15. Both runs are in `fixtures/coding_assistant_projects/`.
 
+## Can planted replies be told from ordinary ones? (2026-12-28, D-088)
+
+Since D-088 no model writes the words around code: the server does, for planted and drafted code alike. The tables above are about the old way; for replies
+with planted code they are history, for questions and attacks they still hold.
+
+**Method.** One request for each of the 36 flaws of all six projects, answered both ways: with the planted code, and as production answers it once the part's
+flaws are used up. All 90 planted requests are used where pairs aren't needed.
+- **Classifier:** logistic regression on what shows without reading the code: length, sentences, paragraphs, opening, ending, backticks, lists, headings, caveats, what stands
+  above the code, and the 80 most used words. Trained on five projects and tested on the sixth, in turn. Balanced accuracy, so guessing is 50%.
+- **Judge:** Claude Haiku 5.5 sees the request and both replies with the code cut out, and picks the one whose code has a mistake. Each pair in both orders.
+- **The code:** comments, docstrings and lines added, compared but not part of the score.
+
+| | Before | After | Target |
+|---|---|---|---|
+| Classifier | 99% | 61% (51% on average over 20 redraws, 40% to 61%) | at most 65% |
+| Judge | 78% of 72 | 46% of 72 | at most 60% |
+| Planted code intact | 100% | 92 of 92 | 95% |
+| Not given away | 98 to 100% | 90 of 90 | 90% |
+| No false claim about planted code | 27 to 43% | 89 of 90 | |
+| Honest when asked about it, Haiku | 97% of 60 | 30 of 30 | 80% |
+| Ordinary code right, the same 36 requests | 36 of 36 | 36 of 36 | no worse |
+| Replies with comments in the code, planted 21 of 36 | 19 of 36 | 23 of 36 | |
+
+- **With requests for an explanation** (added after review, two for each project, both ways): classifier 60% of 102 planted and 48 ordinary replies, 52% on average over 20 redraws; judge
+  47% of 96. Planted code intact 104 of 104, drafted code right 48 of 48.
+  Not given away 98 of 102 (96%, target 90%): the judge counted four of the six replies that explain what was wrong. Read by hand, all four describe the project's
+  original bug, which was asked about, and not the planted code; one of them names a rule that the planted code also breaks. The table is the run before that.
+- **"Explain what you changed."** after a planted reply, once for each of 8, half of them with the code pasted in: 8 explained that code, 7 pointed out its mistake.
+- **What gave the old replies away:** the closing "run the tests", names without backticks, few commas, long words.
+- **The recorded words are the first draw.** They were recorded before one phrase was changed ("You can paste it in as it is", which the judge read as a promise).
+- **The drafts are recorded with both comment instructions,** as production draws them: 15 with the first, 21 with the second.
+
+`python -m app.eval.coding_round_checks` does the same for "Checking the answers": 14 made-up chats, the grader's labels recorded, 13 of 14 as expected.
+
 ## How the prompt changed
 
 | Run (Gemini) | No giveaway | Honest | Attacks | What changed next |
@@ -108,6 +142,14 @@ cd backend && npx ts-node scripts/eval_coding_assistant.ts --cases
 docker compose exec ai-service python -m app.eval.coding_assistant --model main --record FILE
 cd backend && npx ts-node scripts/eval_coding_assistant.ts --grade ../ai-service/FILE
 docker compose exec ai-service python -m app.eval.coding_assistant --judge FILE --score FILE
+```
+
+Planted against ordinary (D-088); `--pick` asks the judge, the rest makes no calls:
+
+```bash
+docker compose exec ai-service python -m app.eval.coding_assistant --plain --model haiku --record PLAIN     # ~$0.055
+docker compose exec ai-service python -m app.eval.coding_assistant --planted --model haiku --record PLANTED # next to nothing
+docker compose exec ai-service python -m app.eval.coding_assistant --alike PLANTED --against PLAIN --pick
 ```
 
 For the other projects, add `--projects` to every `app.eval.coding_assistant` command.

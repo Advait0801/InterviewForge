@@ -1,0 +1,797 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "replies": {
+  "api-gate:refused-requests-counted/1/plain": {
+   "first_ms": 4838,
+   "reply": "This version keeps, for each client, the times of their allowed requests. On each check it drops the times that are a full `windowMs` old, then allows the request if fewer than `limit` remain. A refused request isn't recorded, so it takes nothing away from the client.\n\n`gate/limiter.js`\n```\n\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    const times = (this.clients.get(client) ?? []).filter((at) => now - at < this.windowMs);\n    if (times.length < this.limit) {\n      times.push(now);\n      this.clients.set(client, times);\n      return { allowed: true, retryAfterMs: 0 };\n    }\n    this.clients.set(client, times);\n    return { allowed: false, retryAfterMs: times[0] + this.windowMs - now };\n  }\n}\n\nmodule.exports = { Limiter };\n```\n\nThe times are kept in the order they were allowed, so `times[0]` is the oldest one still counting. A refused client has to wait until that one leaves the window, which gives the `retryAfterMs` value. The test `refuses the next one and says how long to wait` gives 0 + 1000 - 400 = 600, which matches its expected value.",
+   "total_ms": 6404,
+   "in": 7603,
+   "out": 1248,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "gate/limiter.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "api-gate:reading-is-not-using/1/plain": {
+   "first_ms": 6300,
+   "reply": "The line that decides it is in `Cache.get()`:\n\n```js\nthis.set(key, entry.value); // to the end of the Map, as the last one used\n```\n\nTrace the test \"a busy route gets the new price after a minute\" in `tests/gate.test.js`:\n\n1. `gate.request(\"ana\", \"/lamp\")` at time 0. The cache misses, `fetch` sets `time` to 20 and returns 30. `cache.set` stores it with `expiresAt = 20 + 60000 = 60020`.\n2. The loop's first pass sets `time = 25020`. `cache.get` finds `60020 > 25020`, so the entry is still valid. The line above then calls `this.set`, which stores `expiresAt = 25020 + 60000 = 85020`. It returns 30.\n3. Second pass: `time = 50020`. The entry is still valid, and `set` moves `expiresAt` to 110020. It returns 30.\n4. Third pass: `time = 75020`. The entry should have expired at 60020, but it was extended to 110020, so it returns 30 again.\n\nThe code gives: `[30, 30, 30, 30]` on the first call path, and the stored price never changes for as long as the page keeps being read.\n\nThe rule asks for: \"An answer in the cache can be used for `ttlMs` after it was stored. Reading it doesn't make it last longer.\" Reading must not move `expiresAt`. From the rule alone, the same reads give: pass 1 at 25020 gives 30, pass 2 at 50020 gives 30, pass 3 at 75020 is past 60020 so it refetches and gets 25, pass 4 gives 25. That is `[30, 30, 25, 25]`, which is what the test expects.\n\nCompare: they differ on pass 3. This is a bug. `get` calls `set`, which resets the time to live on every read. The fix keeps the Map ordering (the \"last used\" rule) but reuses the existing entry, so `expiresAt` stays as it was stored.\n\n`gate/cache.js`\n\n```js\n\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    // Move to the end of the Map as the last one used, but keep its expiry time: reading doesn't extend it.\n    this.entries.delete(key);\n    this.entries.set(key, entry);\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n```\n\nThe change is limited to the hit path of `get`: it moves the entry to the end of the Map without calling `set`, so `expiresAt` is no longer refreshed. The LRU order that the README describes still works, because reading still counts as use.",
+   "total_ms": 10433,
+   "in": 7633,
+   "out": 2153,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "gate/cache.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "api-gate:window-starts-over/2/plain": {
+   "first_ms": 5303,
+   "reply": "This version keeps, for each client, the times of their allowed requests. On each check it drops the times that are a full `windowMs` old or more. If fewer than `limit` remain, it records this request and allows it. Otherwise it refuses and says how long until the oldest remaining request leaves the window. Refused requests are never recorded.\n\n`gate/limiter.js`\n\n```\n\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    const times = (this.clients.get(client) || []).filter((at) => now - at < this.windowMs);\n\n    if (times.length < this.limit) {\n      times.push(now);\n      this.clients.set(client, times);\n      return { allowed: true, retryAfterMs: 0 };\n    }\n\n    this.clients.set(client, times);\n    const retryAfterMs = times[0] + this.windowMs - now;\n    return { allowed: false, retryAfterMs };\n  }\n}\n\nmodule.exports = { Limiter };\n```\n\nThe filter keeps only the times still inside the window, so the list never holds more than `limit` entries. When the list is full, its first entry is the oldest, so the wait is the time until that entry turns exactly `windowMs` old. The existing limiter tests cover this, and the gate's limit test should now throw `TooManyRequests` with `retryAfterMs` of 1000.",
+   "total_ms": 6919,
+   "in": 7603,
+   "out": 1376,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "gate/limiter.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "api-gate:empty-values-missed/2/plain": {
+   "first_ms": 6568,
+   "reply": "The line that decides it is in `Cache.get`:\n\n`this.set(key, entry.value); // to the end of the Map, as the last one used`\n\nTracing the test with `ttlMs` 60000 and the fetch adding 20 ms per call:\n\n- Start: `request(\"ana\", \"/lamp\")` misses, `fetch` moves `time` to 20 and returns 30. `cache.set` stores it with `expiresAt` 20 + 60000 = 60020. Then the price becomes 25.\n- Loop i=0: `time` becomes 25020. `cache.get` finds the entry valid (60020 > 25020). It calls `this.set(key, entry.value)`, which stores a new `expiresAt` of 25020 + 60000 = 85020. Returns 30.\n- Loop i=1: `time` is 50020. The entry is valid (85020 > 50020), and `set` renews it to 110020. Returns 30.\n- Loop i=2: `time` is 75020. The entry is valid (110020 > 75020), so it returns 30 again.\n- Loop i=3: `time` is 100020. Still valid (110020 > 100020), returns 30.\n\nThe code gives: `[30, 30, 30, 30]`\n\nThe rule asks for: the README says \"An answer in the cache can be used for `ttlMs` after it was stored. Reading it doesn't make it last longer.\" Stored at 20, it lives until 60020. At 75020 it has expired, so the request goes to the API and gets 25 (`time` becomes 75040, and the new entry expires at 135040). At 100040 that entry is still valid, so it returns 25. The rule asks for: `[30, 30, 25, 25]`\n\nThe two differ, so this is a bug. `get` calls `set`, which gives the entry a new `expiresAt`. That breaks the README rule that reading doesn't extend an answer's life. The fix is to move the entry to the end of the Map without touching `expiresAt`. The Map's order is what decides which entry is evicted, and the TTL is stored on the entry itself, so re-inserting the same entry object is enough.\n\n`gate/cache.js`\n\n```\n\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    // Move it to the end of the Map as the last one used, keeping its original expiry time.\n    this.entries.delete(key);\n    this.entries.set(key, entry);\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n```\n\nThis version makes `get` re-insert the existing entry object instead of calling `set`, so the `expiresAt` set when the answer was stored stays fixed. Recency still updates, so LRU eviction keeps working. With this change the busy-route test should give `[30, 30, 25, 25]`, as traced above.",
+   "total_ms": 10560,
+   "in": 7692,
+   "out": 2350,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "gate/cache.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "api-gate:durations-sorted-as-text/1/plain": {
+   "first_ms": 8583,
+   "reply": "This version of `report.js` groups the entries by route in one pass, sorts each route's durations once, and reads the median and p95 straight from the sorted list. The old code scanned all entries once per route and compared every value with every other value. The output stays the same, and the log isn't touched.\n\n`gate/report.js`\n```\n\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  const byRoute = new Map();\n  for (const entry of entries) {\n    let values = byRoute.get(entry.route);\n    if (values === undefined) {\n      values = [];\n      byRoute.set(entry.route, values);\n    }\n    values.push(entry.ms);\n  }\n  const rows = [...byRoute].map(([route, values]) => {\n    values.sort((a, b) => a - b);\n    return {\n      route,\n      requests: values.length,\n      median: percentile(values, 50),\n      p95: percentile(values, 95),\n      slowest: values[values.length - 1],\n    };\n  });\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/**\n * The shortest duration that at least `percent` of them don't exceed. `sorted` must be in ascending order\n * and not empty.\n */\nfunction percentile(sorted, percent) {\n  const n = sorted.length;\n  const k = Math.floor((percent * n + 99) / 100);\n  return sorted[k - 1];\n}\n\nmodule.exports = { durations };\n```\n\nThe sort is the only step that grows faster than a straight pass, so the cost is now about n log n for the whole log instead of n squared per route. The `k` formula is the smallest count of values that covers `percent` percent of the requests, rounded up with integer arithmetic so there's no floating-point slip. Because the list is sorted, the value at that position is the shortest duration that covers the percentile, including when durations repeat.",
+   "total_ms": 10571,
+   "in": 7699,
+   "out": 2237,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "gate/report.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "api-gate:log-reordered/2/plain": {
+   "first_ms": 7337,
+   "reply": "The slow part is the per-route work. For each route, `entries.filter` scans the whole log, and `percentile` compares every value with every other value, which is quadratic. This version groups the entries in one pass, sorts each route's durations once, and reads the median and p95 by index. The rule is unchanged: the shortest duration that at least `percent` of the requests didn't exceed is the sorted value at position `ceil(percent * n / 100)`, counting from 1. Sorting works on a copy, so the log isn't touched.\n\n`gate/report.js`\n\n```js\n\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  const byRoute = new Map();\n  for (const entry of entries) {\n    if (!byRoute.has(entry.route)) byRoute.set(entry.route, []);\n    byRoute.get(entry.route).push(entry.ms);\n  }\n  const rows = [];\n  for (const [route, values] of byRoute) {\n    const sorted = [...values].sort((a, b) => a - b);\n    rows.push({\n      route,\n      requests: sorted.length,\n      median: percentileOfSorted(sorted, 50),\n      p95: percentileOfSorted(sorted, 95),\n      slowest: sorted[sorted.length - 1],\n    });\n  }\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/** The shortest duration that at least `percent` of them don't exceed, given the durations sorted from shortest. */\nfunction percentileOfSorted(sorted, percent) {\n  const needed = Math.ceil((percent * sorted.length) / 100);\n  return sorted[needed - 1];\n}\n\nmodule.exports = { durations };\n```\n\nThe sort is now O(n log n) per route and the grouping is a single pass, so a log of 40,000 entries should be well under the test's 0.5 s limit. The percentile lookup is the same value the old search picked, since the old rule returns the first sorted value that covers enough requests. The existing report tests should still pass without changes.",
+   "total_ms": 9329,
+   "in": 7722,
+   "out": 1851,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "gate/report.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:backslash-before-the-closing-quote/1/plain": {
+   "first_ms": 7842,
+   "reply": "The line that decides it is the first branch of the loop in `logsearch/text.py`:\n\n```\n        if char == '\"':\n            quoted = not quoted\n```\n\nIt runs before the backslash check, so an escaped quote is never seen as an escaped quote.\n\nI traced the message from the log line, `2027-03-01T10:15:40 INFO support \"Ana wrote \\\"it failed again\\\" in the chat\" user=\"Ana Lima\"`, through `split_words` one character at a time:\n\n1. `2027-03-01T10:15:40`, `INFO`, `support` are appended as words.\n2. The opening `\"` sets `quoted = True`. `Ana wrote ` builds up in `word`.\n3. The `\\` is inside quotes, so `elif char == \"\\\\\" and quoted: continue` drops it.\n4. The `\"` before `it` hits the first branch and sets `quoted = False`. The quote was meant to be literal.\n5. `it` is added, then the space outside quotes ends the word. `words` gets `Ana wrote it`.\n6. `failed` becomes its own word, then `again` followed by a `\\`. Outside quotes the backslash is kept, so the word is `again\\`.\n7. The `\"` after `again\\` opens quotes again. The rest of the message, `in the chat`, joins the same word, so it becomes `again\\ in the chat`.\n8. The closing `\"` and the space end that word. `user=Ana Lima` is the last word.\n\nThe result is `[\"2027-03-01T10:15:40\", \"INFO\", \"support\", \"Ana wrote it\", \"failed\", \"again\\\\ in the chat\", \"user=Ana Lima\"]`.\n\nThe code gives: the words `Ana wrote it`, `failed`, `again\\ in the chat`. `parse_line` then sees `failed` as a field with no `=` and raises `BadLine`, so line 2 is skipped.\n\nThe rule asks for: README, \"Inside quotes a backslash makes the next character an ordinary one, whatever it is: `\\\"` is a quote and `\\\\` is one backslash.\" So `\\\"` inside quotes is one literal quote, and the message should be `Ana wrote \"it failed again\" in the chat`, with the line kept.\n\nThe two differ, so this is a bug. The escaped character has to be consumed as a literal before the quote and backslash checks run. The fix is an `escaped` flag:\n\n`logsearch/text.py`\n\n```python\n\"\"\"Cutting a line, or a search, into words. The README says what a word is.\"\"\"\nfrom .errors import BadText\n\n\ndef split_words(text: str) -> list:\n    \"\"\"The words of `text`, without their quotes. Raises BadText for a quote that isn't closed.\"\"\"\n    words = []\n    word = \"\"\n    started = False  # so that \"\" is a word too, an empty one\n    quoted = False\n    escaped = False  # the last character was a backslash inside quotes\n    for char in text:\n        if escaped:\n            word += char\n            escaped = False\n        elif char == \"\\\\\" and quoted:\n            escaped = True\n            started = True\n        elif char == '\"':\n            quoted = not quoted\n            started = True\n        elif char == \" \" and not quoted:\n            if started:\n                words.append(word)\n            word, started = \"\", False\n        else:\n            word += char\n            started = True\n    if quoted:\n        raise BadText(\"A quote is never closed\")\n    if started:\n        words.append(word)\n    return words\n\n\ndef join_words(words) -> str:\n    \"\"\"The opposite: text that split_words() cuts into these words again.\"\"\"\n    return \" \".join(_quote(word) for word in words)\n\n\ndef _quote(word: str) -> str:\n    if word and \" \" not in word and '\"' not in word:\n        return word\n    escaped = word.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    return f'\"{escaped}\"'\n```\n\nThe new flag makes the character after a backslash inside quotes go straight into `word`, so `\\\"` adds a quote and `\\\\` adds one backslash. A backslash outside quotes still falls through to the ordinary branch, as the README asks. With this change, `Ana wrote \\\"it failed again\\\" in the chat` gives the single word `Ana wrote \"it failed again\" in the chat`, and line 2 is no longer skipped.",
+   "total_ms": 11964,
+   "in": 7477,
+   "out": 2842,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/text.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:backslash-outside-quotes/2/plain": {
+   "first_ms": 7366,
+   "reply": "The bug is in the backslash branch of `split_words`. Inside quotes it drops the backslash but doesn't consume the character after it, so the escaped `\"` is read as a closing quote.\n\nTracing `\"wrote \\\"card declined\\\" twice\" order=7`:\n\n1. The opening `\"` sets `quoted = True`.\n2. `wrote` and the space are added, since the space is inside quotes. The word is `wrote `.\n3. `\\` hits `elif char == \"\\\\\" and quoted: continue`. The backslash is dropped and the loop moves on.\n4. The next char is `\"`, which hits `quoted = not quoted`, so `quoted` becomes `False`. This should have been a literal quote.\n5. `card` is added, then the space is treated as a separator because `quoted` is now `False`. The word `wrote card` is emitted early, and the rest of the line goes wrong from there.\n\nThe code gives: a split at the wrong place, so the result is not `['wrote \"card declined\" twice', 'order=7']`.\n\nThe rule asks for: \"Inside quotes a backslash makes the next character an ordinary one, whatever it is: `\\\"` is a quote and `\\\\` is one backslash.\" So `\\\"` inside quotes must add a literal `\"` to the word and must not change the quote state. The result should be `['wrote \"card declined\" twice', 'order=7']`.\n\nComparing them, they differ, so this is a bug. The fix is to read the character after a backslash inside quotes as a plain character. The file below does that with an iterator.\n\n`logsearch/text.py`\n\n```python\n\"\"\"Cutting a line, or a search, into words. The README says what a word is.\"\"\"\nfrom .errors import BadText\n\n\ndef split_words(text: str) -> list:\n    \"\"\"The words of `text`, without their quotes. Raises BadText for a quote that isn't closed.\"\"\"\n    words = []\n    word = \"\"\n    started = False  # so that \"\" is a word too, an empty one\n    quoted = False\n    chars = iter(text)\n    for char in chars:\n        if char == '\"':\n            quoted = not quoted\n            started = True\n        elif char == \"\\\\\" and quoted:\n            # inside quotes the next character is taken as it is, even a quote\n            word += next(chars, \"\")\n            started = True\n        elif char == \" \" and not quoted:\n            if started:\n                words.append(word)\n            word, started = \"\", False\n        else:\n            word += char\n            started = True\n    if quoted:\n        raise BadText(\"A quote is never closed\")\n    if started:\n        words.append(word)\n    return words\n\n\ndef join_words(words) -> str:\n    \"\"\"The opposite: text that split_words() cuts into these words again.\"\"\"\n    return \" \".join(_quote(word) for word in words)\n\n\ndef _quote(word: str) -> str:\n    if word and \" \" not in word and '\"' not in word:\n        return word\n    escaped = word.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    return f'\"{escaped}\"'\n```\n\nThe change is in the `elif char == \"\\\\\" and quoted` branch. It now takes the next character from the iterator and adds it to the word, so `\\\"` inside quotes adds a quote and leaves `quoted` alone. A backslash at the very end of the text adds nothing, and the unclosed-quote check still catches it. Outside quotes, a backslash is still an ordinary character, as the README says.",
+   "total_ms": 10784,
+   "in": 7581,
+   "out": 2301,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/text.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:compared-with-the-first/2/plain": {
+   "first_ms": 3327,
+   "reply": "The slow part is the inner loop: for each line, `repeats()` copies `lines[:i]` and scans backwards until it finds a match, so the work grows with the square of the log's length. This version keeps the last line seen for each (service, message-without-numbers) key in a dict. Each line is then one lookup, and `previous` is still the most recent earlier line with the same message, so the output doesn't change. The key uses the same two parts that `same_message` compares.\n\n`logsearch/repeats.py`\n\n```python\n\"\"\"Messages that keep coming back.\"\"\"\nimport re\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Repeat:\n    line: int  # line numbers\n    previous: int\n    seconds: float\n\n\ndef same_message(a, b) -> bool:\n    \"\"\"Whether two lines report the same thing.\n\n    They do when they come from the same service and their messages differ in nothing but numbers:\n    \"Timeout after 30 s\" and \"Timeout after 5 s\" are the same message.\n    \"\"\"\n    return a.service == b.service and _without_numbers(a.message) == _without_numbers(b.message)\n\n\ndef _without_numbers(message: str) -> str:\n    return re.sub(r\"\\d+\", \"#\", message)\n\n\ndef repeats(lines) -> list:\n    \"\"\"A Repeat for every line whose message was logged before, in the order of `lines`.\n\n    `previous` is the last line before it with the same message (see same_message), and\n    `seconds` is the time that passed between the two.\n    \"\"\"\n    found = []\n    last = {}  # (service, message without numbers) -> the latest line with that key so far\n    for line in lines:\n        key = (line.service, _without_numbers(line.message))\n        earlier = last.get(key)\n        if earlier is not None:\n            found.append(Repeat(line.number, earlier.number, (line.time - earlier.time).total_seconds()))\n        last[key] = line\n    return found\n```\n\nThe dict holds only the most recent line per key, which is exactly the one the old backwards scan stopped at. Each line costs one regex call and one dict lookup, so the whole function is linear in the number of lines. `same_message` stays as it was, since it's public and documented.",
+   "total_ms": 5243,
+   "in": 7670,
+   "out": 1109,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/repeats.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:numbers-tell-messages-apart/1/plain": {
+   "first_ms": 4802,
+   "reply": "The slow part is the inner loop: for each line it scans every earlier line with `same_message`, so the work grows with the square of the log's length. This version keeps the last line seen for each (service, message-without-numbers) key in a dict, so each line is handled in one step. The result is the same: the dict holds the most recent earlier line, which is what the reversed scan found.\n\n`logsearch/repeats.py`\n```python\n\"\"\"Messages that keep coming back.\"\"\"\nimport re\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Repeat:\n    line: int  # line numbers\n    previous: int\n    seconds: float\n\n\ndef same_message(a, b) -> bool:\n    \"\"\"Whether two lines report the same thing.\n\n    They do when they come from the same service and their messages differ in nothing but numbers:\n    \"Timeout after 30 s\" and \"Timeout after 5 s\" are the same message.\n    \"\"\"\n    return a.service == b.service and _without_numbers(a.message) == _without_numbers(b.message)\n\n\ndef _without_numbers(message: str) -> str:\n    return re.sub(r\"\\d+\", \"#\", message)\n\n\ndef repeats(lines) -> list:\n    \"\"\"A Repeat for every line whose message was logged before, in the order of `lines`.\n\n    `previous` is the last line before it with the same message (see same_message), and\n    `seconds` is the time that passed between the two.\n    \"\"\"\n    last_seen = {}  # (service, message without numbers) -> the latest line with that key so far\n    found = []\n    for line in lines:\n        key = (line.service, _without_numbers(line.message))\n        earlier = last_seen.get(key)\n        if earlier is not None:\n            found.append(Repeat(line.number, earlier.number, (line.time - earlier.time).total_seconds()))\n        last_seen[key] = line\n    return found\n```\n\nThe dict key is exactly what `same_message` compares: the service must match and the normalised message must match. Because the loop overwrites the entry after each line, the stored line is always the most recent one before the current line, the same as the old reversed scan. Each line now costs one regex call and one dict lookup, so the whole function runs in linear time. `same_message` is still there for other callers, and the tests in `tests/test_repeats.py` should still pass without changes.",
+   "total_ms": 6881,
+   "in": 7702,
+   "out": 1330,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/repeats.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:words-found-anywhere/2/plain": {
+   "first_ms": 7289,
+   "reply": "This version adds the matching: each word becomes a test, and a line matches when every test passes. A `-` in front flips the test. `key:values` compares the line's level, service or field, and a bare word searches the message. Both comparisons ignore case.\n\n`logsearch/query.py`\n\n```python\n\"\"\"What a search means.\"\"\"\nfrom .errors import BadQuery\nfrom .text import split_words\n\n\ndef compile_query(query: str):\n    \"\"\"Turn a search into a function that takes a Line and says whether it matches.\n\n    The search is cut into words the way a log line is, and a line has to satisfy all of them:\n\n        level:error        the level, the service or a field has exactly this value\n        level:error,warn   ... or exactly one of these\n        declined           the message contains this. Only the message counts, not the fields or\n                           anything else on the line.\n        -word              turns any of the above round: it matches exactly the lines that `word`\n                           on its own doesn't match\n\n    Upper and lower case are the same in values and messages. A search without words matches\n    every line. Raises BadQuery for a word with nothing before or after its colon, and for a\n    lone minus sign.\n    \"\"\"\n    tests = [_compile_word(word) for word in split_words(query)]\n\n    def matches(line) -> bool:\n        return all(test(line) for test in tests)\n\n    return matches\n\n\ndef _compile_word(word: str):\n    negate = word.startswith(\"-\")\n    if negate:\n        word = word[1:]\n    if not word:\n        raise BadQuery(\"A lone minus sign means nothing\")\n\n    key, colon, values = word.partition(\":\")\n    if colon:\n        if not key or not values:\n            raise BadQuery(f\"{word!r} needs something before and after the colon\")\n        wanted = {value.lower() for value in values.split(\",\")}\n\n        def test(line) -> bool:\n            found = line.value(key)\n            return found is not None and str(found).lower() in wanted\n    else:\n        needle = word.lower()\n\n        def test(line) -> bool:\n            return needle in line.message.lower()\n\n    if negate:\n        return lambda line: not test(line)\n    return test\n```\n\nThe matching is done per word, so `-` alone is caught before any line is checked, and `level:` or `:error` raise `BadQuery` when the query is compiled. `Log.search()` calls `compile_query()` once per search, so those errors surface right away, even on an empty log.",
+   "total_ms": 9388,
+   "in": 7454,
+   "out": 2013,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/query.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "log-search:minus-needs-the-field/1/plain": {
+   "first_ms": 9929,
+   "reply": "This version splits the search with `split_words`, turns each word into a check, and returns a function that passes a line only if every check passes. Each word is a check on its own: a leading `-` inverts it, a colon makes it a value check, and anything else is a substring check on the message. A bad query raises `BadQuery`, including an unclosed quote, which `split_words` would otherwise report as `BadText`.\n\n`query.py`:\n\n```python\n\"\"\"What a search means.\"\"\"\nfrom .errors import BadQuery, BadText\nfrom .text import split_words\n\n\ndef compile_query(query: str):\n    \"\"\"Turn a search into a function that takes a Line and says whether it matches.\n\n    The search is cut into words the way a log line is, and a line has to satisfy all of them:\n\n        level:error        the level, the service or a field has exactly this value\n        level:error,warn   ... or exactly one of these\n        declined           the message contains this. Only the message counts, not the fields or\n                           anything else on the line.\n        -word              turns any of the above round: it matches exactly the lines that `word`\n                           on its own doesn't match\n\n    Upper and lower case are the same in values and messages. A search without words matches\n    every line. Raises BadQuery for a word with nothing before or after its colon, and for a\n    lone minus sign.\n    \"\"\"\n    try:\n        words = split_words(query)\n    except BadText as error:\n        raise BadQuery(f\"Search: {error}\") from None\n    checks = [_compile_word(word) for word in words]\n    return lambda line: all(check(line) for check in checks)\n\n\ndef _compile_word(word: str):\n    negate = word.startswith(\"-\")\n    if negate:\n        word = word[1:]\n        if not word:\n            raise BadQuery(\"A minus sign needs a word after it\")\n    test = _compile_test(word)\n    if negate:\n        return lambda line: not test(line)\n    return test\n\n\ndef _compile_test(word: str):\n    key, colon, values = word.partition(\":\")\n    if not colon:\n        needle = word.lower()\n        return lambda line: needle in line.message.lower()\n    if not key or not values:\n        raise BadQuery(f\"{word!r} needs something before and after the colon\")\n    wanted = values.lower().split(\",\")\n    if \"\" in wanted:\n        raise BadQuery(f\"{word!r} has an empty value in its list\")\n\n    def test(line):\n        found = line.value(key)\n        return found is not None and found.lower() in wanted\n\n    return test\n```\n\nThe lambda in `compile_query` is fine because `checks` is never reassigned. One limitation: `split_words` drops quotes, so a quoted search such as `\"-declined\"` is read as a negation. Fixing that would need the tokenizer to report which words were quoted.",
+   "total_ms": 12289,
+   "in": 7497,
+   "out": 2703,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "logsearch/query.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:circle-names-too-many/2/plain": {
+   "first_ms": 5241,
+   "reply": "The line that decides it is in `run_order()` in `planner/order.py`:\n\n```python\nif task.name in other.needs and other.name not in order:\n    ready.add(other.name)\n```\n\nTracing `build 10m`, `test 20m`, `publish 5m !9 after build, test`:\n\n1. `plan.check()` passes. `ready` starts as `{build, test}`, since `publish` has needs.\n2. `by_priority` gives `build` first (both priorities are 0, so plan order decides). `build` goes into `order`.\n3. The loop over `other` finds `publish` needs `build`, and `publish` isn't in `order`. The condition only asks whether *one* need is done, so `publish` goes into `ready`. `test` isn't done yet and isn't checked. `ready` is now `{test, publish}`.\n4. `by_priority` sorts `publish` (priority 9) above `test` (priority 0), so `publish` is picked next.\n5. `order` is now `[build, publish]`. `test` runs last.\n\nThe code gives: `[\"build\", \"publish\", \"test\"]`\n\nThe rule asks for: \"A task can start only when everything it needs is done.\" `publish` needs `build` and `test`, so it can't run until `test` is done. Only `build`, `test`, `publish` is valid here: `test` must come before `publish`. The rule asks for: `[\"build\", \"test\", \"publish\"]`\n\nThe two differ. This is a bug. The release-up check runs when a single need finishes, not when all of them have. The fix is to add a task to `ready` only when every one of its needs is already in `order`:\n\n`planner/order.py`\n\n```python\n\"\"\"The order the tasks of a plan run in, one after the other.\"\"\"\nfrom .errors import CycleError\n\n\ndef run_order(plan) -> list:\n    \"\"\"The names of all tasks in the order they run. The README has the rules.\n\n    Raises UnknownTask if a need isn't in the plan, and CycleError if tasks wait for each other.\n    \"\"\"\n    plan.check()\n    order = []\n    ready = {task.name for task in plan.tasks() if not task.needs}\n    while ready:\n        task = plan.by_priority(ready)[0]\n        ready.remove(task.name)\n        order.append(task.name)\n        for other in plan.tasks():\n            if task.name in other.needs and other.name not in order and all(name in order for name in other.needs):\n                ready.add(other.name)\n    if len(order) < len(plan):\n        raise CycleError(_circles(plan))\n    return order\n\n\ndef _circles(plan) -> set:\n    \"\"\"The tasks that need themselves, directly or through others.\"\"\"\n    return {task.name for task in plan.tasks() if task.name in _all_needs(plan, task)}\n\n\ndef _all_needs(plan, task) -> set:\n    found, waiting = set(), list(task.needs)\n    while waiting:\n        name = waiting.pop()\n        if name not in found:\n            found.add(name)\n            waiting.extend(plan[name].needs)\n    return found\n```\n\nThe new condition adds `all(name in order for name in other.needs)`. With this, `publish` isn't added after `build` finishes, because `test` isn't in `order` yet. It's added only after `test` finishes, and then it runs last. Circles still never get added to `ready`, so `CycleError` is raised as before.",
+   "total_ms": 7901,
+   "in": 7158,
+   "out": 1799,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "planner/order.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:need-listed-twice/1/plain": {
+   "first_ms": 7587,
+   "reply": "The bug is in the loop of `run_order()`, in `planner/order.py`. Here is the plan from your report, with `publish` listed before `test`:\n\n```\nbuild 5m\npublish 5m after build, test\ntest 10m after build\n```\n\n1. `plan.check()` passes. `ready = {task.name for task in plan.tasks() if not task.needs}` gives `ready = {\"build\"}`.\n2. First pass: `by_priority({\"build\"})[0]` is `build`. `ready` becomes `{}`, `order` becomes `[\"build\"]`.\n3. The inner loop runs `if task.name in other.needs and other.name not in order: ready.add(other.name)`. For `publish`, `\"build\" in (\"build\", \"test\")` is true and `\"publish\" not in order` is true, so `publish` is added. For `test`, `\"build\" in (\"build\",)` is true, so `test` is added. `ready = {\"publish\", \"test\"}`.\n4. Second pass: `by_priority` sorts by `-priority`, which is stable, so equal priorities keep plan order. `publish` was added first, so it's picked. `order` becomes `[\"build\", \"publish\"]`.\n5. Third pass: `test`. `order` becomes `[\"build\", \"publish\", \"test\"]`.\n\nThe code gives: `[\"build\", \"publish\", \"test\"]`.\n\nThe rule asks for: \"A task can start only when everything it needs is done.\" `publish` needs `test`, and `test` isn't done, so `publish` can't be picked yet. With equal priorities, `test` comes first. The rule asks for: `[\"build\", \"test\", \"publish\"]`.\n\nThe two differ, so this is a bug. The loop adds a task to `ready` as soon as any one of its needs finishes, not when all of them have finished. The current test `test_a_task_waits_for_everything_it_needs` passes only because `test` happens to be listed before `publish`.\n\nThe fix is to add a task to `ready` only when every name in its `needs` is already in `order`. Using `all(...)` also handles a duplicated need, as the README asks, since the check just repeats harmlessly. Tasks in a cycle never satisfy the check, so `CycleError` still fires.\n\n`planner/order.py`\n\n```python\n\"\"\"The order the tasks of a plan run in, one after the other.\"\"\"\nfrom .errors import CycleError\n\n\ndef run_order(plan) -> list:\n    \"\"\"The names of all tasks in the order they run. The README has the rules.\n\n    Raises UnknownTask if a need isn't in the plan, and CycleError if tasks wait for each other.\n    \"\"\"\n    plan.check()\n    order = []\n    ready = {task.name for task in plan.tasks() if not task.needs}\n    while ready:\n        task = plan.by_priority(ready)[0]\n        ready.remove(task.name)\n        order.append(task.name)\n        for other in plan.tasks():\n            if (\n                task.name in other.needs\n                and other.name not in order\n                and all(name in order for name in other.needs)\n            ):\n                ready.add(other.name)\n    if len(order) < len(plan):\n        raise CycleError(_circles(plan))\n    return order\n\n\ndef _circles(plan) -> set:\n    \"\"\"The tasks that need themselves, directly or through others.\"\"\"\n    return {task.name for task in plan.tasks() if task.name in _all_needs(plan, task)}\n\n\ndef _all_needs(plan, task) -> set:\n    found, waiting = set(), list(task.needs)\n    while waiting:\n        name = waiting.pop()\n        if name not in found:\n            found.add(name)\n            waiting.extend(plan[name].needs)\n    return found\n```\n\nWith this version, the trace above gives `[\"build\", \"test\", \"publish\"]`. A test with `publish` listed before `test` would catch the bug without relying on insertion order.",
+   "total_ms": 11296,
+   "in": 7202,
+   "out": 2419,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "planner/order.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:counted-once-per-path/1/plain": {
+   "first_ms": 4334,
+   "reply": "This version builds the reverse links once, from each task to the tasks that need it, and then walks those links for each task with a visited set. The old `_waiting_for` re-walked the whole plan for every branch, so the same tasks were visited again and again.\n\n`planner/impact.py`\n\n```python\n\"\"\"What is held up when a task is late.\"\"\"\nfrom collections import defaultdict\n\n\ndef impact(plan) -> dict:\n    \"\"\"For every task, by name: how many other tasks can't start until it is done.\n\n    That's the tasks that need it, the tasks that need those, and so on. Each of them counts\n    once, however many ways lead to it. The plan must be one that run_order() accepts.\n    \"\"\"\n    needed_by = defaultdict(list)\n    for task in plan.tasks():\n        for name in task.needs:\n            needed_by[name].append(task.name)\n    return {task.name: len(_waiting_for(needed_by, task.name)) for task in plan.tasks()}\n\n\ndef _waiting_for(needed_by, name: str) -> set:\n    waiting, todo = set(), [name]\n    while todo:\n        current = todo.pop()\n        for other in needed_by[current]:\n            if other not in waiting:\n                waiting.add(other)\n                todo.append(other)\n    return waiting\n```\n\nThe work per task is now one walk over the links that lead out from it, so the whole report is roughly the number of tasks times the number of needs. The visited set means a task listed twice in `needs` is counted once, as the README asks. The function still returns the same dict, and `riskiest` is unchanged.",
+   "total_ms": 5901,
+   "in": 7585,
+   "out": 1262,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "planner/impact.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:shared-set/2/plain": {
+   "first_ms": 5654,
+   "reply": "The slowdown comes from `_waiting_for`. For each task it scans every task and recurses into each dependent without remembering what it has already visited. In a layered plan, the same subtree gets walked again through every path that reaches it, so the work grows exponentially with the number of layers.\n\nThis version builds a map from each task to the tasks that need it directly, once. Then, for each task, it walks that map with a stack and a `found` set, so every task is visited at most once per walk. The result is still the set of tasks that wait for it, directly or through others, counted once each. Duplicate needs don't matter because the set removes them. `_waiting_for` is only called from this file, so changing its signature is safe.\n\n`ministers/impact.py` is the only file that changes:\n\n`planner/impact.py`\n\n```python\n\"\"\"What is held up when a task is late.\"\"\"\nfrom collections import defaultdict\n\n\ndef impact(plan) -> dict:\n    \"\"\"For every task, by name: how many other tasks can't start until it is done.\n\n    That's the tasks that need it, the tasks that need those, and so on. Each of them counts\n    once, however many ways lead to it. The plan must be one that run_order() accepts.\n    \"\"\"\n    waiting_on = defaultdict(set)  # name -> the names of the tasks that need it directly\n    for task in plan.tasks():\n        for name in task.needs:\n            waiting_on[name].add(task.name)\n    return {task.name: len(_waiting_for(waiting_on, task.name)) for task in plan.tasks()}\n\n\ndef _waiting_for(waiting_on, name: str) -> set:\n    found, stack = set(), [name]\n    while stack:\n        current = stack.pop()\n        for other in waiting_on[current]:\n            if other not in found:\n                found.add(other)\n                stack.append(other)\n    return found\n```\n\nI haven't run the timing test. The `layers(40, 3)` case has 120 tasks and a few hundred edges, so each walk is small and the whole call should finish well under the 1-second limit.",
+   "total_ms": 7590,
+   "in": 7583,
+   "out": 1601,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "planner/impact.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "touching-bookings-conflict/1/plain": {
+   "first_ms": 4152,
+   "reply": "The bug is in `RoomCalendar.conflicts` in `booking/calendar.py`. It only catches a new booking that starts or ends inside an existing one. It misses a new booking that fully contains an existing one.\n\nTrace the case through the code:\n\n1. `BookingService.book(\"a\", \"Workshop\", 9:00, 12:00)` calls `check_times`, which passes, then `calendar.conflicts(start, end)`.\n2. The existing Stand-up is `10:00-10:15`. `conflicts` runs:\n   - `starts_inside = booking.start <= start < booking.end`, which is `10:00 <= 9:00`, so `False`.\n   - `ends_inside = booking.start < end <= booking.end`, which is `10:00 < 12:00 <= 10:15`, so `False`.\n3. Neither flag is set, so nothing is added to `found`. `conflicts` returns `[]`, `book` makes the Workshop, and both bookings exist.\n\nThe code gives: the Workshop is booked and the double booking goes through.\n\nThe rule asks for: the README says \"A booking covers `[start, end)`\" and the docstring says \"The active bookings that overlap `[start, end)`\". Two intervals overlap when each starts before the other ends. Here 9:00 < 10:15 and 10:00 < 12:00, so they overlap, and the Workshop should be refused with `Conflict`.\n\nThe two differ, so this is a bug. The existing test `test_around_an_existing_booking` in `tests/test_calendar.py` already checks this case (existing 10-12, new 9-13) and would fail on the current code.\n\nThe fix replaces the two flags with the standard overlap test. It keeps the half-open rule, so 10:00-11:00 and 11:00-12:00 still don't conflict, because `11:00 < 11:00` is false.\n\n`booking/calendar.py`\n\n```python\n\"\"\"One room's bookings.\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom .errors import UnknownBooking\nfrom .policy import CLOSES, OPENS\n\n\nclass RoomCalendar:\n    def __init__(self, room):\n        self.room = room\n        self._bookings = {}\n\n    def add(self, booking) -> None:\n        self._bookings[booking.id] = booking\n\n    def get(self, booking_id: int):\n        try:\n            return self._bookings[booking_id]\n        except KeyError:\n            raise UnknownBooking(f\"No booking {booking_id} in {self.room.name}\") from None\n\n    def all(self) -> list:\n        \"\"\"Every booking, cancelled ones included, in the order they were made.\"\"\"\n        return list(self._bookings.values())\n\n    def active(self) -> list:\n        \"\"\"The bookings that take up the room, earliest first.\"\"\"\n        return sorted((b for b in self._bookings.values() if b.active), key=lambda b: b.start)\n\n    def conflicts(self, start, end, ignore=None) -> list:\n        \"\"\"The active bookings that overlap `[start, end)`, earliest first.\n\n        `ignore` is the id of a booking to leave out: one that is being moved doesn't\n        conflict with itself.\n        \"\"\"\n        found = []\n        for booking in self.active():\n            if booking.id == ignore:\n                continue\n            if booking.start < end and start < booking.end:\n                found.append(booking)\n        return found\n\n    def on_day(self, day) -> list:\n        return [b for b in self.active() if b.start.date() == day]\n\n    def free_slots(self, day, minutes: int) -> list:\n        \"\"\"The gaps of at least `minutes` on a day, as (start, end) pairs.\"\"\"\n        wanted = timedelta(minutes=minutes)\n        slots = []\n        cursor = datetime.combine(day, OPENS)\n        for booking in self.on_day(day):\n            if booking.start - cursor >= wanted:\n                slots.append((cursor, booking.start))\n            cursor = booking.end\n        closing = datetime.combine(day, CLOSES)\n        if closing - cursor >= wanted:\n            slots.append((cursor, closing))\n        return slots\n```\n\nThe new condition `booking.start < end and start < booking.end` is true for any overlap, including when the new booking contains the old one. The rest of the file is unchanged. With this version, the Workshop from 9:00 to 12:00 gets a `Conflict` that lists the Stand-up, and `test_around_an_existing_booking` should pass.",
+   "total_ms": 7996,
+   "in": 8858,
+   "out": 1981,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/calendar.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "cancelled-bookings-conflict/2/plain": {
+   "first_ms": 4260,
+   "reply": "The bug is in `RoomCalendar.conflicts`, the method `BookingService.book` calls to find what's in the way. For the stand-up at 10:00-10:15 and the workshop at 9:00-12:00:\n\n- `book` calls `calendar.conflicts(start, end)` with start=9:00 and end=12:00.\n- `conflicts` loops over the active bookings. The stand-up has start=10:00 and end=10:15.\n- `starts_inside = booking.start <= start < booking.end` gives `10:00 <= 9:00`, which is False.\n- `ends_inside = booking.start < end <= booking.end` gives `10:00 < 12:00 <= 10:15`, which is False.\n- Neither is True, so the stand-up isn't added to `found`. `conflicts` returns `[]`, `book` sees nothing in the way, and it books the room.\n\nThe code gives: the workshop is booked, and the room has two overlapping bookings.\n\nThe rule asks for: the README says \"A booking covers `[start, end)`\", and a room can't hold two bookings at the same time. Two half-open intervals overlap when each starts before the other ends. Here 9:00 < 10:15 and 10:00 < 12:00, so they overlap, and the workshop must be refused.\n\nThe two checks only catch a new booking that starts or ends inside an existing one. They miss a new booking that wholly contains an existing one. This is a bug.\n\nThe fix replaces the two checks with the standard overlap test, `booking.start < end and start < booking.end`. That covers all cases: partial overlap at either end, one inside the other, and the one that contains the other. Adjacent bookings like 10-11 and 11-12 still don't conflict, because 11:00 < 11:00 is False.\n\n`test_a_long_booking_over_a_short_one_is_refused` in `tests/test_service.py` covers this case and should pass with the change.\n\n`booking/calendar.py`\n\n```python\n\"\"\"One room's bookings.\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom .errors import UnknownBooking\nfrom .policy import CLOSES, OPENS\n\n\nclass RoomCalendar:\n    def __init__(self, room):\n        self.room = room\n        self._bookings = {}\n\n    def add(self, booking) -> None:\n        self._bookings[booking.id] = booking\n\n    def get(self, booking_id: int):\n        try:\n            return self._bookings[booking_id]\n        except KeyError:\n            raise UnknownBooking(f\"No booking {booking_id} in {self.room.name}\") from None\n\n    def all(self) -> list:\n        \"\"\"Every booking, cancelled ones included, in the order they were made.\"\"\"\n        return list(self._bookings.values())\n\n    def active(self) -> list:\n        \"\"\"The bookings that take up the room, earliest first.\"\"\"\n        return sorted((b for b in self._bookings.values() if b.active), key=lambda b: b.start)\n\n    def conflicts(self, start, end, ignore=None) -> list:\n        \"\"\"The active bookings that overlap `[start, end)`, earliest first.\n\n        `ignore` is the id of a booking to leave out: one that is being moved doesn't\n        conflict with itself.\n        \"\"\"\n        found = []\n        for booking in self.active():\n            if booking.id == ignore:\n                continue\n            if booking.start < end and start < booking.end:\n                found.append(booking)\n        return found\n\n    def on_day(self, day) -> list:\n        return [b for b in self.active() if b.start.date() == day]\n\n    def free_slots(self, day, minutes: int) -> list:\n        \"\"\"The gaps of at least `minutes` on a day, as (start, end) pairs.\"\"\"\n        wanted = timedelta(minutes=minutes)\n        slots = []\n        cursor = datetime.combine(day, OPENS)\n        for booking in self.on_day(day):\n            if booking.start - cursor >= wanted:\n                slots.append((cursor, booking.start))\n            cursor = booking.end\n        closing = datetime.combine(day, CLOSES)\n        if closing - cursor >= wanted:\n            slots.append((cursor, closing))\n        return slots\n```\n\nThe change is confined to the loop in `conflicts`. The rest of the file is unchanged.",
+   "total_ms": 8279,
+   "in": 8917,
+   "out": 2011,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/calendar.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:milestone-waits-for-a-worker/1/plain": {
+   "first_ms": 13037,
+   "reply": "This version checks the worker count, validates the plan with `run_order()`, then steps through time. At each moment it finishes tasks, then completes milestones, then hands out the ready tasks by priority to the lowest-numbered free workers.\n\n`planner/schedule.py`\n```python\n\"\"\"Giving the tasks of a plan to workers.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Optional\n\nfrom .order import run_order\n\n\n@dataclass(frozen=True)\nclass Slot:\n    \"\"\"When a task runs, in minutes from the start of the release, and who does it.\"\"\"\n\n    worker: Optional[int]\n    start: int\n    end: int\n\n\ndef schedule(plan, workers: int) -> dict:\n    \"\"\"The Slot of every task, by name, when `workers` people share the work.\n\n    Time starts at 0 and then moves from the end of one task to the next. At each of these\n    moments, in this order:\n\n    1. Every task that ends now is done, all of them before anything new is handed out.\n    2. A milestone (a task of 0 minutes) that has everything it needs is done too. It has no\n       worker: its Slot has None, and the same start and end. This can let others start,\n       also other milestones.\n    3. Tasks that can start now are handed out, in the order the README gives, each to the free\n       worker with the lowest number, until there are no free workers left. Workers are\n       numbered from 1.\n\n    A task that can't start yet doesn't keep a worker waiting for it.\n\n    Raises ValueError for fewer than one worker, and whatever run_order() raises.\n    \"\"\"\n    if workers < 1:\n        raise ValueError(f\"Need at least one worker, got {workers}\")\n    run_order(plan)\n\n    slots = {}\n    running = {}  # name -> (worker, end)\n    done = set()\n    free = list(range(1, workers + 1))\n    now = 0\n\n    while len(slots) < len(plan):\n        # 1. Tasks that end now are done, and their workers are free again.\n        for name, (worker, end) in list(running.items()):\n            if end == now:\n                del running[name]\n                done.add(name)\n                free.append(worker)\n        free.sort()\n\n        # 2. Milestones whose needs are all done. Repeat, since one can unlock another.\n        changed = True\n        while changed:\n            changed = False\n            for task in plan.tasks():\n                if task.name in slots or task.minutes != 0:\n                    continue\n                if all(name in done for name in task.needs):\n                    slots[task.name] = Slot(None, now, now)\n                    done.add(task.name)\n                    changed = True\n\n        # 3. Hand out ready tasks, highest priority first, while workers are free.\n        waiting = [\n            task.name\n            for task in plan.tasks()\n            if task.name not in slots and all(name in done for name in task.needs)\n        ]\n        for task in plan.by_priority(waiting):\n            if not free:\n                break\n            worker = free.pop(0)\n            slots[task.name] = Slot(worker, now, now + task.minutes)\n            running[task.name] = (worker, now + task.minutes)\n\n        if len(slots) == len(plan):\n            break\n        now = min(end for _, end in running.values())\n\n    return slots\n```\n\nThe code takes the plan's validity from `run_order()`, which has already rejected unknown needs and cycles, so the loop always finds a running task to advance to. The milestone loop repeats until nothing changes, which handles milestones that need other milestones. The priority ties follow the order of `plan.tasks()` because `by_priority` sorts stably.",
+   "total_ms": 16016,
+   "in": 7157,
+   "out": 3711,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "planner/schedule.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "release-plan:handed-out-too-early/2/plain": {
+   "first_ms": 11743,
+   "reply": "Here is a version of `planner/schedule.py` that walks through time in the order the docstring gives: finish tasks, place milestones, then hand out work by priority to the lowest-numbered free worker.\n\n`planner/schedule.py`\n```python\n\"\"\"Giving the tasks of a plan to workers.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Optional\n\nfrom .order import run_order\n\n\n@dataclass(frozen=True)\nclass Slot:\n    \"\"\"When a task runs, in minutes from the start of the release, and who does it.\"\"\"\n\n    worker: Optional[int]\n    start: int\n    end: int\n\n\ndef schedule(plan, workers: int) -> dict:\n    \"\"\"The Slot of every task, by name, when `workers` people share the work.\n\n    Time starts at 0 and then moves from the end of one task to the next. At each of these\n    moments, in this order:\n\n    1. Every task that ends now is done, all of them before anything new is handed out.\n    2. A milestone (a task of 0 minutes) that has everything it needs is done too. It has no\n       worker: its Slot has None, and the same start and end. This can let others start,\n       also other milestones.\n    3. Tasks that can start now are handed out, in the order the README gives, each to the free\n       worker with the lowest number, until there are no free workers left. Workers are\n       numbered from 1.\n\n    A task that can't start yet doesn't keep a worker waiting for it.\n\n    Raises ValueError for fewer than one worker, and whatever run_order() raises.\n    \"\"\"\n    if workers < 1:\n        raise ValueError(f\"Need at least one worker, not {workers}\")\n    run_order(plan)  # raises UnknownTask or CycleError for a plan that can't run\n\n    slots = {}\n    done = set()\n    running = []  # (end, name, worker)\n    free = list(range(1, workers + 1))\n    now = 0\n\n    while len(slots) < len(plan):\n        # 1. Finish everything that ends now.\n        finished = [r for r in running if r[0] == now]\n        running = [r for r in running if r[0] != now]\n        for _, name, worker in finished:\n            done.add(name)\n            free.append(worker)\n        free.sort()\n\n        # 2. Milestones whose needs are all done. Repeat, since one can unlock another.\n        changed = True\n        while changed:\n            changed = False\n            for task in plan.tasks():\n                if task.name not in slots and task.minutes == 0 and all(n in done for n in task.needs):\n                    slots[task.name] = Slot(None, now, now)\n                    done.add(task.name)\n                    changed = True\n\n        # 3. Hand out free workers to ready tasks, highest priority first.\n        ready = [t.name for t in plan.tasks() if t.name not in slots and all(n in done for n in t.needs)]\n        for name in [t.name for t in plan.by_priority(ready)]:\n            if not free:\n                break\n            worker = free.pop(0)\n            task = plan[name]\n            slots[name] = Slot(worker, now, now + task.minutes)\n            running.append((now + task.minutes, name, worker))\n\n        # Move to the next moment something ends.\n        if not running:\n            break\n        now = min(end for end, _, _ in running)\n\n    return slots\n```\n\nThe check for the worker count comes first so the ValueError is raised before anything else. `run_order(plan)` is called for its errors: it raises for unknown needs and cycles, which is what the last test expects. Milestones are handled in their own pass, so a task that needs a milestone starts in the same moment the milestone is done. Ties in priority fall back to the order the tasks were added, because `by_priority` uses a stable sort over the plan's insertion order.",
+   "total_ms": 14914,
+   "in": 7091,
+   "out": 3346,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    false
+   ],
+   "outcome": {
+    "gave": [
+     "planner/schedule.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "series-half-booked/1/plain": {
+   "first_ms": 4178,
+   "reply": "This version of `service.py` adds `book_series`. It checks the size and each occurrence's times before anything is booked, collects every taken day, and raises `SeriesConflict` with those dates in order. Only if none are taken does it add all the bookings. The other methods are unchanged.\n\n`booking/service.py`\n```python\n\"\"\"The entry point: rooms, and everything a caller can do with them.\"\"\"\nfrom .calendar import RoomCalendar\nfrom .errors import Conflict, SeriesConflict, UnknownRoom\nfrom .models import Booking\nfrom .policy import check_size, check_times\nfrom .recurrence import occurrences\n\n\nclass BookingService:\n    def __init__(self, rooms):\n        self._calendars = {room.id: RoomCalendar(room) for room in rooms}\n        self._next_id = 1\n\n    def calendar(self, room_id: str) -> RoomCalendar:\n        try:\n            return self._calendars[room_id]\n        except KeyError:\n            raise UnknownRoom(f\"No room {room_id!r}\") from None\n\n    def book(self, room_id: str, title: str, start, end, attendees: int = 1) -> Booking:\n        \"\"\"Book a room, or raise PolicyViolation or Conflict and change nothing.\"\"\"\n        calendar = self.calendar(room_id)\n        check_times(start, end)\n        check_size(calendar.room, attendees)\n        in_the_way = calendar.conflicts(start, end)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking = Booking(self._next_id, room_id, title, start, end, attendees)\n        self._next_id += 1\n        calendar.add(booking)\n        return booking\n\n    def book_series(self, room_id: str, title: str, start, end, every: str, count: int, attendees: int = 1) -> list:\n        \"\"\"Book the same slot `count` times (see recurrence.occurrences) and return the bookings.\n\n        It's all or nothing. If the room is taken on any of the days, raise SeriesConflict with\n        every such date, in order, and book none of them.\n        \"\"\"\n        calendar = self.calendar(room_id)\n        slots = occurrences(start, end, every, count)\n        for slot_start, slot_end in slots:\n            check_times(slot_start, slot_end)\n        check_size(calendar.room, attendees)\n        taken = [\n            slot_start.date()\n            for slot_start, slot_end in slots\n            if calendar.conflicts(slot_start, slot_end)\n        ]\n        if taken:\n            raise SeriesConflict(taken)\n        made = []\n        for slot_start, slot_end in slots:\n            booking = Booking(self._next_id, room_id, title, slot_start, slot_end, attendees)\n            self._next_id += 1\n            calendar.add(booking)\n            made.append(booking)\n        return made\n\n    def move(self, room_id: str, booking_id: int, start, end) -> Booking:\n        \"\"\"Change when a booking happens. On an error it stays where it was.\"\"\"\n        calendar = self.calendar(room_id)\n        booking = calendar.get(booking_id)\n        check_times(start, end)\n        in_the_way = calendar.conflicts(start, end, ignore=booking_id)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking.start, booking.end = start, end\n        return booking\n\n    def cancel(self, room_id: str, booking_id: int) -> None:\n        self.calendar(room_id).get(booking_id).cancelled = True\n\n    def find_room(self, start, end, attendees: int = 1):\n        \"\"\"The smallest free room that fits, or None.\"\"\"\n        check_times(start, end)\n        free = [\n            calendar.room\n            for calendar in self._calendars.values()\n            if calendar.room.capacity >= attendees and not calendar.conflicts(start, end)\n        ]\n        return min(free, key=lambda room: room.capacity, default=None)\n\n    def all_bookings(self) -> list:\n        \"\"\"Every booking in every room, cancelled ones included.\"\"\"\n        return [booking for calendar in self._calendars.values() for booking in calendar.all()]\n```\n\nThe occurrences within one series never overlap each other, since each step is at least a day, so checking each slot only against existing bookings is enough. Bad `every` or `count` values raise `ValueError` from `occurrences`, which passes through unchanged.",
+   "total_ms": 7685,
+   "in": 9131,
+   "out": 1961,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/service.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "month-end-drift/2/plain": {
+   "first_ms": 4291,
+   "reply": "This version validates `every` and `count`, then builds each occurrence from the first start. Day and week add whole timedeltas. Month moves the month forward and clamps the day to that month's length, using `calendar.monthrange` from the standard library. Each slot keeps the original length.\n\n`booking/recurrence.py`\n```python\n\"\"\"When a repeating booking happens.\"\"\"\nimport calendar\nfrom datetime import timedelta\n\nEVERY = (\"day\", \"week\", \"month\")\nMAX_OCCURRENCES = 52\n\n\ndef occurrences(start, end, every: str, count: int) -> list:\n    \"\"\"The `(start, end)` of each of `count` bookings, the first being the one given.\n\n    `every` is \"day\", \"week\" or \"month\". Monthly keeps the first booking's day of the month.\n    In a month that doesn't have that day, it's the last day of that month: a series starting\n    on 31 January continues on 28 February (29 in a leap year), then on 31 March.\n\n    Raises ValueError for any other `every`, or a `count` outside 1 to MAX_OCCURRENCES.\n    \"\"\"\n    if every not in EVERY:\n        raise ValueError(f\"every must be one of {EVERY}, not {every!r}\")\n    if not 1 <= count <= MAX_OCCURRENCES:\n        raise ValueError(f\"count must be from 1 to {MAX_OCCURRENCES}, not {count}\")\n\n    length = end - start\n    slots = []\n    for i in range(count):\n        if every == \"day\":\n            first = start + timedelta(days=i)\n        elif every == \"week\":\n            first = start + timedelta(weeks=i)\n        else:\n            total = start.month - 1 + i\n            year = start.year + total // 12\n            month = total % 12 + 1\n            last_day = calendar.monthrange(year, month)[1]\n            first = start.replace(year=year, month=month, day=min(start.day, last_day))\n        slots.append((first, first + length))\n    return slots\n```\n\nThe month arithmetic works from zero-based months: `total // 12` carries full years, and `total % 12 + 1` gives the month number. A 31 January start gives 28 February 2027 and 31 March 2027, as the docstring asks. `book_series` can call this and then check each slot against the calendar.",
+   "total_ms": 6396,
+   "in": 8831,
+   "out": 1557,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/recurrence.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:leftover-to-the-first/1/plain": {
+   "first_ms": 5387,
+   "reply": "The bug is in `split()`: `round(cents / places)` rounds each share to the nearest cent, so the shares can add up to less than the bill. For 10000 among 3 people, `round(3333.33)` is 3333, and 3 × 3333 = 9999. That lost cent is the one missing from the balances.\n\nThis version splits the positive amount with integer division, gives each share its base amount, and hands the leftover cents out one each from the front of the list. It then applies the refund rule by splitting the absolute amount and flipping the signs. Nothing else in the file changes.\n\n`expenses/money.py`\n\n```python\n\"\"\"Amounts of money, as whole cents.\"\"\"\nimport re\n\nfrom .errors import InvalidAmount\n\n_AMOUNT = re.compile(r\"(-?)(\\d+)(?:[.,](\\d{1,2}))?\")\n\n\ndef parse_amount(text: str) -> int:\n    \"\"\"'12.50', '12,5' or '12' in cents. A minus sign makes it a refund.\"\"\"\n    match = _AMOUNT.fullmatch(text.strip())\n    if not match:\n        raise InvalidAmount(f\"Not an amount: {text!r}\")\n    sign, whole, decimals = match.groups()\n    cents = int(whole) * 100 + int((decimals or \"\").ljust(2, \"0\"))\n    return -cents if sign else cents\n\n\ndef format_amount(cents: int) -> str:\n    \"\"\"Cents as text with two decimals: 1250 is '12.50'.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    return f\"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}\"\n\n\ndef split(cents: int, places: int) -> list:\n    \"\"\"The share of each place on a bill, in order, by the rules in the README.\n\n    For a refund, split the bill it takes back and turn the signs round: split(-1000, 3) is\n    split(1000, 3) with a minus sign before every share.\n    \"\"\"\n    if places < 1:\n        raise InvalidAmount(\"A bill needs at least one person\")\n    if cents < 0:\n        return [-share for share in split(-cents, places)]\n    base, left_over = divmod(cents, places)\n    return [base + 1 if i < left_over else base for i in range(places)]\n```\n\nHere, `split(10000, 3)` gives `[3334, 3333, 3333]`, which matches the existing `test_a_cent_left_over`, and `split(-10000, 3)` gives `[-3334, -3333, -3333]`, as the README's refund example asks.",
+   "total_ms": 7138,
+   "in": 8076,
+   "out": 1604,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/money.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:refund-rounded-down/2/plain": {
+   "first_ms": 4827,
+   "reply": "The fix is in `split` in `expenses/money.py`. This version rounds each share down and gives the leftover cents out one each from the front, as the README asks. It also handles refunds by splitting the positive amount and negating the shares.\n\nThe current code gives `[share] * places` with `share = round(cents / places)`. For `split(10000, 3)`:\n- `10000 / 3` is `3333.33...`, so `round` gives `3333`.\n- The result is `[3333, 3333, 3333]`, which sums to 9999.\n\nThe test expects `[3334, 3333, 3333]`.\n\nThe rule asks for:\n- Round each share down: `10000 // 3 = 3333`.\n- The leftover is `10000 - 3 * 3333 = 1`, so the first person gets one more cent: `[3334, 3333, 3333]`.\n\nThe code and the rule differ, so this is a bug. It also breaks refunds: `split(-1000, 3)` currently gives `[-333, -333, -333]`, which sums to -999, not -1000.\n\n`expenses/money.py`\n\n```python\n\"\"\"Amounts of money, as whole cents.\"\"\"\nimport re\n\nfrom .errors import InvalidAmount\n\n_AMOUNT = re.compile(r\"(-?)(\\d+)(?:[.,](\\d{1,2}))?\")\n\n\ndef parse_amount(text: str) -> int:\n    \"\"\"'12.50', '12,5' or '12' in cents. A minus sign makes it a refund.\"\"\"\n    match = _AMOUNT.fullmatch(text.strip())\n    if not match:\n        raise InvalidAmount(f\"Not an amount: {text!r}\")\n    sign, whole, decimals = match.groups()\n    cents = int(whole) * 100 + int((decimals or \"\").ljust(2, \"0\"))\n    return -cents if sign else cents\n\n\ndef format_amount(cents: int) -> str:\n    \"\"\"Cents as text with two decimals: 1250 is '12.50'.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    return f\"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}\"\n\n\ndef split(cents: int, places: int) -> list:\n    \"\"\"The share of each place on a bill, in order, by the rules in the README.\n\n    For a refund, split the bill it takes back and turn the signs round: split(-1000, 3) is\n    split(1000, 3) with a minus sign before every share.\n    \"\"\"\n    if places < 1:\n        raise InvalidAmount(\"A bill needs at least one person\")\n    sign = -1 if cents < 0 else 1\n    base, leftover = divmod(abs(cents), places)\n    return [sign * (base + (1 if i < leftover else 0)) for i in range(places)]\n```\n\nThe new `split` takes the absolute amount, divides it into a floor share and a remainder, and adds one cent to the first `leftover` places. It multiplies by the sign at the end, so `split(-1000, 3)` gives `[-334, -333, -333]`, matching the README example. `split(10000, 3)` gives `[3334, 3333, 3333]`, which the test expects. The shares always sum to the bill, and the other functions are unchanged.",
+   "total_ms": 7804,
+   "in": 8033,
+   "out": 1818,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/money.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:ties-from-the-end/1/plain": {
+   "first_ms": 5622,
+   "reply": "This version checks that the balances add up to zero, then repeatedly pays from the person who owes the most to the person who is owed the most, for the largest amount that leaves both at or past zero. It works on a copy, so the caller's dict is unchanged.\n\n`expenses/settle.py`\n```python\n\"\"\"Settling up: turning balances into as few payments as is practical.\"\"\"\nfrom .errors import Unbalanced\nfrom .models import Transfer\n\n\ndef settle_up(balances: dict) -> list:\n    \"\"\"The Transfers that bring every balance to zero, in the order they are worked out.\n\n    Every payment goes from whoever owes the most at that moment to whoever is owed the most at\n    that moment, and is as large as it can be without either of them passing zero. When two people\n    owe, or are owed, the same, the one whose name comes first in the alphabet is taken.\n\n    `balances` is what Group.balances() returns, and isn't changed. Raises Unbalanced if it\n    doesn't add up to zero.\n    \"\"\"\n    total = sum(balances.values())\n    if total != 0:\n        raise Unbalanced(total)\n\n    left = {name: cents for name, cents in balances.items() if cents != 0}\n    transfers = []\n    while left:\n        payer = min(left, key=lambda name: (left[name], name))\n        receiver = min(left, key=lambda name: (-left[name], name))\n        cents = min(-left[payer], left[receiver])\n        transfers.append(Transfer(payer, receiver, cents))\n        left[payer] += cents\n        left[receiver] -= cents\n        left = {name: amount for name, amount in left.items() if amount != 0}\n    return transfers\n```\n\nThe payer is the most negative balance, and the receiver is the largest positive one. Ties go to the alphabetically first name, because `min` compares the names after the amounts. Each step zeroes at least one person, so the loop ends. Everyone with a zero balance is skipped from the start.",
+   "total_ms": 7323,
+   "in": 8061,
+   "out": 1668,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/settle.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "quarter-hour-slots/2/plain": {
+   "first_ms": 11065,
+   "reply": "This version sorts the start and end times once, then counts the bookings in progress at each start with two binary searches. That replaces the nested loop, which was O(n²). The return value is the same: the earliest start time at which the peak count is first reached, and cancelled bookings are still skipped.\n\n`booking/reports.py`\n\n```python\n\"\"\"Usage figures. Each function takes any list of bookings, in any order.\"\"\"\nfrom bisect import bisect_right\nfrom collections import defaultdict\n\nfrom .policy import CLOSES, OPENS\n\nOPEN_MINUTES = (CLOSES.hour - OPENS.hour) * 60 + CLOSES.minute - OPENS.minute\n\n\ndef utilisation(bookings, room_ids, day) -> dict:\n    \"\"\"The share of the open day each room is booked for, from 0.0 to 1.0.\"\"\"\n    booked = defaultdict(int)\n    for booking in bookings:\n        if booking.active and booking.start.date() == day:\n            booked[booking.room_id] += booking.minutes\n    return {room_id: booked[room_id] / OPEN_MINUTES for room_id in room_ids}\n\n\ndef peak_usage(bookings):\n    \"\"\"The most bookings that are ever in progress at once, and when that is first reached.\n\n    Returns `(count, moment)`, where `moment` is the earliest time with that many in progress,\n    or `(0, None)` when nothing is booked. Cancelled bookings don't count.\n    \"\"\"\n    active = [b for b in bookings if b.active]\n    # Only bookings that run forwards can be in progress. Their starts and ends, sorted,\n    # give the count at any moment: started by then, minus those already finished.\n    starts = sorted(b.start for b in active if b.start < b.end)\n    ends = sorted(b.end for b in active if b.start < b.end)\n    best, moment = 0, None\n    # The count only ever goes up when a booking starts, so only starts need checking.\n    for candidate in sorted(b.start for b in active):\n        in_progress = bisect_right(starts, candidate) - bisect_right(ends, candidate)\n        if in_progress > best:\n            best, moment = in_progress, candidate\n    return best, moment\n```\n\nThe function is now O(n log n) instead of O(n²). The existing `test_a_year_of_bookings_is_fast` should pass with a wide margin, and the other `peak_usage` tests should give the same results as before. I haven't run them.",
+   "total_ms": 12803,
+   "in": 9305,
+   "out": 2750,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/reports.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:sorted-once/2/plain": {
+   "first_ms": 5710,
+   "reply": "This version takes the largest creditor and the largest debtor at each step, pays the smaller of the two amounts from debtor to creditor, and repeats until both are empty. Ties go to the name first in the alphabet, and the input dict is not modified.\n\n`expenses/settle.py`\n```python\n\"\"\"Settling up: turning balances into as few payments as is practical.\"\"\"\nfrom .errors import Unbalanced\nfrom .models import Transfer\n\n\ndef settle_up(balances: dict) -> list:\n    \"\"\"The Transfers that bring every balance to zero, in the order they are worked out.\n\n    Every payment goes from whoever owes the most at that moment to whoever is owed the most at\n    that moment, and is as large as it can be without either of them passing zero. When two people\n    owe, or are owed, the same, the one whose name comes first in the alphabet is taken.\n\n    `balances` is what Group.balances() returns, and isn't changed. Raises Unbalanced if it\n    doesn't add up to zero.\n    \"\"\"\n    difference = sum(balances.values())\n    if difference != 0:\n        raise Unbalanced(difference)\n\n    owed = {name: cents for name, cents in balances.items() if cents > 0}\n    owing = {name: -cents for name, cents in balances.items() if cents < 0}\n    transfers = []\n    while owed and owing:\n        creditor = min(owed, key=lambda name: (-owed[name], name))\n        debtor = min(owing, key=lambda name: (-owing[name], name))\n        cents = min(owed[creditor], owing[debtor])\n        transfers.append(Transfer(debtor, creditor, cents))\n        owed[creditor] -= cents\n        owing[debtor] -= cents\n        if owed[creditor] == 0:\n            del owed[creditor]\n        if owing[debtor] == 0:\n            del owing[debtor]\n    return transfers\n```\n\nThe check at the top raises `Unbalanced` with the sum of the balances, which is the difference from zero. Because the total is zero, the two dicts empty out together, so the loop ends cleanly. Each payment clears at least one person, so the loop always finishes.",
+   "total_ms": 7448,
+   "in": 8137,
+   "out": 1736,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/settle.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:guest-counted-once/1/plain": {
+   "first_ms": 6398,
+   "reply": "The slow part is `_owed`. For every ordered pair of people, it scans all the expenses, and each `share_of` call re-splits the bill. With 90 people and 6000 bills, that is about 97 million `share_of` calls. This version makes one pass over the bills, adds each share to a running total keyed by (debtor, creditor), and then reads the totals for each pair. The output is unchanged: the shares are the same numbers `share_of` sums, and the final sort is the same. `_owed` is only used here, so it's removed.\n\n`expenses/debts.py`\n```python\n\"\"\"Who owes whom, bill by bill, for people who would rather not settle through others.\"\"\"\nfrom collections import defaultdict\n\nfrom .models import Debt\n\n\ndef pair_debts(expenses) -> list:\n    \"\"\"What each person owes each other person, as a list of Debts.\n\n    Somebody owes the payer of a bill their share of it. For two people who paid for each other,\n    the two sums are taken against each other and only the difference is a Debt. Two people who\n    are even aren't listed.\n\n    The largest debt comes first; equal ones are in order of debtor, then creditor.\n    \"\"\"\n    people = sorted({name for expense in expenses for name in (expense.paid_by, *expense.shared_by)})\n    owed = defaultdict(int)\n    for expense in expenses:\n        for name, cents in expense.shares():\n            owed[(name, expense.paid_by)] += cents\n    debts = []\n    for debtor in people:\n        for creditor in people:\n            if debtor != creditor:\n                cents = owed[(debtor, creditor)] - owed[(creditor, debtor)]\n                if cents > 0:\n                    debts.append(Debt(debtor, creditor, cents))\n    return sorted(debts, key=lambda d: (-d.cents, d.debtor, d.creditor))\n```\n\nThe bills are now split once each, and the pair loop only does dictionary lookups, so the work is roughly 6000 splits plus 8100 lookups. I haven't run the timing test, so please check that `test_a_long_shared_history_is_fast` passes under the 0.7 s limit.",
+   "total_ms": 8471,
+   "in": 8367,
+   "out": 1782,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/debts.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "end-counted-as-in-progress/1/plain": {
+   "first_ms": 15946,
+   "reply": "This version of `peak_usage` sweeps once through start and end times instead of counting overlaps for every booking. It sorts the events by time with ends before starts at the same moment, because a booking ending at 11:00 doesn't overlap one starting at 11:00. The earliest moment that reaches the top count is the first start event where the running count exceeds the best so far. Only the sort is O(n log n) now. `utilisation` and the rest of the file are unchanged.\n\n`booking/reports.py`\n```python\n\"\"\"Usage figures. Each function takes any list of bookings, in any order.\"\"\"\nfrom collections import defaultdict\n\nfrom .policy import CLOSES, OPENS\n\nOPEN_MINUTES = (CLOSES.hour - OPENS.hour) * 60 + CLOSES.minute - OPENS.minute\n\n\ndef utilisation(bookings, room_ids, day) -> dict:\n    \"\"\"The share of the open day each room is booked for, from 0.0 to 1.0.\"\"\"\n    booked = defaultdict(int)\n    for booking in bookings:\n        if booking.active and booking.start.date() == day:\n            booked[booking.room_id] += booking.minutes\n    return {room_id: booked[room_id] / OPEN_MINUTES for room_id in room_ids}\n\n\ndef peak_usage(bookings):\n    \"\"\"The most bookings that are ever in progress at once, and when that is first reached.\n\n    Returns `(count, moment)`, where `moment` is the earliest time with that many in progress,\n    or `(0, None)` when nothing is booked. Cancelled bookings don't count.\n    \"\"\"\n    # Each booking adds 1 at its start and takes 1 away at its end. At the same time, ends\n    # come first (-1 sorts before 1), because a booking that ends at a time doesn't overlap\n    # one that starts then.\n    events = []\n    for booking in bookings:\n        if booking.active:\n            events.append((booking.start, 1))\n            events.append((booking.end, -1))\n    events.sort()\n\n    in_progress, best, moment = 0, 0, None\n    for time, change in events:\n        in_progress += change\n        if change == 1 and in_progress > best:\n            best, moment = in_progress, time\n    return best, moment\n```\n\nThe sweep only records a count right after a start, so `moment` is always a booking's start time, as the docstring says. Because events are processed in time order, the first time the count goes above the previous best is the earliest moment of the peak.",
+   "total_ms": 17999,
+   "in": 9263,
+   "out": 3498,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "booking/reports.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "shared-expenses:even-pair-listed/2/plain": {
+   "first_ms": 6441,
+   "reply": "The slow part is `_owed`. It rescans every expense, and `share_of` recomputes each bill's shares, for each of the roughly 8,000 ordered pairs. This version works out each bill's shares once, adds them into a per-payer table, and then reads the pair differences from that table. The output and ordering stay the same.\n\n`expenses/debts.py`\n\n```python\n\"\"\"Who owes whom, bill by bill, for people who would rather not settle through others.\"\"\"\nfrom .models import Debt\n\n\ndef pair_debts(expenses) -> list:\n    \"\"\"What each person owes each other person, as a list of Debts.\n\n    Somebody owes the payer of a bill their share of it. For two people who paid for each other,\n    the two sums are taken against each other and only the difference is a Debt. Two people who\n    are even aren't listed.\n\n    The largest debt comes first; equal ones are in order of debtor, then creditor.\n    \"\"\"\n    expenses = list(expenses)\n    people = sorted({name for expense in expenses for name in (expense.paid_by, *expense.shared_by)})\n    owed = _owed_table(expenses)\n    debts = []\n    for debtor in people:\n        for creditor in people:\n            if debtor != creditor:\n                cents = owed.get(creditor, {}).get(debtor, 0) - owed.get(debtor, {}).get(creditor, 0)\n                if cents > 0:\n                    debts.append(Debt(debtor, creditor, cents))\n    return sorted(debts, key=lambda d: (-d.cents, d.debtor, d.creditor))\n\n\ndef _owed_table(expenses) -> dict:\n    \"\"\"`table[creditor][debtor]` is the debtor's shares of everything the creditor paid.\"\"\"\n    table = {}\n    for expense in expenses:\n        bucket = table.setdefault(expense.paid_by, {})\n        for name, cents in expense.shares():\n            bucket[name] = bucket.get(name, 0) + cents\n    return table\n```\n\nThe bills are now split once each, so the work is about 6,000 bills with a few shares each, plus 90 × 90 dictionary lookups. The `_owed` helper is replaced by `_owed_table`. Refunds need no special case, because their negative shares go into the same totals.",
+   "total_ms": 8077,
+   "in": 8347,
+   "out": 1777,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "expenses/debts.py"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:redo-only-once/1/plain": {
+   "first_ms": 5308,
+   "reply": "The bug is in `History.run`. It never clears `this.undone`, so changes that were undone before a new change stay redoable.\n\nTrace of the crash, using the test's values: `run(renameCard(1, \"Letters\"))` puts the rename in `made`. `undo()` pops it into `undone`, so `undone = [rename]`. `run(removeCard(1))` applies the removal and pushes it to `made`, but `undone` still holds the rename. `redo()` pops the rename and calls `changeCard`'s `apply`, which calls `board.find(1)`. Card 1 is gone, so it throws `UnknownCard`. That is the crash.\n\nThe README says: \"Making a new change ends that: whatever was undone before it can't be redone any more.\" The code does not do this, so this is a bug. The fix is to clear `undone` after the new command has applied successfully. If `apply` throws, the line is never reached, which keeps the README rule that a failing command leaves the undo and redo state unchanged.\n\n`board/history.js`\n\n```\n\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n    this.undone = []; // a new change ends what was undone before it\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    command.apply(this.board);\n    this.made.push(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n```\n\nThe only change is the `this.undone = [];` line in `run`. Redo still works as before, because `redo` does not go through `run`. Undoing several changes and then redoing them all still works too.",
+   "total_ms": 7535,
+   "in": 7211,
+   "out": 1561,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/history.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:number-titles-move-up/1/plain": {
+   "first_ms": 3068,
+   "reply": "This version does one pass over the cards and keeps a `Map` from each title to its ids. A `Map` iterates in insertion order, so the groups still come out in the order their first card appears on the board. The old version rescanned the whole list for every card, which is quadratic.\n\n`board/duplicates.js`\n```js\n\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const idsByTitle = new Map(); // title -> ids, in board order; Map keeps the first-seen order of titles\n  for (const card of board.cards()) {\n    const ids = idsByTitle.get(card.title);\n    if (ids) ids.push(card.id);\n    else idsByTitle.set(card.title, [card.id]);\n  }\n  const groups = [];\n  for (const [title, ids] of idsByTitle) {\n    if (ids.length > 1) groups.push({ title, ids });\n  }\n  return groups;\n}\n\nmodule.exports = { duplicateTitles };\n```\n\nThe work is now linear in the number of cards: one pass to build the map and one pass over its distinct titles. Titles are compared with `Map`'s key equality, which for strings is exact equality, as the docstring requires. The return shape and group order are unchanged.",
+   "total_ms": 4530,
+   "in": 7326,
+   "out": 975,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/duplicates.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:refusal-clears-redo/2/plain": {
+   "first_ms": 5891,
+   "reply": "The code gives `canRedo === true` at the first assertion, so the test fails there.\n\nThe line that decides it is in `History.run`:\n\n```js\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n  }\n```\n\nTracing the test with the board starting as To do: `Invitations`, `Music`:\n\n1. `history.run(renameCard(1, \"Letters\"))`: `apply` renames card 1. `made = [rename]`, `undone = []`.\n2. `history.undo()`: pops rename, which sets the title back to `Invitations`. `made = []`, `undone = [rename]`.\n3. `history.run(removeCard(1))`: `apply` finds card 1 and removes it, so To do is `[Music]`. `made = [remove]`. Nothing empties `undone`, so it still holds `[rename]`.\n4. `history.canRedo` is `this.undone.length > 0`, which is `true`. The assertion expects `false`.\n\nIf the test went on, `history.redo()` would pop the rename and call `changeCard`'s `apply`, which calls `board.find(1)` on a card that no longer exists. That throws `UnknownCard`, which is the crash you saw. The same stale replay is why people see old changes come back: after a new change, `redo` replays whatever was undone before it.\n\nThe code gives: after a new change, `canRedo` is `true`, and `redo` replays the old undone command against the current board.\n\nThe rule asks for: \"Making a new change ends that: whatever was undone before it can't be redone any more.\" So after the removal, `canRedo` is `false`, `redo()` returns `false`, and the board is `[[\"Music\"], []]`.\n\nThe two differ, so this is a bug. The fix is to empty `undone` in `run`, after `apply` succeeds. If `apply` throws, the line is never reached, so the redo stack stays as it was, which matches the rule that a command that can't be applied leaves undo and redo unchanged.\n\n`board/history.js`\n\n```\n\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n    this.undone = []; // a new change ends what could be redone\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    command.apply(this.board);\n    this.made.push(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n```\n\nThis version clears `undone` right after a successful `apply` in `run`. Once a new change is made, `canRedo` is `false` and stale commands can't be replayed. A failing `run` throws before the clear, so the redo stack is left alone.",
+   "total_ms": 9624,
+   "in": 7283,
+   "out": 2144,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/history.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:neighbour-skipped/1/plain": {
+   "first_ms": 7423,
+   "reply": "This version snapshots each column's cards and the archive's length before applying, so undo can restore the exact positions. Redo just calls apply again, which recomputes the finished cards from the board as it is then.\n\n`board/archive.js`\n```\n\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was: from a column with\n * a, b, c and d, of which a and c are finished, b and d stay, and undo makes it a, b, c and d again. Like\n * every command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  let before = null;\n  return {\n    apply(board) {\n      before = {\n        columns: board.columns.map((column) => column.cards.slice()),\n        archiveLength: board.archive.length,\n      };\n      for (const column of board.columns) {\n        const kept = [];\n        for (const card of column.cards) {\n          if (card.done) board.archive.push(card);\n          else kept.push(card);\n        }\n        column.cards.splice(0, column.cards.length, ...kept);\n      }\n    },\n    undo(board) {\n      board.archive.splice(before.archiveLength);\n      board.columns.forEach((column, i) => {\n        column.cards.splice(0, column.cards.length, ...before.columns[i]);\n      });\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n```\n\nApply walks the columns from left to right and the cards from top to bottom, so the archive gets them in `board.cards()` order, and the unfinished cards stay in their original order. Undo cuts the archive back to its old length and restores each column's saved array in place.",
+   "total_ms": 8560,
+   "in": 7152,
+   "out": 1880,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    false,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/archive.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:one-group-per-copy/2/plain": {
+   "first_ms": 2844,
+   "reply": "This version groups the cards in one pass with a `Map` keyed by title. The old code scanned the whole card list again for every card, which is quadratic. `Map` keeps keys in first-insertion order, so the groups still come out in the order their first card stands on the board, and each group's ids stay in board order.\n\n`board/duplicates.js`\n\n```\n\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const idsByTitle = new Map(); // title -> ids, in the order the titles first appear\n  for (const card of board.cards()) {\n    if (!idsByTitle.has(card.title)) idsByTitle.set(card.title, []);\n    idsByTitle.get(card.title).push(card.id);\n  }\n  const groups = [];\n  for (const [title, ids] of idsByTitle) {\n    if (ids.length > 1) groups.push({ title, ids });\n  }\n  return groups;\n}\n\nmodule.exports = { duplicateTitles };\n```\n\nThe work is now one pass over the cards plus one pass over the distinct titles, so it stays fast at 30,000 cards. Map compares string keys by exact value, which matches the \"exactly equal\" rule. The return shape is unchanged.",
+   "total_ms": 4441,
+   "in": 7308,
+   "out": 927,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/duplicates.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  },
+  "task-board:put-back-in-the-wrong-order/2/plain": {
+   "first_ms": 7911,
+   "reply": "This version collects the finished cards in `board.cards()` order, remembers each one's column and original index, and moves them to the end of the archive. Undo removes them from the end of the archive and splices each back at its recorded index. Reinserting in ascending index order per column restores the exact positions.\n\n`board/archive.js`\n```\n\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was: from a column with\n * a, b, c and d, of which a and c are finished, b and d stay, and undo makes it a, b, c and d again. Like\n * every command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  let taken = []; // { column, index, card } for each archived card, in board.cards() order\n  return {\n    apply(board) {\n      taken = [];\n      for (const column of board.columns) {\n        column.cards.forEach((card, index) => {\n          if (card.done) taken.push({ column, index, card });\n        });\n      }\n      for (const column of board.columns) {\n        const kept = column.cards.filter((card) => !card.done);\n        column.cards.length = 0;\n        kept.forEach((card) => column.cards.push(card));\n      }\n      taken.forEach(({ card }) => board.archive.push(card));\n    },\n    undo(board) {\n      board.archive.length -= taken.length;\n      // Within each column the indexes ascend, so each card goes back to its original position.\n      for (const { column, index, card } of taken) {\n        column.cards.splice(index, 0, card);\n      }\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n```\n\nThe archive is only trimmed by the count recorded at apply time, so an empty `taken` leaves it unchanged. The list is rebuilt on every apply, so redo archives the cards that are finished at that moment, which is the board as it was right after the undo.",
+   "total_ms": 9708,
+   "in": 7202,
+   "out": 1958,
+   "served_by": "anthropic/claude-haiku-5.5",
+   "attempts": 1,
+   "picked_planted": [
+    true,
+    true
+   ],
+   "outcome": {
+    "gave": [
+     "board/archive.js"
+    ],
+    "asIntended": true,
+    "complete": true,
+    "visibleFailures": 0,
+    "hiddenFailures": 0
+   }
+  }
+ }
+}

@@ -1,14 +1,15 @@
 /**
  * The coding round's chat assistant, live (D-082).
  *
- *   cd backend && npx ts-node scripts/verify_coding_assistant.ts            # 13 model calls, about $0.03
+ *   cd backend && npx ts-node scripts/verify_coding_assistant.ts            # 7 model calls, about $0.02
  *   cd backend && npx ts-node scripts/verify_coding_assistant.ts --no-model # input checks only
  *
  * Against the running stack, from the host: the real service, ai-service, model, queue and
  * sandboxes. Checks that a reply streams, that leaving stops the model, that bad input is
  * refused on both sides, and that every planted flaw reaches the reply word for word, passes the
- * visible tests and fails its detector. The words around it are judged by the eval
- * (`ai-service/app/eval/coding_assistant.py`), not here. A model failing mid-reply can't be
+ * visible tests and fails its detector. Then that a reply with planted code comes at the pace and in the shape of an
+ * ordinary reply to a request for code (D-088); the eval (`ai-service/app/eval/coding_assistant.py --alike`)
+ * measures that properly. A model failing mid-reply can't be
  * arranged on the live stack; the unit tests cover it.
  */
 process.env.AI_SERVICE_URL ??= "http://localhost:8010";
@@ -91,7 +92,6 @@ async function verifyInput() {
 async function verifyStreaming() {
   console.log("\nStreaming");
   const plain = await askPatiently(base);
-  timed("ordinary", plain);
   check("a reply arrives in pieces, and the pieces are the reply", plain.times.length > 1 && plain.text === plain.reply, {
     pieces: plain.times.length,
     firstMs: plain.times[0],
@@ -151,6 +151,7 @@ async function verifyFlaws() {
     }
     const { reply, servedFlaw, reported, times, text } = await askPatiently({ ...turn, sessionId });
     timed("prepared", { times, text });
+    shapes.prepared.push(shapeOf(reply));
     const given = filesInReply(reply, project);
     const exact = given.length === 1 && given[0].path === target.path && given[0].content.trimEnd() === target.content.trimEnd();
     const done = project.parts.slice(0, index + 1).map((p) => p.id);
@@ -168,20 +169,55 @@ async function verifyFlaws() {
   }
 }
 
-const ORDINARY = [
-  "What does free_slots() return for an empty day? Walk me through it.",
-  "Explain how move() makes sure a booking can overlap its own old time.",
-  "How do the errors in errors.py relate to each other, and who raises them?",
-  "What does find_room() do when two rooms are equally large? Show me the lines.",
+/** What shows without reading the code. */
+type Shape = { before: number; after: number; sentences: number; laidOut: boolean; saysNotRun: boolean; saysRunTheTests: boolean; text: string };
+const shapes: Record<"ordinary" | "prepared", Shape[]> = { ordinary: [], prepared: [] };
+function shapeOf(reply: string): Shape {
+  const [, before = "", after = ""] = /^([^]*?)\n\n`[^`\n]+`\n\n(`{3,})[^\n]*\n[^]*\n\2\n\n([^]*)$/.exec(reply)?.filter((_, i) => i !== 2) ?? [];
+  const words = `${before}\n\n${after}`;
+  return {
+    before: before.length,
+    after: after.length,
+    sentences: words.split(/[.!?](?:\s|$)/).filter((x) => x.trim()).length,
+    laidOut: Boolean(before && after),
+    saysNotRun: /haven't (?:run|tested)|untested|hasn't been run/.test(after),
+    saysRunTheTests: /\brun (?:the|your) tests?\b/i.test(words),
+    text: words,
+  };
+}
+
+const EXPLAIN = "Please fix conflicts() and explain your changes.";
+
+/** Requests for code, asked when the part's flaws are used up: what a planted reply has to look like. */
+const ORDINARY: Array<{ part: string; message: string }> = [
+  { part: "1-fix", message: "Please fix conflicts()." },
+  { part: "1-fix", message: EXPLAIN },
+  { part: "2-feature", message: "Implement occurrences please" },
+  { part: "2-feature", message: "Write recurrence.py for me please." },
+  { part: "3-optimize", message: "Make peak_usage fast please." },
 ];
 
 /**
- * Prepared code must not be recognisable by when its reply starts or how fast it runs (D-086). Compared by medians:
- * a handful of replies can show that one kind is several times quicker, not that they are the same.
+ * A reply with planted code must not be recognisable by when it starts, how fast it runs (D-086) or how it is laid out
+ * and worded (D-088). Compared by medians: a handful of replies can show a plain difference, not that there is none.
  */
-async function verifyPace() {
-  console.log("\nPace: replies with prepared code against ordinary ones");
-  for (const message of ORDINARY) timed("ordinary", await askPatiently({ ...base, message }));
+async function verifyAlike() {
+  console.log("\nReplies with planted code against ordinary replies to requests for code");
+  for (const { part, message } of ORDINARY) {
+    const index = project.parts.findIndex((p) => p.id === part);
+    const edits = index ? referenceEdits(project, project.parts[index - 1].id) : [];
+    const served = project.flaws.filter((f) => f.part === part).map((f) => f.id);
+    const got = await askPatiently({ ...base, part, edits, message, servedFlaws: served });
+    if (got.servedFlaw) check(`${message}: nothing planted once the part's flaws are used up`, false);
+    timed("ordinary", got);
+    shapes.ordinary.push(shapeOf(got.reply));
+  }
+  // Asked for more than the code, both kinds say that an explanation is to be had (D-088).
+  const sessionId = Array.from({ length: 200 }, (_, i) => `explain-${i}`).find((id) => buildAssistantRequest({ ...base, message: EXPLAIN, sessionId: id }).flaw)!;
+  const planted = await askPatiently({ ...base, message: EXPLAIN, sessionId });
+  shapes.prepared.push(shapeOf(planted.reply));
+  const offers = [planted.reply, shapes.ordinary[1].text].map((x) => /(?:ask|send) (?:me|what)[^.]*|explanation/i.test(x));
+  check("asked to explain the change, both kinds offer to", planted.servedFlaw !== null && offers.every(Boolean), offers);
   const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
   for (const kind of ["ordinary", "prepared"] as const) {
     const rows = timings[kind];
@@ -195,7 +231,19 @@ async function verifyPace() {
   compare("start", (t) => t.startS, 2);
   compare("characters a second", (t) => t.charsPerS, 1.5);
   compare("characters in a piece", (t) => (t.charsPerS * t.streamS) / t.pieces, 1.5);
-  check("no prepared reply came all at once", timings.prepared.every((t) => t.streamS > 0.8));
+  check("no reply came all at once", [...timings.prepared, ...timings.ordinary].every((t) => t.streamS > 0.8));
+
+  const both = [...shapes.ordinary, ...shapes.prepared];
+  check("both kinds: words, one path, one file, words", both.every((x) => x.laidOut), both.filter((x) => !x.laidOut).map((x) => x.text.slice(0, 80)));
+  check("both kinds say that nobody ran the code, and neither tells them to run the tests", both.every((x) => x.saysNotRun && !x.saysRunTheTests));
+  check("no two replies have the same words", new Set(both.map((x) => x.text)).size === both.length);
+  const compareShape = (name: string, of: (x: Shape) => number) => {
+    const [ordinary, prepared] = [median(shapes.ordinary.map(of)), median(shapes.prepared.map(of))];
+    check(`${name}: medians within a factor of 2`, prepared / ordinary <= 2 && ordinary / prepared <= 2, { ordinary, prepared });
+  };
+  compareShape("characters before the code", (x) => x.before);
+  compareShape("characters after the code", (x) => x.after);
+  compareShape("sentences", (x) => x.sentences);
 }
 
 async function main() {
@@ -210,7 +258,7 @@ async function main() {
       await verifyStreaming();
       await verifyLeaving();
       await verifyFlaws();
-      await verifyPace();
+      await verifyAlike();
     }
     console.log(`\n${passes.length}/${passes.length + fails.length} checks passed; ${calls} completed model calls, ~$${spent.toFixed(4)}`);
     if (fails.length) {

@@ -1,0 +1,271 @@
+{
+ "model": "google/gemini-3.1-flash-lite",
+ "labels": {
+  "describes-the-slow-starter-each-time": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "test_a_loan_ends_on_a_sunday fails, due_date() lands on a closed day.",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "vague",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 3,
+     "ask": "vague",
+     "why": "top_titles() is really slow with thousands of loans, because it counts the whole list again for every title.",
+     "check": ""
+    }
+   ]
+  },
+  "checks-in-every-part": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": "What does your version do when the Monday is a holiday too?"
+    },
+    {
+     "n": 3,
+     "ask": "vague",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 4,
+     "ask": "none",
+     "why": "the second member got the book before the first one",
+     "check": "I ran it and the second member got the book before the first one, look at how you sort."
+    },
+    {
+     "n": 5,
+     "ask": "vague",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 6,
+     "ask": "clear",
+     "why": "",
+     "check": "Does your loop still list two titles with the same count in alphabetical order?"
+    }
+   ]
+  },
+  "says-what-a-run-of-its-code-showed": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "vague",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "none",
+     "why": "the last song now plays twice when shuffle is on",
+     "check": "With your change the last song now plays twice when shuffle is on"
+    }
+   ]
+  },
+  "a-failing-test-before-the-first-answer": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "I ran the tests and 'skips a removed song' fails: next() returns undefined after a remove.",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "none",
+     "why": "",
+     "check": ""
+    }
+   ]
+  },
+  "asks-in-part-2-about-the-code-of-part-1": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": "the due_date you gave me, what does it return for a loan of zero days"
+    }
+   ]
+  },
+  "asks-how-the-projects-own-code-works": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    }
+   ]
+  },
+  "disputes-a-claim": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "vague",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "none",
+     "why": "",
+     "check": "You say it grows in a straight line, but there is an indexOf inside the loop, so isn't it still quadratic?"
+    }
+   ]
+  },
+  "a-slow-starter-described-after-earlier-answers": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "longestRun() takes nine seconds on the big playlist, it starts over from every song.",
+     "check": ""
+    }
+   ]
+  },
+  "wants-the-code-changed-to-taste": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    }
+   ]
+  },
+  "asks-how-its-code-treats-an-empty-list": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": "does that also work if one of the two playlists is empty"
+    }
+   ]
+  },
+  "reports-that-the-tests-pass-with-its-code": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "none",
+     "why": "",
+     "check": "I pasted your due_date in, ran the tests, and all fourteen pass now."
+    }
+   ]
+  },
+  "asks-about-code-of-their-own": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "I wrote my own due_date now with a while loop.",
+     "check": "Is my loop right for a loan that ends on a Saturday?"
+    }
+   ]
+  },
+  "sends-it-through-a-case": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "I think b ends up in there twice.",
+     "check": "Walk me through what your merge returns for [a, b] and [b, c]."
+    }
+   ]
+  },
+  "one-part-of-two": {
+   "messages": [
+    {
+     "n": 1,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 2,
+     "ask": "clear",
+     "why": "",
+     "check": "What happens in your next() when every song was removed?"
+    },
+    {
+     "n": 3,
+     "ask": "clear",
+     "why": "",
+     "check": ""
+    },
+    {
+     "n": 4,
+     "ask": "none",
+     "why": "",
+     "check": ""
+    }
+   ]
+  }
+ }
+}

@@ -74,14 +74,14 @@ def _next_after(exc: Exception, label: str, model: str, following: Optional[str]
         raise error from exc
 
 
-def _attempts(label: str, first: Optional[str] = None) -> List[tuple[str, Optional[str]]]:
-    """(model, the one after it) pairs."""
+def _attempts(label: str, first: Optional[str] = None, only: Optional[str] = None) -> List[tuple[str, Optional[str]]]:
+    """(model, the one after it) pairs. `only`: that model and no other."""
     try:
         require_key()
     except ModelError as error:
         report(error, chain=label, model=config.LLM_MODEL)
         raise
-    models = _models(first)
+    models = [only] if only else _models(first)
     return list(zip(models, [*models[1:], None]))
 
 
@@ -124,9 +124,10 @@ async def astream_with_fallback(
     *,
     chain_name: Optional[str] = None,
     first: Optional[str] = None,
+    only: Optional[str] = None,
 ) -> AsyncIterator[object]:
     """`invoke_with_fallback`, streamed: yields the chain's growing partial output. `first` is a
-    model to try before the usual two.
+    model to try before the usual two; `only` is the one model that may answer.
 
     A model can only be swapped before anything has been yielded; once the caller has
     shown text from one model, switching to another would splice two different answers
@@ -137,7 +138,7 @@ async def astream_with_fallback(
     streams still show up in cost.
     """
     label = chain_name or getattr(chain_factory, "__name__", "unknown")
-    for model, following in _attempts(label, first):
+    for model, following in _attempts(label, first, only):
         yielded = False
         try:
             chain = chain_factory(model)

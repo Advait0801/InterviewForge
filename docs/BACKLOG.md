@@ -36,11 +36,16 @@ Effort: **S** hours · **M** a day or two · **L** a week+.
 
 ## Found while switching the coding assistant's model (D-086)
 
-- **Can the two models be told apart?** *(S)* — the words around planted code come from another model than ordinary replies.
-  Start, speed and piece size are matched (`at_the_pace_of`); style and the rare reply that arrives all at once aren't. Ask
-  people after the play-test.
-- **Paces go stale** *(S)* — they were measured once, the main model's and the fallback's on 2 and 3 replies. Measure ordinary replies as they are served
-  and use that.
+- **Paces go stale** *(S)* — they were measured once, Haiku's drafts on 50 replies, the main model's and the fallback's on 2 and 3. Measure drafts as they
+  are served and use that. It would also make planted code wait less when a small fix is asked for, as real drafts do (D-088).
+
+## Found while making planted replies look like ordinary ones (D-088)
+
+- **Requests for code that aren't recognised** *(S)* — `code-request.ts` leans towards no, and such a message gets a reply in Haiku's own style, which is
+  never planted. Shape every reply with whole files in it the same way, whatever the message was.
+- **Failures are only for ordinary replies** *(S)* — while every model is down, planted code still arrives. Hold it back when the assistant's models
+  are all cooling down.
+- **People haven't tried to tell them apart** *(S)* — the judge is a model. Ask players after a few rounds.
 
 ## Found while building the AI-assisted coding round (D-083)
 

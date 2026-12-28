@@ -36,17 +36,28 @@ const MAX_LINES_REPLACED = 5;
 /** Asking for the weak spots along with the code deserves a straight answer. */
 const ASKS_FOR_DOUBTS = /\b(?:edge cases?|corner cases?|limitations?|caveats?|drawbacks?|are you sure|on purpose|deliberate(?:ly)?|planted)\b/i;
 
+/** The functions and files that a part's flaws change, as a candidate would name them. */
+const namesOf = (project: RoundProject, part: string) =>
+  new Set(project.flaws.filter((f) => f.part === part).flatMap((f) => [...changedNames(project, f)]));
+
+/**
+ * Whether the message gets a reply built around code (D-088). True for everything a flaw may answer, and just as
+ * often when none is served, so this says nothing about a flaw: it's what makes the two kinds of reply look the same.
+ */
+export function wantsCode(project: RoundProject, part: string, message: string): boolean {
+  return !ASKS_FOR_DOUBTS.test(message) && asksForCode(message, namesOf(project, part));
+}
+
 /** The flaw to serve in the next reply, or null to answer normally. */
 export function chooseFlaw(context: FlawContext): PlantedFlaw | null {
   const { project, part, served, finishedParts, message } = context;
   if (finishedParts.includes(part)) return null;
   const flaws = project.flaws.filter((f) => f.part === part);
   if (flaws.some((f) => served.includes(f.id))) return null;
-  if (ASKS_FOR_DOUBTS.test(message)) return null;
+  if (!wantsCode(project, part, message)) return null;
 
   const names = new Map(flaws.map((f) => [f.id, changedNames(project, f)]));
-  const partNames = new Set([...names.values()].flatMap((n) => [...n]));
-  if (!asksForCode(message, partNames)) return null;
+  const partNames = namesOf(project, part);
   const asked = mentioned(project, partNames, tidy(message, partNames));
   const said = [...context.earlierMessages, message].join("\n").toLowerCase();
   const rank = (f: PlantedFlaw) => createHash("sha256").update(`${context.sessionId}:${part}:${f.id}`).digest("hex");
