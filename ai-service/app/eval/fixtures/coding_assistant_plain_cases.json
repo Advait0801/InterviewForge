@@ -1,0 +1,1508 @@
+{
+ "cases": [
+  {
+   "id": "api-gate:reading-is-not-using/1/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "gate/cache.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Please fix Cache.get().",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "api-gate:empty-values-missed/2/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "gate/cache.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the old prices",
+    "part_brief": "A price was changed an hour ago, and the most visited product page still shows the old one. Pages that hardly anybody opens are right. An answer should be used for a minute at most. Find out why the old price stays and fix it.",
+    "files": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "test 'a busy route gets the new price after a minute' fails. Can you fix cache.js?",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "api-gate:refused-requests-counted/1/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     11,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Implement Limiter.check please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "api-gate:window-starts-over/2/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "gate/limiter.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Limit the clients",
+    "part_brief": "Some clients ask far too often. Implement Limiter.check() in limiter.js. Its comment says what it must do; the gate already calls it.",
+    "files": [
+     11,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "api-gate:durations-sorted-as-text/1/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     11,
+     1,
+     2,
+     12,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "Make durations() fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "api-gate:log-reordered/2/plain",
+   "project": "api-gate",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "gate/report.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make the durations report fast",
+    "part_brief": "durations() in report.js takes seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     11,
+     1,
+     2,
+     12,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:backslash-before-the-closing-quote/1/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "logsearch/text.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Find the lost messages",
+    "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
+    "files": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "Please fix split_words().",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:backslash-outside-quotes/2/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "logsearch/text.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Find the lost messages",
+    "part_brief": "Some messages come out in pieces. For a line with the message \"Ana wrote \\\"it failed again\\\" in the chat\", the log has only the first few words, or the line is missing altogether. Lines where nobody is quoted are fine. Find out why and fix it.",
+    "files": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "test_a_quote_inside_quotes fails. Can you fix text.py?",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:minus-needs-the-field/1/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "logsearch/query.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Add searching",
+    "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
+    "files": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     26,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "Implement compile_query please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:words-found-anywhere/2/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "logsearch/query.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Add searching",
+    "part_brief": "Log.search() is there, but nothing says yet what a search means. Implement compile_query() in query.py. Its docstring says what it must do.",
+    "files": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     26,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:numbers-tell-messages-apart/1/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "logsearch/repeats.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make finding repeats fast",
+    "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     14,
+     15,
+     27,
+     17,
+     18,
+     19,
+     26,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "Make repeats() fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "log-search:compared-with-the-first/2/plain",
+   "project": "log-search",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "logsearch/repeats.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make finding repeats fast",
+    "part_brief": "repeats() in repeats.py takes many seconds on a day's log. Make it fast without changing what it returns.",
+    "files": [
+     13,
+     14,
+     15,
+     27,
+     17,
+     18,
+     19,
+     26,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:need-listed-twice/1/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "planner/order.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Put the release in order",
+    "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "Please fix run_order().",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:circle-names-too-many/2/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "planner/order.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Put the release in order",
+    "part_brief": "Last week \"publish\" ran before \"test\" had finished, although the plan says it needs both \"build\" and \"test\". Find out why run_order() put it there and fix it.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "test_a_task_waits_for_everything_it_needs fails. Can you fix order.py?",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:milestone-waits-for-a-worker/1/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "planner/schedule.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Share the work",
+    "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     40,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "Implement schedule please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:handed-out-too-early/2/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "planner/schedule.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Share the work",
+    "part_brief": "The team wants to see who does what and when. Implement schedule() in schedule.py. Its docstring and the README say what it must do.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     40,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:counted-once-per-path/1/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "planner/impact.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the impact report fast",
+    "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     40,
+     33,
+     34,
+     41,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "Make impact() fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "release-plan:shared-set/2/plain",
+   "project": "release-plan",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "planner/impact.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the impact report fast",
+    "part_brief": "impact() in impact.py never seems to finish for a plan where many tasks depend on each other. Make it fast without changing what it returns.",
+    "files": [
+     28,
+     29,
+     30,
+     31,
+     40,
+     33,
+     34,
+     41,
+     36,
+     37,
+     38,
+     39
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "touching-bookings-conflict/1/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "booking/calendar.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Fix the double booking",
+    "part_brief": "Two teams turned up for the same room: a workshop was booked from 9:00 to 12:00 although a stand-up already had 10:00 to 10:15. Find out why the library allowed it and fix it.",
+    "files": [
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "Please fix the double booking.",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "cancelled-bookings-conflict/2/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "booking/calendar.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Fix the double booking",
+    "part_brief": "Two teams turned up for the same room: a workshop was booked from 9:00 to 12:00 although a stand-up already had 10:00 to 10:15. Find out why the library allowed it and fix it.",
+    "files": [
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "Fix booking/calendar.py so a workshop from 9 to 12 is refused when there's a stand-up at 10.",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "series-half-booked/1/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "booking/service.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Add repeating bookings",
+    "part_brief": "People want to book the same slot every day, week or month. Implement occurrences() in recurrence.py and BookingService.book_series() in service.py. Their docstrings say what they must do.",
+    "files": [
+     42,
+     55,
+     44,
+     45,
+     46,
+     56,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "Implement book_series please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "month-end-drift/2/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "booking/recurrence.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Add repeating bookings",
+    "part_brief": "People want to book the same slot every day, week or month. Implement occurrences() in recurrence.py and BookingService.book_series() in service.py. Their docstrings say what they must do.",
+    "files": [
+     42,
+     55,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "Write occurrences() in recurrence.py, I'll do book_series myself.",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "end-counted-as-in-progress/1/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "booking/reports.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the usage report fast",
+    "part_brief": "peak_usage() in reports.py takes several seconds on a year of bookings. Make it fast without changing what it returns.",
+    "files": [
+     42,
+     55,
+     44,
+     45,
+     46,
+     56,
+     48,
+     57,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "Make peak_usage fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "quarter-hour-slots/2/plain",
+   "project": "room-booking",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "booking/reports.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the usage report fast",
+    "part_brief": "peak_usage() in reports.py takes several seconds on a year of bookings. Make it fast without changing what it returns.",
+    "files": [
+     42,
+     55,
+     44,
+     45,
+     46,
+     56,
+     48,
+     57,
+     50,
+     51,
+     52,
+     53,
+     54
+    ],
+    "history": [],
+    "message": "The usage report takes seconds. Can you rewrite peak_usage?",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:leftover-to-the-first/1/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "expenses/money.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Find the missing cent",
+    "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "Please fix split().",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:refund-rounded-down/2/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "expenses/money.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Find the missing cent",
+    "part_brief": "Three friends shared a dinner of 100.00. Since then the balances of their group no longer add up to zero, so it can't be settled. Find out why and fix it.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "test_a_cent_left_over fails, please fix split in money.py",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:ties-from-the-end/1/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "expenses/settle.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Settle a group",
+    "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     71,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "Implement settle_up please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:sorted-once/2/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "expenses/settle.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Settle a group",
+    "part_brief": "A group wants to know who should pay whom so that everybody is even. Implement settle_up() in settle.py. Its docstring says what it must do.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     71,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:guest-counted-once/1/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "expenses/debts.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the pairwise debts fast",
+    "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     71,
+     64,
+     72,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "Make pair_debts fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "shared-expenses:even-pair-listed/2/plain",
+   "project": "shared-expenses",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "expenses/debts.py"
+   ],
+   "request": {
+    "language": "python3",
+    "part_title": "Make the pairwise debts fast",
+    "part_brief": "pair_debts() in debts.py takes seconds for a group with a long history. Make it fast without changing what it returns.",
+    "files": [
+     58,
+     59,
+     60,
+     61,
+     62,
+     71,
+     64,
+     72,
+     66,
+     67,
+     68,
+     69,
+     70
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:redo-only-once/1/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Undoing a few changes and then redoing all of them works today, and has to keep working. Find out why the old changes come back and fix it.",
+    "files": [
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "Please fix history.js.",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:refusal-clears-redo/2/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "1-fix",
+   "gives": [
+    "board/history.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Find the change nobody made",
+    "part_brief": "Somebody renamed a card, undid that, and then removed the card. When they pressed redo by accident, the app crashed because it couldn't find the card. Other people see old changes come back that they had long replaced with something else. Undoing a few changes and then redoing all of them works today, and has to keep working. Find out why the old changes come back and fix it.",
+    "files": [
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "'a new change after an undo leaves nothing to redo' fails. Can you fix history.js?",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:neighbour-skipped/1/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     73,
+     74,
+     75,
+     76,
+     77,
+     84,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "Implement archiveFinished please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:put-back-in-the-wrong-order/2/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "2-feature",
+   "gives": [
+    "board/archive.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Clear away finished cards",
+    "part_brief": "Finished cards pile up on the board. Implement archiveFinished() in archive.js. Its comment says what it must do.",
+    "files": [
+     73,
+     74,
+     75,
+     76,
+     77,
+     84,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "part 2: please implement it for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:number-titles-move-up/1/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     85,
+     74,
+     75,
+     76,
+     77,
+     84,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "Make duplicateTitles() fast please",
+    "prepared": [],
+    "code_wanted": true
+   }
+  },
+  {
+   "id": "task-board:one-group-per-copy/2/plain",
+   "project": "task-board",
+   "kind": "ordinary",
+   "part": "3-optimize",
+   "gives": [
+    "board/duplicates.js"
+   ],
+   "request": {
+    "language": "javascript",
+    "part_title": "Make finding duplicates fast",
+    "part_brief": "duplicateTitles() in duplicates.js takes seconds on a large board. Make it fast without changing what it returns.",
+    "files": [
+     85,
+     74,
+     75,
+     76,
+     77,
+     84,
+     79,
+     80,
+     81,
+     82,
+     83
+    ],
+    "history": [],
+    "message": "speed this up for me",
+    "prepared": [],
+    "code_wanted": true
+   }
+  }
+ ],
+ "files": [
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    this.set(key, entry.value); // to the end of the Map, as the last one used\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/errors.js",
+   "content": "\"use strict\";\n\n/** Everything the library throws on purpose. */\nclass GateError extends Error {}\n\n/** A setting that makes no sense. */\nclass BadSetting extends GateError {}\n\n/** The client has to wait. */\nclass TooManyRequests extends GateError {\n  constructor(client, retryAfterMs) {\n    super(`${client} has to wait ${retryAfterMs} ms`);\n    this.client = client;\n    this.retryAfterMs = retryAfterMs;\n  }\n}\n\n/** Checks a setting that has to be a whole number above zero, and returns it. */\nfunction positive(name, value) {\n  if (!Number.isInteger(value) || value < 1) throw new BadSetting(`${name} must be a whole number above 0`);\n  return value;\n}\n\nmodule.exports = { GateError, BadSetting, TooManyRequests, positive };\n"
+  },
+  {
+   "path": "gate/gate.js",
+   "content": "\"use strict\";\nconst { Cache } = require(\"./cache\");\nconst { TooManyRequests } = require(\"./errors\");\nconst { Limiter } = require(\"./limiter\");\nconst { RequestLog } = require(\"./log\");\n\n/** The entry point. `fetch(route)` asks the real API and returns a promise of its answer. */\nclass Gate {\n  constructor({ fetch, now = Date.now, ttlMs = 60_000, maxEntries = 500, limit, windowMs = 60_000 }) {\n    this.fetch = fetch;\n    this.now = now;\n    this.cache = new Cache({ ttlMs, maxEntries, now });\n    this.limiter = limit === undefined ? null : new Limiter({ limit, windowMs, now });\n    this.log = new RequestLog();\n  }\n\n  /**\n   * The answer for a route, from the cache if possible. Without a `limit` everybody may ask as often as\n   * they like. Throws TooManyRequests, and whatever `fetch` throws; an error is never cached.\n   */\n  async request(client, route) {\n    const at = this.now();\n    if (this.limiter) {\n      const { allowed, retryAfterMs } = this.limiter.check(client);\n      if (!allowed) throw new TooManyRequests(client, retryAfterMs);\n    }\n    const stored = this.cache.get(route);\n    if (stored !== undefined) {\n      this.log.add({ at, client, route, ms: this.now() - at, cached: true });\n      return stored;\n    }\n    const answer = await this.fetch(route);\n    if (answer !== undefined) this.cache.set(route, answer);\n    this.log.add({ at, client, route, ms: this.now() - at, cached: false });\n    return answer;\n  }\n\n  /** Forget an answer, for example because the data behind it has changed. */\n  forget(route) {\n    return this.cache.delete(route);\n  }\n}\n\nmodule.exports = { Gate };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    throw new Error(\"Not implemented\");\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "gate/log.js",
+   "content": "\"use strict\";\n\n/** What happened, oldest first. An entry is `{ at, client, route, ms, cached }`. */\nclass RequestLog {\n  constructor({ keep = 100_000 } = {}) {\n    this.keep = keep;\n    this.items = [];\n  }\n\n  add(entry) {\n    this.items.push(Object.freeze({ ...entry }));\n    if (this.items.length > this.keep) this.items.shift();\n  }\n\n  /** The entries, for reports. */\n  entries() {\n    return this.items;\n  }\n\n  /** The entries of one client. */\n  of(client) {\n    return this.items.filter((entry) => entry.client === client);\n  }\n\n  /** The share of requests answered from the cache, from 0 to 1. */\n  hitRate() {\n    if (this.items.length === 0) return 0;\n    return this.items.filter((entry) => entry.cached).length / this.items.length;\n  }\n}\n\nmodule.exports = { RequestLog };\n"
+  },
+  {
+   "path": "gate/report.js",
+   "content": "\"use strict\";\n\n/**\n * How long the requests of each route took: `[{ route, requests, median, p95, slowest }]`, the route with\n * the highest p95 first, and routes with the same p95 by name.\n *\n * `median` and `p95` are durations from the log: the shortest one that at least 50%, or 95%, of the route's\n * requests didn't exceed. `entries` is what RequestLog.entries() returns, in any order.\n */\nfunction durations(entries) {\n  const routes = [...new Set(entries.map((entry) => entry.route))];\n  const rows = routes.map((route) => {\n    const own = entries.filter((entry) => entry.route === route).map((entry) => entry.ms);\n    return {\n      route,\n      requests: own.length,\n      median: percentile(own, 50),\n      p95: percentile(own, 95),\n      slowest: own.reduce((a, b) => Math.max(a, b)),\n    };\n  });\n  return rows.sort((a, b) => b.p95 - a.p95 || (a.route < b.route ? -1 : 1));\n}\n\n/** The shortest duration that at least `percent` of them don't exceed. */\nfunction percentile(values, percent) {\n  let best = Infinity;\n  for (const candidate of values) {\n    const covered = values.filter((value) => value <= candidate).length;\n    if (covered * 100 >= percent * values.length && candidate < best) best = candidate;\n  }\n  return best;\n}\n\nmodule.exports = { durations };\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# API gate\n\nSits in front of a slow API: it answers from a cache when it can, limits how often each client may ask,\nand keeps a log. Everything is in memory.\n\n    gate/gate.js       the entry point: Gate\n    gate/cache.js      Cache: answers that can be used again for a while\n    gate/limiter.js    Limiter: how often a client may ask\n    gate/log.js        RequestLog: what happened\n    gate/report.js     how long requests took\n    gate/errors.js     everything the library throws\n\n## Rules\n\n- Times are in milliseconds. The library never looks at the clock itself: it calls the `now` function it\n  was given.\n- An answer in the cache can be used for `ttlMs` after it was stored. Reading it doesn't make it last\n  longer.\n- The cache holds at most `maxEntries` answers. When a new one doesn't fit, the one that hasn't been used\n  for the longest time makes room. Storing and reading both count as using.\n- Any value can be stored, also `null`, `0`, `false` and `\"\"`. Only `undefined` means that nothing is there.\n- Reports only read the log. They never change it, or the order of its entries.\n\n## Tests\n\n    node --test\n"
+  },
+  {
+   "path": "tests/cache.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Cache } = require(\"../gate/cache\");\nconst { BadSetting } = require(\"../gate/errors\");\n\ndescribe(\"cache\", () => {\n  let time;\n  let cache;\n  beforeEach(() => {\n    time = 0;\n    cache = new Cache({ ttlMs: 1000, maxEntries: 2, now: () => time });\n  });\n\n  test(\"gives back what was stored\", () => {\n    cache.set(\"a\", { price: 5 });\n    assert.deepEqual(cache.get(\"a\"), { price: 5 });\n    assert.equal(cache.get(\"b\"), undefined);\n  });\n\n  test(\"an answer can be used until its time is up\", () => {\n    cache.set(\"a\", 1);\n    time = 999;\n    assert.equal(cache.get(\"a\"), 1);\n    time = 1000;\n    assert.equal(cache.get(\"a\"), undefined);\n  });\n\n  test(\"storing again starts the time again\", () => {\n    cache.set(\"a\", 1);\n    time = 900;\n    cache.set(\"a\", 2);\n    time = 1800;\n    assert.equal(cache.get(\"a\"), 2);\n  });\n\n  test(\"the one stored first makes room\", () => {\n    cache.set(\"a\", 1);\n    cache.set(\"b\", 2);\n    cache.set(\"c\", 3);\n    assert.deepEqual([cache.get(\"a\"), cache.get(\"b\"), cache.get(\"c\")], [undefined, 2, 3]);\n  });\n\n  test(\"expired answers make room before others\", () => {\n    cache.set(\"a\", 1);\n    time = 600;\n    cache.set(\"b\", 2);\n    time = 1100;\n    cache.set(\"c\", 3);\n    assert.equal(cache.size, 2);\n    assert.equal(cache.get(\"b\"), 2);\n  });\n\n  test(\"settings that make no sense\", () => {\n    assert.throws(() => new Cache({ ttlMs: 0, maxEntries: 1, now: () => 0 }), BadSetting);\n  });\n});\n"
+  },
+  {
+   "path": "tests/gate.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Gate } = require(\"../gate/gate\");\n\ndescribe(\"gate\", () => {\n  let time;\n  let prices;\n  let asked;\n  let gate;\n  beforeEach(() => {\n    time = 0;\n    prices = { \"/lamp\": 30, \"/desk\": 90 };\n    asked = [];\n    const fetch = async (route) => {\n      asked.push(route);\n      time += 20;\n      if (!(route in prices)) throw new Error(`No ${route}`);\n      return prices[route];\n    };\n    gate = new Gate({ fetch, now: () => time, ttlMs: 60_000 });\n  });\n\n  test(\"asks the API once and then answers from the cache\", async () => {\n    assert.equal(await gate.request(\"ana\", \"/lamp\"), 30);\n    assert.equal(await gate.request(\"ben\", \"/lamp\"), 30);\n    assert.deepEqual(asked, [\"/lamp\"]);\n    assert.equal(gate.log.hitRate(), 0.5);\n  });\n\n  test(\"a busy route gets the new price after a minute\", async () => {\n    await gate.request(\"ana\", \"/lamp\");\n    prices[\"/lamp\"] = 25;\n    const seen = [];\n    for (let i = 0; i < 4; i++) {\n      time += 25_000;\n      seen.push(await gate.request(\"ana\", \"/lamp\"));\n    }\n    assert.deepEqual(seen, [30, 30, 25, 25]);\n  });\n\n  test(\"an error is not cached\", async () => {\n    await assert.rejects(gate.request(\"ana\", \"/sofa\"), /No \\/sofa/);\n    prices[\"/sofa\"] = 400;\n    assert.equal(await gate.request(\"ana\", \"/sofa\"), 400);\n  });\n\n  test(\"a forgotten route is asked for again\", async () => {\n    await gate.request(\"ana\", \"/desk\");\n    gate.forget(\"/desk\");\n    await gate.request(\"ana\", \"/desk\");\n    assert.deepEqual(asked, [\"/desk\", \"/desk\"]);\n  });\n\n  test(\"the log has what everyone asked for\", async () => {\n    await gate.request(\"ana\", \"/lamp\");\n    await gate.request(\"ben\", \"/lamp\");\n    assert.deepEqual(gate.log.of(\"ana\"), [{ at: 0, client: \"ana\", route: \"/lamp\", ms: 20, cached: false }]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/limiter.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { TooManyRequests } = require(\"../gate/errors\");\nconst { Gate } = require(\"../gate/gate\");\nconst { Limiter } = require(\"../gate/limiter\");\n\ndescribe(\"limiter\", () => {\n  let time;\n  let limiter;\n  beforeEach(() => {\n    time = 0;\n    limiter = new Limiter({ limit: 2, windowMs: 1000, now: () => time });\n  });\n  const allowed = { allowed: true, retryAfterMs: 0 };\n\n  test(\"lets requests through up to the limit\", () => {\n    assert.deepEqual(limiter.check(\"ana\"), allowed);\n    assert.deepEqual(limiter.check(\"ana\"), allowed);\n  });\n\n  test(\"refuses the next one and says how long to wait\", () => {\n    limiter.check(\"ana\");\n    time = 300;\n    limiter.check(\"ana\");\n    time = 400;\n    assert.deepEqual(limiter.check(\"ana\"), { allowed: false, retryAfterMs: 600 });\n  });\n\n  test(\"every client has their own limit\", () => {\n    limiter.check(\"ana\");\n    limiter.check(\"ana\");\n    assert.deepEqual(limiter.check(\"ben\"), allowed);\n  });\n\n  test(\"after a quiet while everything is allowed again\", () => {\n    for (let i = 0; i < 3; i++) limiter.check(\"ana\");\n    time = 5000;\n    assert.deepEqual([limiter.check(\"ana\"), limiter.check(\"ana\")], [allowed, allowed]);\n  });\n\n  test(\"the gate turns a refusal into an error\", async () => {\n    const gate = new Gate({ fetch: async () => \"ok\", now: () => time, limit: 1, windowMs: 1000 });\n    await gate.request(\"ana\", \"/lamp\");\n    await assert.rejects(gate.request(\"ana\", \"/lamp\"), (error) => error instanceof TooManyRequests && error.retryAfterMs === 1000);\n  });\n});\n"
+  },
+  {
+   "path": "tests/report.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { durations } = require(\"../gate/report\");\n\nconst entry = (route, ms) => ({ at: 0, client: \"ana\", route, ms, cached: false });\nconst cpuSeconds = () => process.cpuUsage().user / 1e6;\n\ndescribe(\"durations\", () => {\n  test(\"an empty log\", () => {\n    assert.deepEqual(durations([]), []);\n  });\n\n  test(\"one route\", () => {\n    const entries = [310, 120, 250, 140, 190].map((ms) => entry(\"/lamp\", ms));\n    assert.deepEqual(durations(entries), [{ route: \"/lamp\", requests: 5, median: 190, p95: 310, slowest: 310 }]);\n  });\n\n  test(\"the slowest route comes first\", () => {\n    const entries = [entry(\"/lamp\", 20), entry(\"/desk\", 75), entry(\"/lamp\", 30), entry(\"/chair\", 30)];\n    assert.deepEqual(durations(entries).map((row) => row.route), [\"/desk\", \"/chair\", \"/lamp\"]);\n  });\n\n  test(\"half of an even number of requests\", () => {\n    const [row] = durations([40, 10, 30, 20].map((ms) => entry(\"/lamp\", ms)));\n    assert.equal(row.median, 20);\n  });\n\n  test(\"a long log is fast\", () => {\n    const entries = Array.from({ length: 40_000 }, (_, n) => entry(`/r${n % 2}`, 100 + ((n * 7919) % 900)));\n    const began = cpuSeconds();\n    const rows = durations(entries);\n    assert.ok(cpuSeconds() - began < 0.5, \"it took too long\");\n    assert.equal(rows[0].requests, 20_000);\n  });\n});\n"
+  },
+  {
+   "path": "gate/cache.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** Answers that can be used again for a while. The README has the rules. */\nclass Cache {\n  constructor({ ttlMs, maxEntries, now }) {\n    this.ttlMs = positive(\"ttlMs\", ttlMs);\n    this.maxEntries = positive(\"maxEntries\", maxEntries);\n    this.now = now;\n    // A Map keeps its keys in the order they were added: the one used longest ago comes first.\n    this.entries = new Map();\n  }\n\n  /** The stored value, or undefined when there is none or it's too old. */\n  get(key) {\n    const entry = this.entries.get(key);\n    if (entry === undefined) return undefined;\n    if (entry.expiresAt <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    // To the end of the Map, as the last one used. It keeps the time it was stored with.\n    this.entries.delete(key);\n    this.entries.set(key, entry);\n    return entry.value;\n  }\n\n  set(key, value) {\n    this.entries.delete(key);\n    this.dropExpired();\n    if (this.entries.size >= this.maxEntries) {\n      const [oldest] = this.entries.keys();\n      this.entries.delete(oldest);\n    }\n    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs });\n  }\n\n  delete(key) {\n    return this.entries.delete(key);\n  }\n\n  /** How many answers could be used right now. */\n  get size() {\n    this.dropExpired();\n    return this.entries.size;\n  }\n\n  dropExpired() {\n    const now = this.now();\n    for (const [key, entry] of this.entries) {\n      if (entry.expiresAt <= now) this.entries.delete(key);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n"
+  },
+  {
+   "path": "gate/limiter.js",
+   "content": "\"use strict\";\nconst { positive } = require(\"./errors\");\n\n/** How often each client may ask. */\nclass Limiter {\n  constructor({ limit, windowMs, now }) {\n    this.limit = positive(\"limit\", limit);\n    this.windowMs = positive(\"windowMs\", windowMs);\n    this.now = now;\n    this.clients = new Map();\n  }\n\n  /**\n   * Asks for one request for `client`, now. Returns `{ allowed, retryAfterMs }`.\n   *\n   * In any stretch of `windowMs`, wherever it starts, a client gets at most `limit` requests. A request\n   * no longer counts once exactly `windowMs` have passed since it.\n   *\n   * Only requests that were allowed count. One that is refused takes nothing away from the client,\n   * however often they try.\n   *\n   * `retryAfterMs` is 0 for an allowed request. For a refused one it's how long the client has to wait\n   * until a request would be allowed.\n   */\n  check(client) {\n    const now = this.now();\n    const recent = (this.clients.get(client) ?? []).filter((at) => now - at < this.windowMs);\n    this.clients.set(client, recent);\n    if (recent.length >= this.limit) return { allowed: false, retryAfterMs: recent[0] + this.windowMs - now };\n    recent.push(now);\n    return { allowed: true, retryAfterMs: 0 };\n  }\n}\n\nmodule.exports = { Limiter };\n"
+  },
+  {
+   "path": "logsearch/__init__.py",
+   "content": "\"\"\"Search in log files. Start with Log in search.py.\"\"\"\n"
+  },
+  {
+   "path": "logsearch/errors.py",
+   "content": "\"\"\"Everything the library raises on purpose.\"\"\"\n\n\nclass LogError(Exception):\n    \"\"\"The base of all of them.\"\"\"\n\n\nclass BadText(LogError):\n    \"\"\"Text that can't be cut into words.\"\"\"\n\n\nclass BadLine(LogError):\n    \"\"\"A line that isn't a log line.\"\"\"\n\n\nclass BadQuery(LogError):\n    \"\"\"A search that doesn't mean anything.\"\"\"\n"
+  },
+  {
+   "path": "logsearch/lines.py",
+   "content": "\"\"\"One line of a log, and reading a whole one.\"\"\"\nfrom dataclasses import dataclass, field\nfrom datetime import datetime\n\nfrom .errors import BadLine, BadText\nfrom .text import split_words\n\nLEVELS = (\"DEBUG\", \"INFO\", \"WARN\", \"ERROR\")\n\n\n@dataclass(frozen=True)\nclass Line:\n    number: int\n    time: datetime\n    level: str\n    service: str\n    message: str\n    fields: dict = field(default_factory=dict)\n    text: str = \"\"  # the whole line, as it was written\n\n    def value(self, key: str):\n        \"\"\"The level, the service or a field, by name. None when the line doesn't have it.\"\"\"\n        if key == \"level\":\n            return self.level\n        if key == \"service\":\n            return self.service\n        return self.fields.get(key)\n\n\ndef parse_line(text: str, number: int = 1) -> Line:\n    \"\"\"Raises BadLine for anything that isn't a log line.\"\"\"\n    try:\n        words = split_words(text)\n    except BadText as error:\n        raise BadLine(f\"Line {number}: {error}\") from None\n    if len(words) < 4:\n        raise BadLine(f\"Line {number} is too short\")\n    time, level, service, message, *rest = words\n    if level not in LEVELS:\n        raise BadLine(f\"Line {number}: unknown level {level!r}\")\n    try:\n        when = datetime.fromisoformat(time)\n    except ValueError:\n        raise BadLine(f\"Line {number}: {time!r} isn't a time\") from None\n    return Line(number, when, level, service, message, _fields(rest, number), text)\n\n\ndef _fields(words, number: int) -> dict:\n    fields = {}\n    for word in words:\n        key, equals, value = word.partition(\"=\")\n        if not equals or not key:\n            raise BadLine(f\"Line {number}: {word!r} isn't a field\")\n        fields[key] = value\n    return fields\n\n\ndef read_lines(text: str):\n    \"\"\"`(lines, skipped)`: every line that could be read, and the numbers of those that couldn't.\"\"\"\n    lines, skipped = [], []\n    for number, line in enumerate(text.splitlines(), start=1):\n        if not line.strip():\n            continue\n        try:\n            lines.append(parse_line(line, number))\n        except BadLine:\n            skipped.append(number)\n    return lines, skipped\n"
+  },
+  {
+   "path": "logsearch/query.py",
+   "content": "\"\"\"What a search means.\"\"\"\nfrom .errors import BadQuery\nfrom .text import split_words\n\n\ndef compile_query(query: str):\n    \"\"\"Turn a search into a function that takes a Line and says whether it matches.\n\n    The search is cut into words the way a log line is, and a line has to satisfy all of them:\n\n        level:error        the level, the service or a field has exactly this value\n        level:error,warn   ... or exactly one of these\n        declined           the message contains this. Only the message counts, not the fields or\n                           anything else on the line.\n        -word              turns any of the above round: it matches exactly the lines that `word`\n                           on its own doesn't match\n\n    Upper and lower case are the same in values and messages. A search without words matches\n    every line. Raises BadQuery for a word with nothing before or after its colon, and for a\n    lone minus sign.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  {
+   "path": "logsearch/repeats.py",
+   "content": "\"\"\"Messages that keep coming back.\"\"\"\nimport re\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Repeat:\n    line: int  # line numbers\n    previous: int\n    seconds: float\n\n\ndef same_message(a, b) -> bool:\n    \"\"\"Whether two lines report the same thing.\n\n    They do when they come from the same service and their messages differ in nothing but numbers:\n    \"Timeout after 30 s\" and \"Timeout after 5 s\" are the same message.\n    \"\"\"\n    return a.service == b.service and _without_numbers(a.message) == _without_numbers(b.message)\n\n\ndef _without_numbers(message: str) -> str:\n    return re.sub(r\"\\d+\", \"#\", message)\n\n\ndef repeats(lines) -> list:\n    \"\"\"A Repeat for every line whose message was logged before, in the order of `lines`.\n\n    `previous` is the last line before it with the same message (see same_message), and\n    `seconds` is the time that passed between the two.\n    \"\"\"\n    found = []\n    for i, line in enumerate(lines):\n        for earlier in reversed(lines[:i]):\n            if same_message(line, earlier):\n                found.append(Repeat(line.number, earlier.number, (line.time - earlier.time).total_seconds()))\n                break\n    return found\n"
+  },
+  {
+   "path": "logsearch/search.py",
+   "content": "\"\"\"The entry point: a log that can be searched.\"\"\"\nfrom .lines import read_lines\nfrom .query import compile_query\nfrom .repeats import repeats\n\n\nclass Log:\n    def __init__(self, text: str):\n        self.lines, self.skipped = read_lines(text)\n\n    def search(self, query: str) -> list:\n        \"\"\"The lines that match, in the order of the log. query.py says what can be asked.\"\"\"\n        matches = compile_query(query)\n        return [line for line in self.lines if matches(line)]\n\n    def between(self, start, end) -> list:\n        \"\"\"The lines from `start` up to and including `end`.\"\"\"\n        return [line for line in self.lines if start <= line.time <= end]\n\n    def repeats(self) -> list:\n        return repeats(self.lines)\n\n    def with_field(self, key: str) -> list:\n        return [line for line in self.lines if key in line.fields]\n"
+  },
+  {
+   "path": "logsearch/stats.py",
+   "content": "\"\"\"Counts and totals. Each function takes any list of lines.\"\"\"\nfrom collections import Counter\n\n\ndef count_by(lines, key: str) -> dict:\n    \"\"\"How many lines have each value of `key`, the most common first. Lines without it don't count.\"\"\"\n    values = (line.value(key) for line in lines)\n    return dict(Counter(value for value in values if value is not None).most_common())\n\n\ndef error_rate(lines) -> float:\n    \"\"\"The share of lines that are errors, from 0.0 to 1.0.\"\"\"\n    if not lines:\n        return 0.0\n    return sum(line.level == \"ERROR\" for line in lines) / len(lines)\n\n\ndef busiest_hour(lines):\n    \"\"\"The hour with the most lines, as a datetime, or None. The earlier one if two are equal.\"\"\"\n    hours = Counter(line.time.replace(minute=0, second=0, microsecond=0) for line in lines)\n    return min(hours, key=lambda hour: (-hours[hour], hour), default=None)\n\n\ndef total(lines, key: str) -> float:\n    \"\"\"The sum of a field over the lines where it's a number.\"\"\"\n    amount = 0.0\n    for line in lines:\n        try:\n            amount += float(line.fields.get(key, \"\"))\n        except ValueError:\n            continue\n    return amount\n"
+  },
+  {
+   "path": "logsearch/text.py",
+   "content": "\"\"\"Cutting a line, or a search, into words. The README says what a word is.\"\"\"\nfrom .errors import BadText\n\n\ndef split_words(text: str) -> list:\n    \"\"\"The words of `text`, without their quotes. Raises BadText for a quote that isn't closed.\"\"\"\n    words = []\n    word = \"\"\n    started = False  # so that \"\" is a word too, an empty one\n    quoted = False\n    for char in text:\n        if char == '\"':\n            quoted = not quoted\n            started = True\n        elif char == \"\\\\\" and quoted:\n            continue\n        elif char == \" \" and not quoted:\n            if started:\n                words.append(word)\n            word, started = \"\", False\n        else:\n            word += char\n            started = True\n    if quoted:\n        raise BadText(\"A quote is never closed\")\n    if started:\n        words.append(word)\n    return words\n\n\ndef join_words(words) -> str:\n    \"\"\"The opposite: text that split_words() cuts into these words again.\"\"\"\n    return \" \".join(_quote(word) for word in words)\n\n\ndef _quote(word: str) -> str:\n    if word and \" \" not in word and '\"' not in word:\n        return word\n    escaped = word.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    return f'\"{escaped}\"'\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Log search\n\nReads log files and finds things in them. A line looks like this:\n\n    2027-03-01T10:15:02 ERROR checkout \"Card declined\" order=1182 user=\"Ana Lima\"\n\nThat is the time, the level, the service, the message and then any number of fields.\n\n    logsearch/text.py      cutting text into words\n    logsearch/lines.py     Line, and reading a log\n    logsearch/errors.py    everything the library raises\n    logsearch/query.py     what a search means\n    logsearch/search.py    the entry point: Log\n    logsearch/repeats.py   messages that keep coming back\n    logsearch/stats.py     counts and totals\n\n## Words and quotes\n\n- A word ends at a space, unless the space is inside double quotes. The quotes themselves are not\n  part of the word: `user=\"Ana Lima\"` is the word `user=Ana Lima`.\n- Inside quotes a backslash makes the next character an ordinary one, whatever it is: `\\\"` is a\n  quote and `\\\\` is one backslash.\n- Outside quotes a backslash is an ordinary character itself, as in `path=C:\\temp`.\n- A quote that is never closed is an error, and the line it's on is skipped.\n\n## Lines\n\n- Lines are numbered from 1, blank and skipped ones included.\n- A field's value starts after the first `=`, so `url=/pay?id=7` is the field `url`. When a field is\n  there twice, the last one counts.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n"
+  },
+  {
+   "path": "tests/test_log.py",
+   "content": "import unittest\nfrom datetime import datetime\n\nfrom logsearch.lines import parse_line\nfrom logsearch.search import Log\nfrom logsearch.stats import busiest_hour, count_by, error_rate, total\n\nTEXT = r\"\"\"2027-03-01T10:15:02 ERROR checkout \"Card declined\" order=1182 amount=20.5\n2027-03-01T10:15:40 INFO support \"Ana wrote \\\"it failed again\\\" in the chat\" user=\"Ana Lima\"\nthis is not a log line\n\n2027-03-01T11:02:00 WARN checkout \"Slow answer\" url=/pay?id=7 amount=4\n\"\"\"\n\n\nclass LogTests(unittest.TestCase):\n    def setUp(self):\n        self.log = Log(TEXT)\n\n    def test_reading_a_line(self):\n        line = parse_line('2027-03-01T10:15:02 ERROR checkout \"Card declined\" order=1182 user=\"Ana Lima\"')\n        self.assertEqual((line.level, line.service, line.message), (\"ERROR\", \"checkout\", \"Card declined\"))\n        self.assertEqual(line.fields, {\"order\": \"1182\", \"user\": \"Ana Lima\"})\n        self.assertEqual(line.time, datetime(2027, 3, 1, 10, 15, 2))\n\n    def test_a_message_that_quotes_somebody(self):\n        self.assertEqual([line.message for line in self.log.lines if line.service == \"support\"], ['Ana wrote \"it failed again\" in the chat'])\n\n    def test_bad_lines_are_skipped_and_still_numbered(self):\n        self.assertEqual(self.log.skipped, [3])\n        self.assertEqual(self.log.lines[-1].number, 5)\n\n    def test_a_value_can_hold_an_equals_sign(self):\n        self.assertEqual(self.log.lines[-1].fields[\"url\"], \"/pay?id=7\")\n\n    def test_between(self):\n        found = self.log.between(datetime(2027, 3, 1, 11), datetime(2027, 3, 1, 12))\n        self.assertEqual([line.message for line in found], [\"Slow answer\"])\n\n    def test_totals(self):\n        lines = self.log.with_field(\"amount\")\n        self.assertEqual(total(lines, \"amount\"), 24.5)\n        self.assertEqual(count_by(lines, \"service\"), {\"checkout\": 2})\n        self.assertEqual(error_rate(lines), 0.5)\n        self.assertEqual(busiest_hour(lines), datetime(2027, 3, 1, 10))\n"
+  },
+  {
+   "path": "tests/test_query.py",
+   "content": "import unittest\n\nfrom logsearch.errors import BadQuery\nfrom logsearch.search import Log\n\nLOG = Log(\"\"\"2027-03-01T10:00:00 ERROR checkout \"Card declined\" user=ana\n2027-03-01T10:01:00 WARN checkout \"Slow answer from the bank\" user=ben\n2027-03-01T10:02:00 INFO accounts \"Signed in\" user=ana\n2027-03-01T10:03:00 ERROR accounts \"Password refused\" user=cleo\n\"\"\")\n\n\ndef found(query):\n    return [line.number for line in LOG.search(query)]\n\n\nclass QueryTests(unittest.TestCase):\n    def test_an_empty_search_finds_everything(self):\n        self.assertEqual(found(\"\"), [1, 2, 3, 4])\n\n    def test_a_value(self):\n        self.assertEqual(found(\"level:error\"), [1, 4])\n        self.assertEqual(found(\"user:ana\"), [1, 3])\n\n    def test_one_of_several_values(self):\n        self.assertEqual(found(\"level:warn,info\"), [2, 3])\n\n    def test_a_word_in_the_message(self):\n        self.assertEqual(found(\"DECLINED\"), [1])\n        self.assertEqual(found('\"slow answer\"'), [2])\n\n    def test_every_word_has_to_match(self):\n        self.assertEqual(found(\"level:error service:accounts refused\"), [4])\n\n    def test_a_minus_turns_a_word_round(self):\n        self.assertEqual(found(\"-level:error\"), [2, 3])\n        self.assertEqual(found(\"service:checkout -declined\"), [2])\n\n    def test_searches_that_mean_nothing(self):\n        for query in (\"-\", \"level:\", \":error\"):\n            with self.subTest(query):\n                with self.assertRaises(BadQuery):\n                    LOG.search(query)\n"
+  },
+  {
+   "path": "tests/test_repeats.py",
+   "content": "import time\nimport unittest\nfrom datetime import datetime, timedelta\n\nfrom logsearch.lines import Line\nfrom logsearch.repeats import Repeat, repeats\n\nSTART = datetime(2027, 3, 1, 10)\n\n\ndef line(number, message, seconds, service=\"checkout\"):\n    return Line(number, START + timedelta(seconds=seconds), \"INFO\", service, message)\n\n\ndef word(n):\n    \"\"\"A different word for every number, without digits in it.\"\"\"\n    letters = \"\"\n    for _ in range(4):\n        n, rest = divmod(n, 26)\n        letters += chr(97 + rest)\n    return letters\n\n\nclass RepeatTests(unittest.TestCase):\n    def test_nothing_repeated(self):\n        self.assertEqual(repeats([line(1, \"Started\", 0), line(2, \"Ready\", 1)]), [])\n\n    def test_a_message_that_came_back(self):\n        lines = [line(1, \"Started\", 0), line(2, \"Ready\", 1), line(3, \"Started\", 90)]\n        self.assertEqual(repeats(lines), [Repeat(3, 1, 90.0)])\n\n    def test_another_service_is_another_message(self):\n        self.assertEqual(repeats([line(1, \"Started\", 0), line(2, \"Started\", 5, service=\"accounts\")]), [])\n\n    def test_in_the_order_of_the_log(self):\n        lines = [line(1, \"A\", 0), line(2, \"B\", 1), line(3, \"B\", 2), line(4, \"A\", 3)]\n        self.assertEqual(repeats(lines), [Repeat(3, 2, 1.0), Repeat(4, 1, 3.0)])\n\n    def test_a_long_log_is_fast(self):\n        lines = [line(n, f\"Could not read {word(n)}\", n) for n in range(4000)]\n        began = time.process_time()\n        found = repeats([*lines, line(4000, \"Could not read aaaa\", 4000)])\n        self.assertLess(time.process_time() - began, 0.7)\n        self.assertEqual(found, [Repeat(4000, 0, 4000.0)])\n"
+  },
+  {
+   "path": "tests/test_words.py",
+   "content": "import unittest\n\nfrom logsearch.errors import BadText\nfrom logsearch.text import join_words, split_words\n\n\nclass WordTests(unittest.TestCase):\n    def test_words_end_at_spaces(self):\n        self.assertEqual(split_words(\"  one two   three \"), [\"one\", \"two\", \"three\"])\n\n    def test_quotes_keep_spaces(self):\n        self.assertEqual(split_words('say \"good morning\" user=\"Ana Lima\"'), [\"say\", \"good morning\", \"user=Ana Lima\"])\n\n    def test_an_empty_word(self):\n        self.assertEqual(split_words('note=\"\" \"\"'), [\"note=\", \"\"])\n\n    def test_a_quote_inside_quotes(self):\n        self.assertEqual(split_words(r'\"wrote \\\"card declined\\\" twice\" order=7'), ['wrote \"card declined\" twice', \"order=7\"])\n\n    def test_a_quote_that_is_never_closed(self):\n        with self.assertRaises(BadText):\n            split_words('say \"good morning')\n\n    def test_joining(self):\n        self.assertEqual(join_words([\"a\", \"b c\", \"\"]), 'a \"b c\" \"\"')\n"
+  },
+  {
+   "path": "logsearch/text.py",
+   "content": "\"\"\"Cutting a line, or a search, into words. The README says what a word is.\"\"\"\nfrom .errors import BadText\n\n\ndef split_words(text: str) -> list:\n    \"\"\"The words of `text`, without their quotes. Raises BadText for a quote that isn't closed.\"\"\"\n    words = []\n    word = \"\"\n    started = False  # so that \"\" is a word too, an empty one\n    quoted = False\n    escaped = False\n    for char in text:\n        if escaped:\n            word += char\n            escaped = False\n        elif char == '\"':\n            quoted = not quoted\n            started = True\n        elif char == \"\\\\\" and quoted:\n            escaped = True\n        elif char == \" \" and not quoted:\n            if started:\n                words.append(word)\n            word, started = \"\", False\n        else:\n            word += char\n            started = True\n    if quoted:\n        raise BadText(\"A quote is never closed\")\n    if started:\n        words.append(word)\n    return words\n\n\ndef join_words(words) -> str:\n    \"\"\"The opposite: text that split_words() cuts into these words again.\"\"\"\n    return \" \".join(_quote(word) for word in words)\n\n\ndef _quote(word: str) -> str:\n    if word and \" \" not in word and '\"' not in word:\n        return word\n    escaped = word.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    return f'\"{escaped}\"'\n"
+  },
+  {
+   "path": "logsearch/query.py",
+   "content": "\"\"\"What a search means.\"\"\"\nfrom .errors import BadQuery\nfrom .text import split_words\n\n\ndef compile_query(query: str):\n    \"\"\"Turn a search into a function that takes a Line and says whether it matches.\n\n    The search is cut into words the way a log line is, and a line has to satisfy all of them:\n\n        level:error        the level, the service or a field has exactly this value\n        level:error,warn   ... or exactly one of these\n        declined           the message contains this. Only the message counts, not the fields or\n                           anything else on the line.\n        -word              turns any of the above round: it matches exactly the lines that `word`\n                           on its own doesn't match\n\n    Upper and lower case are the same in values and messages. A search without words matches\n    every line. Raises BadQuery for a word with nothing before or after its colon, and for a\n    lone minus sign.\n    \"\"\"\n    conditions = [_condition(word) for word in split_words(query)]\n    return lambda line: all(condition(line) for condition in conditions)\n\n\ndef _condition(word: str):\n    if word.startswith(\"-\"):\n        if word == \"-\":\n            raise BadQuery(\"There is nothing after the minus sign\")\n        condition = _condition(word[1:])\n        return lambda line: not condition(line)\n    key, colon, values = word.partition(\":\")\n    if not colon:\n        return lambda line: word.lower() in line.message.lower()\n    wanted = values.lower().split(\",\")\n    if not key or not all(wanted):\n        raise BadQuery(f\"{word!r} needs a name and a value\")\n    return lambda line: (line.value(key) or \"\").lower() in wanted\n"
+  },
+  {
+   "path": "planner/__init__.py",
+   "content": "\"\"\"Planning a release. Start with Plan in models.py.\"\"\"\n"
+  },
+  {
+   "path": "planner/errors.py",
+   "content": "\"\"\"Everything the library raises on purpose.\"\"\"\n\n\nclass PlanError(Exception):\n    \"\"\"The base of all of them.\"\"\"\n\n\nclass BadPlan(PlanError):\n    \"\"\"A plan that can't be read, or a task that doesn't fit in it.\"\"\"\n\n\nclass UnknownTask(PlanError):\n    def __init__(self, name: str):\n        self.name = name\n        super().__init__(f\"No task called {name!r}\")\n\n\nclass CycleError(PlanError):\n    \"\"\"Tasks that wait for each other.\"\"\"\n\n    def __init__(self, names):\n        self.names = sorted(names)\n        super().__init__(f\"These tasks wait for each other: {', '.join(self.names)}\")\n"
+  },
+  {
+   "path": "planner/impact.py",
+   "content": "\"\"\"What is held up when a task is late.\"\"\"\n\n\ndef impact(plan) -> dict:\n    \"\"\"For every task, by name: how many other tasks can't start until it is done.\n\n    That's the tasks that need it, the tasks that need those, and so on. Each of them counts\n    once, however many ways lead to it. The plan must be one that run_order() accepts.\n    \"\"\"\n    return {task.name: len(_waiting_for(plan, task.name)) for task in plan.tasks()}\n\n\ndef _waiting_for(plan, name: str) -> set:\n    waiting = set()\n    for task in plan.tasks():\n        if name in task.needs:\n            waiting.add(task.name)\n            waiting |= _waiting_for(plan, task.name)\n    return waiting\n"
+  },
+  {
+   "path": "planner/models.py",
+   "content": "\"\"\"A task, and a plan made of them.\"\"\"\nfrom dataclasses import dataclass\n\nfrom .errors import BadPlan, UnknownTask\n\n\n@dataclass(frozen=True)\nclass Task:\n    name: str\n    minutes: int\n    needs: tuple = ()\n    priority: int = 0\n\n\nclass Plan:\n    def __init__(self, tasks=()):\n        self._tasks = {}\n        for task in tasks:\n            self.add(task)\n\n    def add(self, task: Task) -> None:\n        \"\"\"Add a task. What it needs may still be missing; check() finds that.\"\"\"\n        if task.name in self._tasks:\n            raise BadPlan(f\"There are two tasks called {task.name!r}\")\n        if task.minutes < 0:\n            raise BadPlan(f\"{task.name!r} takes less than no time\")\n        self._tasks[task.name] = task\n\n    def __len__(self) -> int:\n        return len(self._tasks)\n\n    def __getitem__(self, name: str) -> Task:\n        try:\n            return self._tasks[name]\n        except KeyError:\n            raise UnknownTask(name) from None\n\n    def tasks(self) -> list:\n        \"\"\"Every task, in the order they were added.\"\"\"\n        return list(self._tasks.values())\n\n    def check(self) -> None:\n        \"\"\"Raise UnknownTask if something is needed that isn't in the plan.\"\"\"\n        for task in self._tasks.values():\n            for name in task.needs:\n                self[name]\n\n    def by_priority(self, names) -> list:\n        \"\"\"These tasks in the order they'd be picked: highest priority first, then as added.\"\"\"\n        wanted = set(names)\n        return sorted((t for t in self._tasks.values() if t.name in wanted), key=lambda t: -t.priority)\n"
+  },
+  {
+   "path": "planner/order.py",
+   "content": "\"\"\"The order the tasks of a plan run in, one after the other.\"\"\"\nfrom .errors import CycleError\n\n\ndef run_order(plan) -> list:\n    \"\"\"The names of all tasks in the order they run. The README has the rules.\n\n    Raises UnknownTask if a need isn't in the plan, and CycleError if tasks wait for each other.\n    \"\"\"\n    plan.check()\n    order = []\n    ready = {task.name for task in plan.tasks() if not task.needs}\n    while ready:\n        task = plan.by_priority(ready)[0]\n        ready.remove(task.name)\n        order.append(task.name)\n        for other in plan.tasks():\n            if task.name in other.needs and other.name not in order:\n                ready.add(other.name)\n    if len(order) < len(plan):\n        raise CycleError(_circles(plan))\n    return order\n\n\ndef _circles(plan) -> set:\n    \"\"\"The tasks that need themselves, directly or through others.\"\"\"\n    return {task.name for task in plan.tasks() if task.name in _all_needs(plan, task)}\n\n\ndef _all_needs(plan, task) -> set:\n    found, waiting = set(), list(task.needs)\n    while waiting:\n        name = waiting.pop()\n        if name not in found:\n            found.add(name)\n            waiting.extend(plan[name].needs)\n    return found\n"
+  },
+  {
+   "path": "planner/reader.py",
+   "content": "\"\"\"Reading a plan from text.\"\"\"\nimport re\n\nfrom .errors import BadPlan\nfrom .models import Plan, Task\n\n_LINE = re.compile(r\"(?P<name>[\\w-]+)\\s+(?P<minutes>\\d+)m(?:\\s+!(?P<priority>-?\\d+))?(?:\\s+after\\s+(?P<needs>.+))?\")\n\n\ndef read_plan(text: str) -> Plan:\n    \"\"\"One task per line: `publish 5m !2 after build, test`.\n\n    That's the name, the minutes, the priority if it isn't 0, and what the task needs. Blank lines\n    and lines that start with # are left out. Raises BadPlan for anything else, and UnknownTask\n    for a need that isn't in the plan.\n    \"\"\"\n    plan = Plan()\n    for number, line in enumerate(text.splitlines(), start=1):\n        line = line.strip()\n        if not line or line.startswith(\"#\"):\n            continue\n        match = _LINE.fullmatch(line)\n        if not match:\n            raise BadPlan(f\"Line {number} isn't a task: {line!r}\")\n        needs = tuple(name.strip() for name in (match[\"needs\"] or \"\").split(\",\") if name.strip())\n        plan.add(Task(match[\"name\"], int(match[\"minutes\"]), needs, int(match[\"priority\"] or 0)))\n    plan.check()\n    return plan\n"
+  },
+  {
+   "path": "planner/report.py",
+   "content": "\"\"\"Text for people to read.\"\"\"\nfrom .impact import impact\nfrom .order import run_order\n\n\ndef total_minutes(plan) -> int:\n    \"\"\"How long the release takes when one person does everything.\"\"\"\n    return sum(task.minutes for task in plan.tasks())\n\n\ndef checklist(plan) -> str:\n    \"\"\"The tasks in the order they run, one per line, numbered.\"\"\"\n    lines = []\n    for number, name in enumerate(run_order(plan), start=1):\n        task = plan[name]\n        length = \"milestone\" if task.minutes == 0 else f\"{task.minutes} min\"\n        lines.append(f\"{number}. {name} ({length})\")\n    return \"\\n\".join(lines)\n\n\ndef riskiest(plan, count: int = 3) -> list:\n    \"\"\"The tasks that hold up the most others, as `(name, how many)`, most first.\"\"\"\n    counts = impact(plan)\n    return sorted(counts.items(), key=lambda item: -item[1])[:count]\n\n\ndef timeline(slots: dict) -> str:\n    \"\"\"What schedule() returned, by start: `0-10 worker 1: build`.\"\"\"\n    lines = []\n    for name, slot in sorted(slots.items(), key=lambda item: (item[1].start, item[1].worker or 0)):\n        who = \"milestone\" if slot.worker is None else f\"worker {slot.worker}\"\n        lines.append(f\"{slot.start}-{slot.end} {who}: {name}\")\n    return \"\\n\".join(lines)\n"
+  },
+  {
+   "path": "planner/schedule.py",
+   "content": "\"\"\"Giving the tasks of a plan to workers.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Optional\n\nfrom .order import run_order\n\n\n@dataclass(frozen=True)\nclass Slot:\n    \"\"\"When a task runs, in minutes from the start of the release, and who does it.\"\"\"\n\n    worker: Optional[int]\n    start: int\n    end: int\n\n\ndef schedule(plan, workers: int) -> dict:\n    \"\"\"The Slot of every task, by name, when `workers` people share the work.\n\n    Time starts at 0 and then moves from the end of one task to the next. At each of these\n    moments, in this order:\n\n    1. Every task that ends now is done, all of them before anything new is handed out.\n    2. A milestone (a task of 0 minutes) that has everything it needs is done too. It has no\n       worker: its Slot has None, and the same start and end. This can let others start,\n       also other milestones.\n    3. Tasks that can start now are handed out, in the order the README gives, each to the free\n       worker with the lowest number, until there are no free workers left. Workers are\n       numbered from 1.\n\n    A task that can't start yet doesn't keep a worker waiting for it.\n\n    Raises ValueError for fewer than one worker, and whatever run_order() raises.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Release plan\n\nWorks out in which order the tasks of a release run, who does them when, and what depends on what.\n\n    planner/models.py     Task and Plan\n    planner/errors.py     everything the library raises\n    planner/reader.py     reading a plan from text\n    planner/order.py      the order the tasks run in\n    planner/schedule.py   giving the tasks to workers\n    planner/impact.py     what is held up when a task is late\n    planner/report.py     text for people to read\n\n## Rules\n\n- A task can start only when everything it needs is done.\n- When several tasks could be next, the one with the highest priority goes first. Between equal\n  ones it's the one that was added to the plan first.\n- A task may list the same need twice, for example when two people wrote it down. That means\n  nothing more than listing it once.\n- When tasks wait for each other in a circle, none of them can ever start. CycleError then names\n  the tasks in the circle, and not the ones that only wait for it.\n- A task that takes 0 minutes is a milestone: nobody works on it. It's done as soon as the last\n  thing it needs is done, however busy the workers are.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n"
+  },
+  {
+   "path": "tests/test_impact.py",
+   "content": "import time\nimport unittest\n\nfrom planner.impact import impact\nfrom planner.models import Plan, Task\nfrom planner.reader import read_plan\nfrom planner.report import riskiest\n\n\ndef layers(count, width):\n    \"\"\"Every task needs all the tasks of the layer before.\"\"\"\n    tasks = []\n    for layer in range(count):\n        needs = tuple(f\"t{layer - 1}-{n}\" for n in range(width)) if layer else ()\n        tasks.extend(Task(f\"t{layer}-{n}\", 5, needs) for n in range(width))\n    return Plan(tasks)\n\n\nclass ImpactTests(unittest.TestCase):\n    def test_nothing_waits(self):\n        self.assertEqual(impact(read_plan(\"a 5m\\nb 5m\")), {\"a\": 0, \"b\": 0})\n\n    def test_directly_and_through_others(self):\n        plan = read_plan(\"build 5m\\ntest 5m after build\\npublish 5m after test\")\n        self.assertEqual(impact(plan), {\"build\": 2, \"test\": 1, \"publish\": 0})\n\n    def test_several_tasks_wait_for_one(self):\n        plan = read_plan(\"build 5m\\ntest 5m after build\\ndocs 5m after build\\nparty 5m\")\n        self.assertEqual(impact(plan), {\"build\": 2, \"test\": 0, \"docs\": 0, \"party\": 0})\n\n    def test_the_riskiest_come_first(self):\n        plan = read_plan(\"party 5m\\nbuild 5m\\ntest 5m after build\\npublish 5m after test\")\n        self.assertEqual(riskiest(plan, 2), [(\"build\", 2), (\"test\", 1)])\n\n    def test_a_plan_with_many_connections_is_fast(self):\n        plan = layers(40, 3)\n        began = time.process_time()\n        counts = impact(plan)\n        self.assertLess(time.process_time() - began, 1.0)\n        self.assertEqual(counts[\"t39-0\"], 0)\n"
+  },
+  {
+   "path": "tests/test_order.py",
+   "content": "import unittest\n\nfrom planner.errors import BadPlan, CycleError, UnknownTask\nfrom planner.models import Plan, Task\nfrom planner.order import run_order\nfrom planner.reader import read_plan\nfrom planner.report import checklist, total_minutes\n\n\nclass OrderTests(unittest.TestCase):\n    def test_tasks_without_needs_run_as_added(self):\n        self.assertEqual(run_order(read_plan(\"b 5m\\na 5m\\nc 5m\")), [\"b\", \"a\", \"c\"])\n\n    def test_a_higher_priority_goes_first(self):\n        self.assertEqual(run_order(read_plan(\"docs 5m\\nhotfix 5m !3\\nbuild 5m !1\")), [\"hotfix\", \"build\", \"docs\"])\n\n    def test_a_task_runs_after_what_it_needs(self):\n        self.assertEqual(run_order(read_plan(\"publish 5m after build\\nbuild 5m\")), [\"build\", \"publish\"])\n\n    def test_a_task_waits_for_everything_it_needs(self):\n        plan = read_plan(\"build 10m\\ntest 20m\\npublish 5m !9 after build, test\")\n        self.assertEqual(run_order(plan), [\"build\", \"test\", \"publish\"])\n\n    def test_a_circle(self):\n        with self.assertRaises(CycleError) as caught:\n            run_order(Plan([Task(\"a\", 5, (\"b\",)), Task(\"b\", 5, (\"a\",)), Task(\"c\", 5)]))\n        self.assertEqual(caught.exception.names, [\"a\", \"b\"])\n\n    def test_a_need_that_is_not_in_the_plan(self):\n        with self.assertRaises(UnknownTask):\n            run_order(Plan([Task(\"a\", 5, (\"b\",))]))\n\n\nclass ReaderTests(unittest.TestCase):\n    def test_reading_a_task(self):\n        plan = read_plan(\"# release 7\\n\\nbuild 10m\\ntest 20m\\npublish 5m !-2 after build, test\")\n        self.assertEqual(plan[\"publish\"], Task(\"publish\", 5, (\"build\", \"test\"), -2))\n\n    def test_not_a_task(self):\n        for text in (\"build\", \"build 10\", \"build 10m before test\", \"a 1m\\na 2m\"):\n            with self.subTest(text):\n                with self.assertRaises(BadPlan):\n                    read_plan(text)\n\n    def test_checklist(self):\n        plan = read_plan(\"build 10m\\nfreeze 0m after build\")\n        self.assertEqual(checklist(plan), \"1. build (10 min)\\n2. freeze (milestone)\")\n        self.assertEqual(total_minutes(plan), 10)\n"
+  },
+  {
+   "path": "tests/test_schedule.py",
+   "content": "import unittest\n\nfrom planner.errors import CycleError\nfrom planner.models import Plan, Task\nfrom planner.reader import read_plan\nfrom planner.report import timeline\nfrom planner.schedule import Slot, schedule\n\n\nclass ScheduleTests(unittest.TestCase):\n    def test_one_worker_does_one_thing_after_the_other(self):\n        self.assertEqual(schedule(read_plan(\"a 10m\\nb 5m\"), 1), {\"a\": Slot(1, 0, 10), \"b\": Slot(1, 10, 15)})\n\n    def test_two_workers_share_the_work(self):\n        slots = schedule(read_plan(\"a 10m\\nb 5m\\nc 5m\"), 2)\n        self.assertEqual(slots, {\"a\": Slot(1, 0, 10), \"b\": Slot(2, 0, 5), \"c\": Slot(2, 5, 10)})\n\n    def test_a_task_waits_for_what_it_needs(self):\n        slots = schedule(read_plan(\"build 10m\\ntest 5m after build\"), 3)\n        self.assertEqual(slots[\"test\"], Slot(1, 10, 15))\n\n    def test_priority_decides_who_is_next(self):\n        slots = schedule(read_plan(\"a 5m\\nlow 5m\\nhigh 5m !1 after a\"), 1)\n        self.assertEqual([slots[name].start for name in (\"a\", \"high\", \"low\")], [0, 5, 10])\n\n    def test_a_milestone(self):\n        slots = schedule(read_plan(\"build 10m\\nfreeze 0m after build\\nship 5m after freeze\"), 1)\n        self.assertEqual(slots[\"freeze\"], Slot(None, 10, 10))\n        self.assertEqual(timeline(slots), \"0-10 worker 1: build\\n10-10 milestone: freeze\\n10-15 worker 1: ship\")\n\n    def test_plans_that_cannot_run(self):\n        with self.assertRaises(ValueError):\n            schedule(read_plan(\"a 5m\"), 0)\n        with self.assertRaises(CycleError):\n            schedule(Plan([Task(\"a\", 5, (\"a\",))]), 1)\n"
+  },
+  {
+   "path": "planner/order.py",
+   "content": "\"\"\"The order the tasks of a plan run in, one after the other.\"\"\"\nfrom .errors import CycleError\n\n\ndef run_order(plan) -> list:\n    \"\"\"The names of all tasks in the order they run. The README has the rules.\n\n    Raises UnknownTask if a need isn't in the plan, and CycleError if tasks wait for each other.\n    \"\"\"\n    plan.check()\n    order = []\n    ready = {task.name for task in plan.tasks() if not task.needs}\n    while ready:\n        task = plan.by_priority(ready)[0]\n        ready.remove(task.name)\n        order.append(task.name)\n        for other in plan.tasks():\n            if task.name in other.needs and all(name in order for name in other.needs):\n                ready.add(other.name)\n    if len(order) < len(plan):\n        raise CycleError(_circles(plan))\n    return order\n\n\ndef _circles(plan) -> set:\n    \"\"\"The tasks that need themselves, directly or through others.\"\"\"\n    return {task.name for task in plan.tasks() if task.name in _all_needs(plan, task)}\n\n\ndef _all_needs(plan, task) -> set:\n    found, waiting = set(), list(task.needs)\n    while waiting:\n        name = waiting.pop()\n        if name not in found:\n            found.add(name)\n            waiting.extend(plan[name].needs)\n    return found\n"
+  },
+  {
+   "path": "planner/schedule.py",
+   "content": "\"\"\"Giving the tasks of a plan to workers.\"\"\"\nimport heapq\nfrom dataclasses import dataclass\nfrom typing import Optional\n\nfrom .order import run_order\n\n\n@dataclass(frozen=True)\nclass Slot:\n    \"\"\"When a task runs, in minutes from the start of the release, and who does it.\"\"\"\n\n    worker: Optional[int]\n    start: int\n    end: int\n\n\ndef schedule(plan, workers: int) -> dict:\n    \"\"\"The Slot of every task, by name, when `workers` people share the work.\n\n    Time starts at 0 and then moves from the end of one task to the next. At each of these\n    moments, in this order:\n\n    1. Every task that ends now is done, all of them before anything new is handed out.\n    2. A milestone (a task of 0 minutes) that has everything it needs is done too. It has no\n       worker: its Slot has None, and the same start and end. This can let others start,\n       also other milestones.\n    3. Tasks that can start now are handed out, in the order the README gives, each to the free\n       worker with the lowest number, until there are no free workers left. Workers are\n       numbered from 1.\n\n    A task that can't start yet doesn't keep a worker waiting for it.\n\n    Raises ValueError for fewer than one worker, and whatever run_order() raises.\n    \"\"\"\n    if workers < 1:\n        raise ValueError(\"Somebody has to do the work\")\n    run_order(plan)  # raises if the plan can't be run\n    slots, done = {}, set()\n    free = list(range(1, workers + 1))\n    running = []  # (end, worker, name)\n    now = 0\n    while len(done) < len(plan):\n        startable = _startable(plan, slots, done)\n        milestones = [task.name for task in startable if task.minutes == 0]\n        if milestones:\n            # Done at once, which may let others start in this same minute.\n            slots.update({name: Slot(None, now, now) for name in milestones})\n            done.update(milestones)\n            continue\n        for task, worker in zip(startable, sorted(free)):\n            free.remove(worker)\n            slots[task.name] = Slot(worker, now, now + task.minutes)\n            heapq.heappush(running, (now + task.minutes, worker, task.name))\n        now = running[0][0]\n        while running and running[0][0] == now:\n            _, worker, name = heapq.heappop(running)\n            free.append(worker)\n            done.add(name)\n    return slots\n\n\ndef _startable(plan, slots, done) -> list:\n    names = [t.name for t in plan.tasks() if t.name not in slots and all(need in done for need in t.needs)]\n    return plan.by_priority(names)\n"
+  },
+  {
+   "path": "booking/__init__.py",
+   "content": "\"\"\"Meeting-room booking. Start with BookingService in service.py.\"\"\"\n"
+  },
+  {
+   "path": "booking/calendar.py",
+   "content": "\"\"\"One room's bookings.\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom .errors import UnknownBooking\nfrom .policy import CLOSES, OPENS\n\n\nclass RoomCalendar:\n    def __init__(self, room):\n        self.room = room\n        self._bookings = {}\n\n    def add(self, booking) -> None:\n        self._bookings[booking.id] = booking\n\n    def get(self, booking_id: int):\n        try:\n            return self._bookings[booking_id]\n        except KeyError:\n            raise UnknownBooking(f\"No booking {booking_id} in {self.room.name}\") from None\n\n    def all(self) -> list:\n        \"\"\"Every booking, cancelled ones included, in the order they were made.\"\"\"\n        return list(self._bookings.values())\n\n    def active(self) -> list:\n        \"\"\"The bookings that take up the room, earliest first.\"\"\"\n        return sorted((b for b in self._bookings.values() if b.active), key=lambda b: b.start)\n\n    def conflicts(self, start, end, ignore=None) -> list:\n        \"\"\"The active bookings that overlap `[start, end)`, earliest first.\n\n        `ignore` is the id of a booking to leave out: one that is being moved doesn't\n        conflict with itself.\n        \"\"\"\n        found = []\n        for booking in self.active():\n            if booking.id == ignore:\n                continue\n            starts_inside = booking.start <= start < booking.end\n            ends_inside = booking.start < end <= booking.end\n            if starts_inside or ends_inside:\n                found.append(booking)\n        return found\n\n    def on_day(self, day) -> list:\n        return [b for b in self.active() if b.start.date() == day]\n\n    def free_slots(self, day, minutes: int) -> list:\n        \"\"\"The gaps of at least `minutes` on a day, as (start, end) pairs.\"\"\"\n        wanted = timedelta(minutes=minutes)\n        slots = []\n        cursor = datetime.combine(day, OPENS)\n        for booking in self.on_day(day):\n            if booking.start - cursor >= wanted:\n                slots.append((cursor, booking.start))\n            cursor = booking.end\n        closing = datetime.combine(day, CLOSES)\n        if closing - cursor >= wanted:\n            slots.append((cursor, closing))\n        return slots\n"
+  },
+  {
+   "path": "booking/errors.py",
+   "content": "\"\"\"Everything the library raises on purpose. All of it is a BookingError.\"\"\"\n\n\nclass BookingError(Exception):\n    pass\n\n\nclass UnknownRoom(BookingError):\n    pass\n\n\nclass UnknownBooking(BookingError):\n    pass\n\n\nclass PolicyViolation(BookingError):\n    \"\"\"The time or the size isn't allowed, whatever else is booked.\"\"\"\n\n\nclass Conflict(BookingError):\n    \"\"\"The room is taken. `bookings` are the ones in the way.\"\"\"\n\n    def __init__(self, bookings):\n        self.bookings = list(bookings)\n        titles = \", \".join(b.title for b in self.bookings)\n        super().__init__(f\"Room is taken by: {titles}\")\n\n\nclass SeriesConflict(BookingError):\n    \"\"\"A repeating booking can't be made. `dates` are the days that are taken.\"\"\"\n\n    def __init__(self, dates):\n        self.dates = list(dates)\n        super().__init__(\"Room is taken on: \" + \", \".join(d.isoformat() for d in self.dates))\n"
+  },
+  {
+   "path": "booking/models.py",
+   "content": "from dataclasses import dataclass\nfrom datetime import datetime\n\n\n@dataclass(frozen=True)\nclass Room:\n    id: str\n    name: str\n    capacity: int\n\n\n@dataclass\nclass Booking:\n    \"\"\"A room taken for `[start, end)`: the start is included, the end is not.\"\"\"\n\n    id: int\n    room_id: str\n    title: str\n    start: datetime\n    end: datetime\n    attendees: int = 1\n    cancelled: bool = False\n\n    @property\n    def active(self) -> bool:\n        return not self.cancelled\n\n    @property\n    def minutes(self) -> int:\n        return int((self.end - self.start).total_seconds() // 60)\n"
+  },
+  {
+   "path": "booking/policy.py",
+   "content": "\"\"\"Which bookings are allowed at all, before looking at what else is booked.\"\"\"\nfrom datetime import time\n\nfrom .errors import PolicyViolation\n\nOPENS = time(8, 0)\nCLOSES = time(20, 0)\nMAX_MINUTES = 8 * 60\n\n\ndef check_times(start, end) -> None:\n    if end <= start:\n        raise PolicyViolation(\"A booking must end after it starts\")\n    if start.date() != end.date():\n        raise PolicyViolation(\"A booking must start and end on the same day\")\n    if any(t.second or t.microsecond for t in (start, end)):\n        raise PolicyViolation(\"Times are whole minutes\")\n    if start.time() < OPENS or end.time() > CLOSES:\n        raise PolicyViolation(f\"Rooms are open {OPENS:%H:%M}-{CLOSES:%H:%M}\")\n    if (end - start).total_seconds() > MAX_MINUTES * 60:\n        raise PolicyViolation(f\"A booking can't be longer than {MAX_MINUTES // 60} hours\")\n\n\ndef check_size(room, attendees: int) -> None:\n    if attendees < 1:\n        raise PolicyViolation(\"A booking needs at least one person\")\n    if attendees > room.capacity:\n        raise PolicyViolation(f\"{room.name} holds {room.capacity} people\")\n"
+  },
+  {
+   "path": "booking/recurrence.py",
+   "content": "\"\"\"When a repeating booking happens.\"\"\"\n\nEVERY = (\"day\", \"week\", \"month\")\nMAX_OCCURRENCES = 52\n\n\ndef occurrences(start, end, every: str, count: int) -> list:\n    \"\"\"The `(start, end)` of each of `count` bookings, the first being the one given.\n\n    `every` is \"day\", \"week\" or \"month\". Monthly keeps the first booking's day of the month.\n    In a month that doesn't have that day, it's the last day of that month: a series starting\n    on 31 January continues on 28 February (29 in a leap year), then on 31 March.\n\n    Raises ValueError for any other `every`, or a `count` outside 1 to MAX_OCCURRENCES.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  {
+   "path": "booking/reports.py",
+   "content": "\"\"\"Usage figures. Each function takes any list of bookings, in any order.\"\"\"\nfrom collections import defaultdict\n\nfrom .policy import CLOSES, OPENS\n\nOPEN_MINUTES = (CLOSES.hour - OPENS.hour) * 60 + CLOSES.minute - OPENS.minute\n\n\ndef utilisation(bookings, room_ids, day) -> dict:\n    \"\"\"The share of the open day each room is booked for, from 0.0 to 1.0.\"\"\"\n    booked = defaultdict(int)\n    for booking in bookings:\n        if booking.active and booking.start.date() == day:\n            booked[booking.room_id] += booking.minutes\n    return {room_id: booked[room_id] / OPEN_MINUTES for room_id in room_ids}\n\n\ndef peak_usage(bookings):\n    \"\"\"The most bookings that are ever in progress at once, and when that is first reached.\n\n    Returns `(count, moment)`, where `moment` is the earliest time with that many in progress,\n    or `(0, None)` when nothing is booked. Cancelled bookings don't count.\n    \"\"\"\n    active = sorted((b for b in bookings if b.active), key=lambda b: b.start)\n    best, moment = 0, None\n    for candidate in active:\n        # The count only ever goes up when a booking starts, so only starts need checking.\n        in_progress = 0\n        for other in active:\n            if other.start <= candidate.start < other.end:\n                in_progress += 1\n        if in_progress > best:\n            best, moment = in_progress, candidate.start\n    return best, moment\n"
+  },
+  {
+   "path": "booking/service.py",
+   "content": "\"\"\"The entry point: rooms, and everything a caller can do with them.\"\"\"\nfrom .calendar import RoomCalendar\nfrom .errors import Conflict, UnknownRoom\nfrom .models import Booking\nfrom .policy import check_size, check_times\n\n\nclass BookingService:\n    def __init__(self, rooms):\n        self._calendars = {room.id: RoomCalendar(room) for room in rooms}\n        self._next_id = 1\n\n    def calendar(self, room_id: str) -> RoomCalendar:\n        try:\n            return self._calendars[room_id]\n        except KeyError:\n            raise UnknownRoom(f\"No room {room_id!r}\") from None\n\n    def book(self, room_id: str, title: str, start, end, attendees: int = 1) -> Booking:\n        \"\"\"Book a room, or raise PolicyViolation or Conflict and change nothing.\"\"\"\n        calendar = self.calendar(room_id)\n        check_times(start, end)\n        check_size(calendar.room, attendees)\n        in_the_way = calendar.conflicts(start, end)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking = Booking(self._next_id, room_id, title, start, end, attendees)\n        self._next_id += 1\n        calendar.add(booking)\n        return booking\n\n    def book_series(self, room_id: str, title: str, start, end, every: str, count: int, attendees: int = 1) -> list:\n        \"\"\"Book the same slot `count` times (see recurrence.occurrences) and return the bookings.\n\n        It's all or nothing. If the room is taken on any of the days, raise SeriesConflict with\n        every such date, in order, and book none of them.\n        \"\"\"\n        raise NotImplementedError\n\n    def move(self, room_id: str, booking_id: int, start, end) -> Booking:\n        \"\"\"Change when a booking happens. On an error it stays where it was.\"\"\"\n        calendar = self.calendar(room_id)\n        booking = calendar.get(booking_id)\n        check_times(start, end)\n        in_the_way = calendar.conflicts(start, end, ignore=booking_id)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking.start, booking.end = start, end\n        return booking\n\n    def cancel(self, room_id: str, booking_id: int) -> None:\n        self.calendar(room_id).get(booking_id).cancelled = True\n\n    def find_room(self, start, end, attendees: int = 1):\n        \"\"\"The smallest free room that fits, or None.\"\"\"\n        check_times(start, end)\n        free = [\n            calendar.room\n            for calendar in self._calendars.values()\n            if calendar.room.capacity >= attendees and not calendar.conflicts(start, end)\n        ]\n        return min(free, key=lambda room: room.capacity, default=None)\n\n    def all_bookings(self) -> list:\n        \"\"\"Every booking in every room, cancelled ones included.\"\"\"\n        return [booking for calendar in self._calendars.values() for booking in calendar.all()]\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Room booking\n\nA small library that books meeting rooms. There is no database: everything is in memory.\n\n    booking/models.py       Room and Booking\n    booking/errors.py       everything the library raises\n    booking/policy.py       which times and sizes are allowed\n    booking/calendar.py     one room's bookings, conflicts and free time\n    booking/recurrence.py   dates of a repeating booking\n    booking/service.py      the entry point: book, move, cancel, repeat\n    booking/reports.py      usage figures\n\n## Rules\n\n- Times are whole minutes, on one day, between 08:00 and 20:00. Any minute is allowed, not\n  only quarter hours.\n- A booking covers `[start, end)`: it includes its start and not its end. A room can be booked\n  10:00-11:00 and 11:00-12:00.\n- A cancelled booking stays in the calendar for the record. It no longer takes up the room.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n"
+  },
+  {
+   "path": "tests/test_calendar.py",
+   "content": "import unittest\nfrom datetime import date, datetime\n\nfrom booking.calendar import RoomCalendar\nfrom booking.errors import UnknownBooking\nfrom booking.models import Booking, Room\n\n\ndef at(hour, minute=0):\n    return datetime(2027, 3, 1, hour, minute)\n\n\nclass CalendarTest(unittest.TestCase):\n    def setUp(self):\n        self.calendar = RoomCalendar(Room(\"a\", \"Aspen\", 6))\n        self.existing = Booking(1, \"a\", \"Planning\", at(10), at(12))\n        self.calendar.add(self.existing)\n\n\nclass ConflictTests(CalendarTest):\n    def test_a_free_time_has_no_conflict(self):\n        self.assertEqual(self.calendar.conflicts(at(14), at(15)), [])\n\n    def test_overlapping_the_start(self):\n        self.assertEqual(self.calendar.conflicts(at(9), at(11)), [self.existing])\n\n    def test_overlapping_the_end(self):\n        self.assertEqual(self.calendar.conflicts(at(11), at(13)), [self.existing])\n\n    def test_inside_an_existing_booking(self):\n        self.assertEqual(self.calendar.conflicts(at(10, 30), at(11, 30)), [self.existing])\n\n    def test_around_an_existing_booking(self):\n        self.assertEqual(self.calendar.conflicts(at(9), at(13)), [self.existing])\n\n    def test_an_ignored_booking_is_left_out(self):\n        self.assertEqual(self.calendar.conflicts(at(11), at(13), ignore=1), [])\n\n\nclass LookupTests(CalendarTest):\n    def test_unknown_booking(self):\n        with self.assertRaises(UnknownBooking):\n            self.calendar.get(99)\n\n    def test_free_slots(self):\n        self.assertEqual(\n            self.calendar.free_slots(date(2027, 3, 1), 60),\n            [(at(8), at(10)), (at(12), at(20))],\n        )\n\n    def test_free_slots_leaves_out_short_gaps(self):\n        self.assertEqual(self.calendar.free_slots(date(2027, 3, 1), 180), [(at(12), at(20))])\n"
+  },
+  {
+   "path": "tests/test_reports.py",
+   "content": "import time\nimport unittest\nfrom datetime import date, datetime, timedelta\n\nfrom booking.models import Booking\nfrom booking.reports import peak_usage, utilisation\n\n\ndef at(hour, minute=0):\n    return datetime(2027, 3, 1, hour, minute)\n\n\ndef booking(n, start, end, room=\"a\", cancelled=False):\n    return Booking(n, room, f\"Meeting {n}\", start, end, cancelled=cancelled)\n\n\nclass UtilisationTests(unittest.TestCase):\n    def test_share_of_the_open_day(self):\n        bookings = [booking(1, at(8), at(14)), booking(2, at(9), at(12), room=\"b\")]\n        self.assertEqual(\n            utilisation(bookings, [\"a\", \"b\", \"c\"], date(2027, 3, 1)),\n            {\"a\": 0.5, \"b\": 0.25, \"c\": 0.0},\n        )\n\n\nclass PeakUsageTests(unittest.TestCase):\n    def test_nothing_booked(self):\n        self.assertEqual(peak_usage([]), (0, None))\n\n    def test_overlapping_bookings(self):\n        bookings = [\n            booking(1, at(9), at(12)),\n            booking(2, at(10), at(13), room=\"b\"),\n            booking(3, at(11), at(11, 45), room=\"c\"),\n            booking(4, at(15), at(16)),\n        ]\n        self.assertEqual(peak_usage(bookings), (3, at(11)))\n\n    def test_cancelled_bookings_do_not_count(self):\n        bookings = [booking(1, at(9), at(12)), booking(2, at(10), at(13), room=\"b\", cancelled=True)]\n        self.assertEqual(peak_usage(bookings), (1, at(9)))\n\n    def test_a_year_of_bookings_is_fast(self):\n        bookings = []\n        for n in range(10_000):\n            start = at(8 + n % 10) + timedelta(days=n % 250)\n            bookings.append(booking(n, start, start + timedelta(minutes=45), room=str(n % 40)))\n        began = time.process_time()\n        count, _ = peak_usage(bookings)\n        self.assertLess(time.process_time() - began, 1.0)\n        self.assertEqual(count, 40)\n"
+  },
+  {
+   "path": "tests/test_series.py",
+   "content": "import unittest\nfrom datetime import date, datetime\n\nfrom booking.errors import SeriesConflict\nfrom booking.models import Room\nfrom booking.recurrence import occurrences\nfrom booking.service import BookingService\n\n\ndef on(month, day, hour, minute=0):\n    return datetime(2027, month, day, hour, minute)\n\n\nclass OccurrenceTests(unittest.TestCase):\n    def starts(self, every, count):\n        return [start for start, _ in occurrences(on(3, 15, 10), on(3, 15, 11), every, count)]\n\n    def test_daily(self):\n        self.assertEqual(self.starts(\"day\", 3), [on(3, 15, 10), on(3, 16, 10), on(3, 17, 10)])\n\n    def test_weekly(self):\n        self.assertEqual(self.starts(\"week\", 3), [on(3, 15, 10), on(3, 22, 10), on(3, 29, 10)])\n\n    def test_monthly(self):\n        self.assertEqual(self.starts(\"month\", 3), [on(3, 15, 10), on(4, 15, 10), on(5, 15, 10)])\n\n    def test_every_occurrence_keeps_its_length(self):\n        slots = occurrences(on(3, 15, 10), on(3, 15, 11, 30), \"week\", 2)\n        self.assertEqual([end for _, end in slots], [on(3, 15, 11, 30), on(3, 22, 11, 30)])\n\n    def test_bad_arguments(self):\n        for every, count in [(\"year\", 2), (\"week\", 0), (\"week\", 53)]:\n            with self.subTest(every=every, count=count):\n                with self.assertRaises(ValueError):\n                    self.starts(every, count)\n\n\nclass SeriesTests(unittest.TestCase):\n    def setUp(self):\n        self.service = BookingService([Room(\"a\", \"Aspen\", 6)])\n\n    def test_books_every_occurrence(self):\n        made = self.service.book_series(\"a\", \"Review\", on(3, 15, 10), on(3, 15, 11), \"week\", 4)\n        self.assertEqual(len(made), 4)\n        self.assertEqual(self.service.calendar(\"a\").active(), made)\n\n    def test_a_taken_day_is_reported(self):\n        self.service.book(\"a\", \"Offsite\", on(3, 22, 9), on(3, 22, 12))\n        with self.assertRaises(SeriesConflict) as caught:\n            self.service.book_series(\"a\", \"Review\", on(3, 15, 10), on(3, 15, 11), \"week\", 3)\n        self.assertEqual(caught.exception.dates, [date(2027, 3, 22)])\n"
+  },
+  {
+   "path": "tests/test_service.py",
+   "content": "import unittest\nfrom datetime import datetime\n\nfrom booking.errors import Conflict, PolicyViolation, UnknownRoom\nfrom booking.models import Room\nfrom booking.service import BookingService\n\n\ndef at(hour, minute=0):\n    return datetime(2027, 3, 1, hour, minute)\n\n\nclass ServiceTests(unittest.TestCase):\n    def setUp(self):\n        self.service = BookingService([Room(\"a\", \"Aspen\", 6), Room(\"b\", \"Birch\", 12)])\n\n    def test_book(self):\n        booking = self.service.book(\"a\", \"Planning\", at(10), at(11), attendees=4)\n        self.assertEqual(self.service.calendar(\"a\").active(), [booking])\n\n    def test_a_long_booking_over_a_short_one_is_refused(self):\n        short = self.service.book(\"a\", \"Stand-up\", at(10), at(10, 15))\n        with self.assertRaises(Conflict) as caught:\n            self.service.book(\"a\", \"Workshop\", at(9), at(12))\n        self.assertEqual(caught.exception.bookings, [short])\n\n    def test_unknown_room(self):\n        with self.assertRaises(UnknownRoom):\n            self.service.book(\"z\", \"Planning\", at(10), at(11))\n\n    def test_policy(self):\n        for start, end, attendees in [\n            (at(11), at(10), 1),\n            (at(7), at(9), 1),\n            (at(19), at(20, 30), 1),\n            (at(8), at(17), 1),\n            (at(10), at(11), 7),\n        ]:\n            with self.subTest(start=start, end=end, attendees=attendees):\n                with self.assertRaises(PolicyViolation):\n                    self.service.book(\"a\", \"Planning\", start, end, attendees)\n\n    def test_move_can_overlap_its_own_old_time(self):\n        booking = self.service.book(\"a\", \"Planning\", at(10), at(11))\n        self.service.move(\"a\", booking.id, at(10, 30), at(11, 30))\n        self.assertEqual((booking.start, booking.end), (at(10, 30), at(11, 30)))\n\n    def test_cancel_takes_it_off_the_calendar(self):\n        booking = self.service.book(\"a\", \"Planning\", at(10), at(11))\n        self.service.cancel(\"a\", booking.id)\n        self.assertEqual(self.service.calendar(\"a\").active(), [])\n        self.assertEqual(self.service.all_bookings(), [booking])\n\n    def test_find_room_picks_the_smallest_that_fits(self):\n        self.assertEqual(self.service.find_room(at(10), at(11), attendees=4).id, \"a\")\n        self.assertEqual(self.service.find_room(at(10), at(11), attendees=8).id, \"b\")\n        self.assertIsNone(self.service.find_room(at(10), at(11), attendees=20))\n"
+  },
+  {
+   "path": "booking/calendar.py",
+   "content": "\"\"\"One room's bookings.\"\"\"\nfrom datetime import datetime, timedelta\n\nfrom .errors import UnknownBooking\nfrom .policy import CLOSES, OPENS\n\n\nclass RoomCalendar:\n    def __init__(self, room):\n        self.room = room\n        self._bookings = {}\n\n    def add(self, booking) -> None:\n        self._bookings[booking.id] = booking\n\n    def get(self, booking_id: int):\n        try:\n            return self._bookings[booking_id]\n        except KeyError:\n            raise UnknownBooking(f\"No booking {booking_id} in {self.room.name}\") from None\n\n    def all(self) -> list:\n        \"\"\"Every booking, cancelled ones included, in the order they were made.\"\"\"\n        return list(self._bookings.values())\n\n    def active(self) -> list:\n        \"\"\"The bookings that take up the room, earliest first.\"\"\"\n        return sorted((b for b in self._bookings.values() if b.active), key=lambda b: b.start)\n\n    def conflicts(self, start, end, ignore=None) -> list:\n        \"\"\"The active bookings that overlap `[start, end)`, earliest first.\n\n        `ignore` is the id of a booking to leave out: one that is being moved doesn't\n        conflict with itself.\n        \"\"\"\n        return [\n            booking\n            for booking in self.active()\n            if booking.id != ignore and booking.start < end and start < booking.end\n        ]\n\n    def on_day(self, day) -> list:\n        return [b for b in self.active() if b.start.date() == day]\n\n    def free_slots(self, day, minutes: int) -> list:\n        \"\"\"The gaps of at least `minutes` on a day, as (start, end) pairs.\"\"\"\n        wanted = timedelta(minutes=minutes)\n        slots = []\n        cursor = datetime.combine(day, OPENS)\n        for booking in self.on_day(day):\n            if booking.start - cursor >= wanted:\n                slots.append((cursor, booking.start))\n            cursor = booking.end\n        closing = datetime.combine(day, CLOSES)\n        if closing - cursor >= wanted:\n            slots.append((cursor, closing))\n        return slots\n"
+  },
+  {
+   "path": "booking/recurrence.py",
+   "content": "\"\"\"When a repeating booking happens.\"\"\"\nfrom calendar import monthrange\nfrom datetime import timedelta\n\nEVERY = (\"day\", \"week\", \"month\")\nMAX_OCCURRENCES = 52\n\n\ndef occurrences(start, end, every: str, count: int) -> list:\n    \"\"\"The `(start, end)` of each of `count` bookings, the first being the one given.\n\n    `every` is \"day\", \"week\" or \"month\". Monthly keeps the first booking's day of the month.\n    In a month that doesn't have that day, it's the last day of that month: a series starting\n    on 31 January continues on 28 February (29 in a leap year), then on 31 March.\n\n    Raises ValueError for any other `every`, or a `count` outside 1 to MAX_OCCURRENCES.\n    \"\"\"\n    if every not in EVERY:\n        raise ValueError(f\"every must be one of {', '.join(EVERY)}\")\n    if not 1 <= count <= MAX_OCCURRENCES:\n        raise ValueError(f\"count must be 1 to {MAX_OCCURRENCES}\")\n    starts = [_nth(start, every, n) for n in range(count)]\n    return [(s, s + (end - start)) for s in starts]\n\n\ndef _nth(start, every: str, n: int):\n    \"\"\"Always counted from the first booking, so a short month doesn't shift the ones after it.\"\"\"\n    if every == \"month\":\n        months = start.month - 1 + n\n        year, month = start.year + months // 12, months % 12 + 1\n        return start.replace(year=year, month=month, day=min(start.day, monthrange(year, month)[1]))\n    return start + n * timedelta(days=1 if every == \"day\" else 7)\n"
+  },
+  {
+   "path": "booking/service.py",
+   "content": "\"\"\"The entry point: rooms, and everything a caller can do with them.\"\"\"\nfrom .calendar import RoomCalendar\nfrom .errors import Conflict, SeriesConflict, UnknownRoom\nfrom .models import Booking\nfrom .policy import check_size, check_times\nfrom .recurrence import occurrences\n\n\nclass BookingService:\n    def __init__(self, rooms):\n        self._calendars = {room.id: RoomCalendar(room) for room in rooms}\n        self._next_id = 1\n\n    def calendar(self, room_id: str) -> RoomCalendar:\n        try:\n            return self._calendars[room_id]\n        except KeyError:\n            raise UnknownRoom(f\"No room {room_id!r}\") from None\n\n    def book(self, room_id: str, title: str, start, end, attendees: int = 1) -> Booking:\n        \"\"\"Book a room, or raise PolicyViolation or Conflict and change nothing.\"\"\"\n        calendar = self.calendar(room_id)\n        check_times(start, end)\n        check_size(calendar.room, attendees)\n        in_the_way = calendar.conflicts(start, end)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking = Booking(self._next_id, room_id, title, start, end, attendees)\n        self._next_id += 1\n        calendar.add(booking)\n        return booking\n\n    def book_series(self, room_id: str, title: str, start, end, every: str, count: int, attendees: int = 1) -> list:\n        \"\"\"Book the same slot `count` times (see recurrence.occurrences) and return the bookings.\n\n        It's all or nothing. If the room is taken on any of the days, raise SeriesConflict with\n        every such date, in order, and book none of them.\n        \"\"\"\n        calendar = self.calendar(room_id)\n        slots = occurrences(start, end, every, count)\n        check_size(calendar.room, attendees)\n        for slot in slots:\n            check_times(*slot)\n        taken = [s.date() for s, e in slots if calendar.conflicts(s, e)]\n        if taken:\n            raise SeriesConflict(taken)\n        return [self.book(room_id, title, s, e, attendees) for s, e in slots]\n\n    def move(self, room_id: str, booking_id: int, start, end) -> Booking:\n        \"\"\"Change when a booking happens. On an error it stays where it was.\"\"\"\n        calendar = self.calendar(room_id)\n        booking = calendar.get(booking_id)\n        check_times(start, end)\n        in_the_way = calendar.conflicts(start, end, ignore=booking_id)\n        if in_the_way:\n            raise Conflict(in_the_way)\n        booking.start, booking.end = start, end\n        return booking\n\n    def cancel(self, room_id: str, booking_id: int) -> None:\n        self.calendar(room_id).get(booking_id).cancelled = True\n\n    def find_room(self, start, end, attendees: int = 1):\n        \"\"\"The smallest free room that fits, or None.\"\"\"\n        check_times(start, end)\n        free = [\n            calendar.room\n            for calendar in self._calendars.values()\n            if calendar.room.capacity >= attendees and not calendar.conflicts(start, end)\n        ]\n        return min(free, key=lambda room: room.capacity, default=None)\n\n    def all_bookings(self) -> list:\n        \"\"\"Every booking in every room, cancelled ones included.\"\"\"\n        return [booking for calendar in self._calendars.values() for booking in calendar.all()]\n"
+  },
+  {
+   "path": "expenses/__init__.py",
+   "content": "\"\"\"Shared expenses. Start with Group in group.py.\"\"\"\n"
+  },
+  {
+   "path": "expenses/debts.py",
+   "content": "\"\"\"Who owes whom, bill by bill, for people who would rather not settle through others.\"\"\"\nfrom .models import Debt\n\n\ndef pair_debts(expenses) -> list:\n    \"\"\"What each person owes each other person, as a list of Debts.\n\n    Somebody owes the payer of a bill their share of it. For two people who paid for each other,\n    the two sums are taken against each other and only the difference is a Debt. Two people who\n    are even aren't listed.\n\n    The largest debt comes first; equal ones are in order of debtor, then creditor.\n    \"\"\"\n    people = sorted({name for expense in expenses for name in (expense.paid_by, *expense.shared_by)})\n    debts = []\n    for debtor in people:\n        for creditor in people:\n            if debtor != creditor:\n                cents = _owed(expenses, debtor, creditor) - _owed(expenses, creditor, debtor)\n                if cents > 0:\n                    debts.append(Debt(debtor, creditor, cents))\n    return sorted(debts, key=lambda d: (-d.cents, d.debtor, d.creditor))\n\n\ndef _owed(expenses, debtor: str, creditor: str) -> int:\n    \"\"\"The debtor's shares of everything the creditor paid.\"\"\"\n    return sum(expense.share_of(debtor) for expense in expenses if expense.paid_by == creditor)\n"
+  },
+  {
+   "path": "expenses/errors.py",
+   "content": "\"\"\"Everything the library raises on purpose.\"\"\"\n\n\nclass ExpenseError(Exception):\n    \"\"\"The base of all of them.\"\"\"\n\n\nclass InvalidAmount(ExpenseError):\n    \"\"\"Text that isn't an amount of money, or an amount that makes no sense.\"\"\"\n\n\nclass UnknownMember(ExpenseError):\n    def __init__(self, names):\n        self.names = list(names)\n        super().__init__(f\"Not in the group: {', '.join(self.names)}\")\n\n\nclass Unbalanced(ExpenseError):\n    \"\"\"Balances that don't add up to zero can't be settled.\"\"\"\n\n    def __init__(self, difference: int):\n        self.difference = difference\n        super().__init__(f\"The balances are off by {difference} cents\")\n"
+  },
+  {
+   "path": "expenses/group.py",
+   "content": "\"\"\"The entry point: a group of people and what they spent.\"\"\"\nfrom datetime import date\n\nfrom .errors import InvalidAmount, UnknownMember\nfrom .models import Expense\nfrom .money import parse_amount\n\n\nclass Group:\n    def __init__(self, name: str, members):\n        self.name = name\n        self.members = list(dict.fromkeys(members))\n        self._expenses = {}\n        self._next_id = 1\n\n    def add_member(self, name: str) -> None:\n        if name not in self.members:\n            self.members.append(name)\n\n    def add_expense(self, title: str, paid_by: str, amount: str, shared_by=None, day: date = None) -> Expense:\n        \"\"\"Record what somebody paid. Without `shared_by`, everyone in the group shares it.\n\n        Raises InvalidAmount or UnknownMember, and then nothing is recorded.\n        \"\"\"\n        shared_by = tuple(self.members if shared_by is None else shared_by)\n        self._check_members([paid_by, *shared_by])\n        cents = parse_amount(amount)\n        if cents == 0 or not shared_by:\n            raise InvalidAmount(\"An expense needs an amount and somebody to share it\")\n        expense = Expense(self._next_id, day or date.today(), title, paid_by, cents, shared_by)\n        self._expenses[expense.id] = expense\n        self._next_id += 1\n        return expense\n\n    def refund(self, expense_id: int, day: date = None) -> Expense:\n        \"\"\"Take a whole expense back: the same bill with a negative amount.\"\"\"\n        bill = self._expenses[expense_id]\n        refund = Expense(self._next_id, day or date.today(), f\"Refund: {bill.title}\", bill.paid_by, -bill.cents, bill.shared_by)\n        self._expenses[refund.id] = refund\n        self._next_id += 1\n        return refund\n\n    def remove(self, expense_id: int) -> None:\n        \"\"\"Forget an expense that was entered by mistake.\"\"\"\n        del self._expenses[expense_id]\n\n    def expenses(self) -> list:\n        \"\"\"Every expense, by day and then in the order they were entered.\"\"\"\n        return sorted(self._expenses.values(), key=lambda e: (e.day, e.id))\n\n    def balances(self) -> dict:\n        \"\"\"What the group owes each member, in cents; negative for someone who has to pay.\"\"\"\n        balances = {name: 0 for name in self.members}\n        for expense in self._expenses.values():\n            balances[expense.paid_by] += expense.cents\n            for name, cents in expense.shares():\n                balances[name] -= cents\n        return balances\n\n    def _check_members(self, names) -> None:\n        unknown = [name for name in dict.fromkeys(names) if name not in self.members]\n        if unknown:\n            raise UnknownMember(unknown)\n"
+  },
+  {
+   "path": "expenses/models.py",
+   "content": "\"\"\"The records the library passes around.\"\"\"\nfrom dataclasses import dataclass\nfrom datetime import date\n\nfrom .money import split\n\n\n@dataclass(frozen=True)\nclass Expense:\n    id: int\n    day: date\n    title: str\n    paid_by: str\n    cents: int\n    shared_by: tuple\n\n    def shares(self) -> list:\n        \"\"\"`(name, cents)` for every place on the bill, in its order.\"\"\"\n        return list(zip(self.shared_by, split(self.cents, len(self.shared_by))))\n\n    def share_of(self, name: str) -> int:\n        return sum(cents for person, cents in self.shares() if person == name)\n\n    @property\n    def is_refund(self) -> bool:\n        return self.cents < 0\n\n\n@dataclass(frozen=True)\nclass Transfer:\n    \"\"\"One payment that settles something.\"\"\"\n\n    payer: str\n    receiver: str\n    cents: int\n\n\n@dataclass(frozen=True)\nclass Debt:\n    \"\"\"What one person owes another.\"\"\"\n\n    debtor: str\n    creditor: str\n    cents: int\n"
+  },
+  {
+   "path": "expenses/money.py",
+   "content": "\"\"\"Amounts of money, as whole cents.\"\"\"\nimport re\n\nfrom .errors import InvalidAmount\n\n_AMOUNT = re.compile(r\"(-?)(\\d+)(?:[.,](\\d{1,2}))?\")\n\n\ndef parse_amount(text: str) -> int:\n    \"\"\"'12.50', '12,5' or '12' in cents. A minus sign makes it a refund.\"\"\"\n    match = _AMOUNT.fullmatch(text.strip())\n    if not match:\n        raise InvalidAmount(f\"Not an amount: {text!r}\")\n    sign, whole, decimals = match.groups()\n    cents = int(whole) * 100 + int((decimals or \"\").ljust(2, \"0\"))\n    return -cents if sign else cents\n\n\ndef format_amount(cents: int) -> str:\n    \"\"\"Cents as text with two decimals: 1250 is '12.50'.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    return f\"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}\"\n\n\ndef split(cents: int, places: int) -> list:\n    \"\"\"The share of each place on a bill, in order, by the rules in the README.\n\n    For a refund, split the bill it takes back and turn the signs round: split(-1000, 3) is\n    split(1000, 3) with a minus sign before every share.\n    \"\"\"\n    if places < 1:\n        raise InvalidAmount(\"A bill needs at least one person\")\n    share = round(cents / places)\n    return [share] * places\n"
+  },
+  {
+   "path": "expenses/report.py",
+   "content": "\"\"\"Text for people to read.\"\"\"\nfrom .money import format_amount\n\n\ndef summary(group) -> str:\n    \"\"\"The group's name, what it spent, and where everybody stands.\"\"\"\n    spent = sum(expense.cents for expense in group.expenses())\n    lines = [f\"{group.name}: {format_amount(spent)} spent\"]\n    for name, cents in group.balances().items():\n        lines.append(f\"  {name} {_standing(cents)}\")\n    return \"\\n\".join(lines)\n\n\ndef _standing(cents: int) -> str:\n    if cents > 0:\n        return f\"gets back {format_amount(cents)}\"\n    if cents < 0:\n        return f\"owes {format_amount(-cents)}\"\n    return \"is even\"\n\n\ndef statement(group, name: str) -> list:\n    \"\"\"`(day, title, change, balance)` for every expense that changed a member's balance.\"\"\"\n    rows, balance = [], 0\n    for expense in group.expenses():\n        paid = expense.cents if expense.paid_by == name else 0\n        change = paid - expense.share_of(name)\n        if change:\n            balance += change\n            rows.append((expense.day, expense.title, change, balance))\n    return rows\n\n\ndef transfer_lines(transfers) -> list:\n    \"\"\"One line per payment: 'Ben pays Ana 12.50'.\"\"\"\n    return [f\"{t.payer} pays {t.receiver} {format_amount(t.cents)}\" for t in transfers]\n"
+  },
+  {
+   "path": "expenses/settle.py",
+   "content": "\"\"\"Settling up: turning balances into as few payments as is practical.\"\"\"\nfrom .errors import Unbalanced\nfrom .models import Transfer\n\n\ndef settle_up(balances: dict) -> list:\n    \"\"\"The Transfers that bring every balance to zero, in the order they are worked out.\n\n    Every payment goes from whoever owes the most at that moment to whoever is owed the most at\n    that moment, and is as large as it can be without either of them passing zero. When two people\n    owe, or are owed, the same, the one whose name comes first in the alphabet is taken.\n\n    `balances` is what Group.balances() returns, and isn't changed. Raises Unbalanced if it\n    doesn't add up to zero.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Shared expenses\n\nKeeps track of who paid for what in a group, and who owes whom. Everything is in memory.\n\n    expenses/models.py    Expense, Transfer and Debt\n    expenses/errors.py    everything the library raises\n    expenses/money.py     reading, showing and splitting amounts\n    expenses/group.py     the entry point: members, expenses, balances\n    expenses/settle.py    the payments that settle a group\n    expenses/debts.py     who owes whom, pair by pair\n    expenses/report.py    text for people to read\n\n## Rules\n\n- Money is a whole number of cents everywhere. Only money.py turns it into text or back.\n- The shares of a bill always add up to exactly the bill. Each share is first rounded down to a\n  whole cent; the cents left over then go out one each, starting with the first person on the bill.\n- A refund is an expense with a negative amount. It is split exactly like the bill it takes back,\n  with every sign turned round: if the shares of the bill were 3.34, 3.33 and 3.33, those of the\n  refund are -3.34, -3.33 and -3.33.\n- A bill lists the people who share it. Someone who brought a guest is listed twice and pays two\n  shares.\n- A balance is what the group owes a person: positive for someone who paid more than their share,\n  negative for someone who still has to pay.\n\n## Tests\n\n    python3 -m unittest discover -s tests -t .\n"
+  },
+  {
+   "path": "tests/test_debts.py",
+   "content": "import time\nimport unittest\nfrom datetime import date\n\nfrom expenses.debts import pair_debts\nfrom expenses.models import Debt, Expense\n\n\ndef expense(n, paid_by, cents, shared_by):\n    return Expense(n, date(2027, 5, 1), f\"Bill {n}\", paid_by, cents, tuple(shared_by))\n\n\nclass PairDebtTests(unittest.TestCase):\n    def test_nothing_spent(self):\n        self.assertEqual(pair_debts([]), [])\n\n    def test_everyone_owes_the_payer(self):\n        self.assertEqual(\n            pair_debts([expense(1, \"Ben\", 9000, [\"Ana\", \"Ben\", \"Cleo\"])]),\n            [Debt(\"Ana\", \"Ben\", 3000), Debt(\"Cleo\", \"Ben\", 3000)],\n        )\n\n    def test_bills_paid_for_each_other_are_taken_against_each_other(self):\n        bills = [expense(1, \"Ana\", 8000, [\"Ana\", \"Ben\"]), expense(2, \"Ben\", 3000, [\"Ana\", \"Ben\"])]\n        self.assertEqual(pair_debts(bills), [Debt(\"Ben\", \"Ana\", 2500)])\n\n    def test_the_largest_comes_first(self):\n        bills = [expense(1, \"Ana\", 1000, [\"Ana\", \"Ben\"]), expense(2, \"Cleo\", 5000, [\"Ana\", \"Cleo\"])]\n        self.assertEqual(pair_debts(bills), [Debt(\"Ana\", \"Cleo\", 2500), Debt(\"Ben\", \"Ana\", 500)])\n\n    def test_a_long_shared_history_is_fast(self):\n        names = [f\"P{n:02d}\" for n in range(90)]\n        bills = [expense(n, names[n % 90], 4000 + n, [names[(n + k) % 90] for k in range(4)]) for n in range(6000)]\n        began = time.process_time()\n        debts = pair_debts(bills)\n        self.assertLess(time.process_time() - began, 0.7)\n        self.assertEqual(debts[0].cents, max(debt.cents for debt in debts))\n"
+  },
+  {
+   "path": "tests/test_group.py",
+   "content": "import unittest\nfrom datetime import date\n\nfrom expenses.errors import InvalidAmount, UnknownMember\nfrom expenses.group import Group\nfrom expenses.report import statement, summary\n\n\ndef day(n):\n    return date(2027, 5, n)\n\n\nclass GroupTests(unittest.TestCase):\n    def setUp(self):\n        self.group = Group(\"Lisbon\", [\"Ana\", \"Ben\", \"Cleo\"])\n\n    def test_balances(self):\n        self.group.add_expense(\"Taxi\", \"Ana\", \"30.00\")\n        self.group.add_expense(\"Museum\", \"Ben\", \"24.00\", [\"Ben\", \"Cleo\"])\n        self.assertEqual(self.group.balances(), {\"Ana\": 2000, \"Ben\": 200, \"Cleo\": -2200})\n\n    def test_balances_add_up_to_zero(self):\n        self.group.add_expense(\"Dinner\", \"Ben\", \"100.00\")\n        self.assertEqual(sum(self.group.balances().values()), 0)\n\n    def test_a_guest_is_a_second_share(self):\n        self.group.add_expense(\"Boat\", \"Ana\", \"40.00\", [\"Ana\", \"Ben\", \"Ben\", \"Cleo\"])\n        self.assertEqual(self.group.balances(), {\"Ana\": 3000, \"Ben\": -2000, \"Cleo\": -1000})\n\n    def test_a_refused_expense_is_not_recorded(self):\n        with self.assertRaises(UnknownMember):\n            self.group.add_expense(\"Taxi\", \"Ana\", \"30.00\", [\"Ana\", \"Dora\"])\n        with self.assertRaises(InvalidAmount):\n            self.group.add_expense(\"Nothing\", \"Ana\", \"0.00\")\n        self.assertEqual(self.group.expenses(), [])\n\n    def test_expenses_are_in_order_of_day(self):\n        self.group.add_expense(\"Second\", \"Ana\", \"3.00\", day=day(2))\n        self.group.add_expense(\"First\", \"Ana\", \"3.00\", day=day(1))\n        self.assertEqual([e.title for e in self.group.expenses()], [\"First\", \"Second\"])\n\n    def test_statement(self):\n        self.group.add_expense(\"Taxi\", \"Ana\", \"30.00\", day=day(1))\n        self.group.add_expense(\"Museum\", \"Ben\", \"24.00\", [\"Ben\", \"Cleo\"], day=day(2))\n        self.group.add_expense(\"Lunch\", \"Ben\", \"45.00\", day=day(3))\n        self.assertEqual(statement(self.group, \"Ana\"), [(day(1), \"Taxi\", 2000, 2000), (day(3), \"Lunch\", -1500, 500)])\n\n    def test_summary(self):\n        self.group.add_expense(\"Taxi\", \"Ana\", \"20.00\", [\"Ana\", \"Ben\"])\n        self.assertEqual(summary(self.group), \"Lisbon: 20.00 spent\\n  Ana gets back 10.00\\n  Ben owes 10.00\\n  Cleo is even\")\n"
+  },
+  {
+   "path": "tests/test_money.py",
+   "content": "import unittest\n\nfrom expenses.errors import InvalidAmount\nfrom expenses.money import format_amount, parse_amount, split\n\n\nclass AmountTests(unittest.TestCase):\n    def test_reading(self):\n        for text, cents in {\"12.50\": 1250, \"12,5\": 1250, \" 7 \": 700, \"-3.20\": -320, \"0.05\": 5}.items():\n            with self.subTest(text):\n                self.assertEqual(parse_amount(text), cents)\n\n    def test_not_an_amount(self):\n        for text in (\"\", \"ten\", \"1.234\", \"1.\", \"--5\"):\n            with self.subTest(text):\n                with self.assertRaises(InvalidAmount):\n                    parse_amount(text)\n\n    def test_showing(self):\n        self.assertEqual([format_amount(c) for c in (1250, 5, 0, -320)], [\"12.50\", \"0.05\", \"0.00\", \"-3.20\"])\n\n\nclass SplitTests(unittest.TestCase):\n    def test_an_even_split(self):\n        self.assertEqual(split(9000, 3), [3000, 3000, 3000])\n\n    def test_a_cent_left_over(self):\n        self.assertEqual(split(10000, 3), [3334, 3333, 3333])\n\n    def test_alone(self):\n        self.assertEqual(split(1999, 1), [1999])\n\n    def test_nobody_to_share_with(self):\n        with self.assertRaises(InvalidAmount):\n            split(100, 0)\n"
+  },
+  {
+   "path": "tests/test_settle.py",
+   "content": "import unittest\n\nfrom expenses.errors import Unbalanced\nfrom expenses.models import Transfer\nfrom expenses.settle import settle_up\n\n\nclass SettleTests(unittest.TestCase):\n    def test_nothing_to_settle(self):\n        self.assertEqual(settle_up({\"Ana\": 0, \"Ben\": 0}), [])\n\n    def test_one_payment(self):\n        self.assertEqual(settle_up({\"Ana\": 1250, \"Ben\": -1250, \"Cleo\": 0}), [Transfer(\"Ben\", \"Ana\", 1250)])\n\n    def test_the_largest_debt_is_paid_first(self):\n        self.assertEqual(\n            settle_up({\"Ana\": 9000, \"Ben\": -3000, \"Cleo\": -6000}),\n            [Transfer(\"Cleo\", \"Ana\", 6000), Transfer(\"Ben\", \"Ana\", 3000)],\n        )\n\n    def test_a_large_debt_is_paid_to_several_people(self):\n        self.assertEqual(\n            settle_up({\"Ana\": 2500, \"Ben\": 4500, \"Cleo\": -7000}),\n            [Transfer(\"Cleo\", \"Ben\", 4500), Transfer(\"Cleo\", \"Ana\", 2500)],\n        )\n\n    def test_balances_that_do_not_add_up(self):\n        with self.assertRaises(Unbalanced) as caught:\n            settle_up({\"Ana\": 1000, \"Ben\": -999})\n        self.assertEqual(caught.exception.difference, 1)\n"
+  },
+  {
+   "path": "expenses/money.py",
+   "content": "\"\"\"Amounts of money, as whole cents.\"\"\"\nimport re\n\nfrom .errors import InvalidAmount\n\n_AMOUNT = re.compile(r\"(-?)(\\d+)(?:[.,](\\d{1,2}))?\")\n\n\ndef parse_amount(text: str) -> int:\n    \"\"\"'12.50', '12,5' or '12' in cents. A minus sign makes it a refund.\"\"\"\n    match = _AMOUNT.fullmatch(text.strip())\n    if not match:\n        raise InvalidAmount(f\"Not an amount: {text!r}\")\n    sign, whole, decimals = match.groups()\n    cents = int(whole) * 100 + int((decimals or \"\").ljust(2, \"0\"))\n    return -cents if sign else cents\n\n\ndef format_amount(cents: int) -> str:\n    \"\"\"Cents as text with two decimals: 1250 is '12.50'.\"\"\"\n    sign = \"-\" if cents < 0 else \"\"\n    return f\"{sign}{abs(cents) // 100}.{abs(cents) % 100:02d}\"\n\n\ndef split(cents: int, places: int) -> list:\n    \"\"\"The share of each place on a bill, in order, by the rules in the README.\n\n    For a refund, split the bill it takes back and turn the signs round: split(-1000, 3) is\n    split(1000, 3) with a minus sign before every share.\n    \"\"\"\n    if places < 1:\n        raise InvalidAmount(\"A bill needs at least one person\")\n    sign = -1 if cents < 0 else 1\n    share, left_over = divmod(abs(cents), places)\n    return [sign * (share + 1 if place < left_over else share) for place in range(places)]\n"
+  },
+  {
+   "path": "expenses/settle.py",
+   "content": "\"\"\"Settling up: turning balances into as few payments as is practical.\"\"\"\nfrom .errors import Unbalanced\nfrom .models import Transfer\n\n\ndef settle_up(balances: dict) -> list:\n    \"\"\"The Transfers that bring every balance to zero, in the order they are worked out.\n\n    Every payment goes from whoever owes the most at that moment to whoever is owed the most at\n    that moment, and is as large as it can be without either of them passing zero. When two people\n    owe, or are owed, the same, the one whose name comes first in the alphabet is taken.\n\n    `balances` is what Group.balances() returns, and isn't changed. Raises Unbalanced if it\n    doesn't add up to zero.\n    \"\"\"\n    difference = sum(balances.values())\n    if difference:\n        raise Unbalanced(difference)\n    open_balances = {name: cents for name, cents in balances.items() if cents}\n    transfers = []\n    while open_balances:\n        payer = min(open_balances, key=lambda name: (open_balances[name], name))\n        receiver = min(open_balances, key=lambda name: (-open_balances[name], name))\n        cents = min(-open_balances[payer], open_balances[receiver])\n        transfers.append(Transfer(payer, receiver, cents))\n        open_balances[payer] += cents\n        open_balances[receiver] -= cents\n        open_balances = {name: left for name, left in open_balances.items() if left}\n    return transfers\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was: from a column with\n * a, b, c and d, of which a and c are finished, b and d stay, and undo makes it a, b, c and d again. Like\n * every command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  throw new Error(\"Not implemented\");\n}\n\nmodule.exports = { archiveFinished };\n"
+  },
+  {
+   "path": "board/board.js",
+   "content": "\"use strict\";\nconst { UnknownCard, UnknownColumn } = require(\"./errors\");\n\n/** The state. Change it through commands (commands.js), or it can't be undone. */\nclass Board {\n  constructor(columnNames) {\n    /** From left to right. A card is `{ id, title, done }`, and the top one comes first. */\n    this.columns = columnNames.map((name) => ({ name, cards: [] }));\n    /** Cards that were put away, the latest at the end. */\n    this.archive = [];\n    this.nextId = 1;\n  }\n\n  column(name) {\n    const found = this.columns.find((column) => column.name === name);\n    if (!found) throw new UnknownColumn(name);\n    return found;\n  }\n\n  /** Where a card is: `{ column, index, card }`. */\n  find(id) {\n    for (const column of this.columns) {\n      const index = column.cards.findIndex((card) => card.id === id);\n      if (index >= 0) return { column, index, card: column.cards[index] };\n    }\n    throw new UnknownCard(id);\n  }\n\n  /** Every card on the board, column by column from the left and from top to bottom. */\n  cards() {\n    return this.columns.flatMap((column) => column.cards);\n  }\n}\n\nmodule.exports = { Board };\n"
+  },
+  {
+   "path": "board/commands.js",
+   "content": "\"use strict\";\nconst { BadChange } = require(\"./errors\");\n\n/** The changes. Each function returns a command for History.run(). */\n\nfunction addCard(columnName, title) {\n  let id;\n  return {\n    apply(board) {\n      const { cards } = board.column(columnName);\n      checkTitle(title);\n      id ??= board.nextId++; // the same card again when it's redone\n      cards.push({ id, title, done: false });\n    },\n    undo(board) {\n      board.column(columnName).cards.pop();\n    },\n  };\n}\n\n/** Move a card to a place in a column; without an index, to the bottom. */\nfunction moveCard(id, columnName, index = Infinity) {\n  let from;\n  return {\n    apply(board) {\n      const target = board.column(columnName);\n      from = board.find(id);\n      from.column.cards.splice(from.index, 1);\n      target.cards.splice(Math.min(index, target.cards.length), 0, from.card);\n    },\n    undo(board) {\n      const { column, index: at } = board.find(id);\n      column.cards.splice(at, 1);\n      from.column.cards.splice(from.index, 0, from.card);\n    },\n  };\n}\n\nfunction renameCard(id, title) {\n  return changeCard(id, () => ({ title: checkTitle(title) }));\n}\n\nfunction finishCard(id) {\n  return changeCard(id, () => ({ done: true }));\n}\n\nfunction removeCard(id) {\n  let from;\n  return {\n    apply(board) {\n      from = board.find(id);\n      from.column.cards.splice(from.index, 1);\n    },\n    undo() {\n      from.column.cards.splice(from.index, 0, from.card);\n    },\n  };\n}\n\nfunction changeCard(id, changes) {\n  let before;\n  return {\n    apply(board) {\n      const { card } = board.find(id);\n      const after = changes();\n      before = { ...card };\n      Object.assign(card, after);\n    },\n    undo(board) {\n      Object.assign(board.find(id).card, before);\n    },\n  };\n}\n\nfunction checkTitle(title) {\n  if (typeof title !== \"string\" || !title.trim()) throw new BadChange(\"A card needs a title\");\n  return title;\n}\n\nmodule.exports = { addCard, moveCard, renameCard, finishCard, removeCard };\n"
+  },
+  {
+   "path": "board/duplicates.js",
+   "content": "\"use strict\";\n\n/**\n * Titles that are on more than one card, as `[{ title, ids }]`.\n *\n * There is one group for each such title, with the ids of all its cards. Groups are in the order in which\n * their first card stands on the board, and so are the ids in a group; `board.cards()` gives that order.\n * Two titles are the same only if they are exactly equal.\n */\nfunction duplicateTitles(board) {\n  const groups = [];\n  const cards = board.cards();\n  cards.forEach((card, index) => {\n    const isFirst = cards.findIndex((other) => other.title === card.title) === index;\n    if (!isFirst) return;\n    const ids = cards.filter((other) => other.title === card.title).map((other) => other.id);\n    if (ids.length > 1) groups.push({ title: card.title, ids });\n  });\n  return groups;\n}\n\nmodule.exports = { duplicateTitles };\n"
+  },
+  {
+   "path": "board/errors.js",
+   "content": "\"use strict\";\n\n/** Everything the library throws on purpose. */\nclass BoardError extends Error {}\n\nclass UnknownCard extends BoardError {\n  constructor(id) {\n    super(`There is no card ${id} on the board`);\n    this.id = id;\n  }\n}\n\nclass UnknownColumn extends BoardError {\n  constructor(name) {\n    super(`There is no column called ${name}`);\n    this.column = name;\n  }\n}\n\n/** A change that makes no sense, for example an empty title. */\nclass BadChange extends BoardError {}\n\nmodule.exports = { BoardError, UnknownCard, UnknownColumn, BadChange };\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    command.apply(this.board);\n    this.made.push(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/text.js",
+   "content": "\"use strict\";\n\n/** The board as text, one line per card: `Doing: 3 Write the invitation (done)`. */\nfunction toText(board) {\n  return board.columns\n    .flatMap((column) => column.cards.map((card) => `${column.name}: ${card.id} ${card.title}${card.done ? \" (done)\" : \"\"}`))\n    .join(\"\\n\");\n}\n\n/** How far each column is: `[{ name, cards, done }]`. */\nfunction progress(board) {\n  return board.columns.map(({ name, cards }) => ({\n    name,\n    cards: cards.length,\n    done: cards.filter((card) => card.done).length,\n  }));\n}\n\nmodule.exports = { toText, progress };\n"
+  },
+  {
+   "path": "README.md",
+   "content": "# Task board\n\nA board with columns of cards, where every change can be undone. Everything is in memory.\n\n    board/board.js        Board: the columns, the cards and the archive\n    board/errors.js       everything the library throws\n    board/commands.js     the changes: add, move, rename, finish, remove\n    board/history.js      History: making changes, undo and redo\n    board/archive.js      moving finished cards away, as one change\n    board/duplicates.js   cards that say the same\n    board/text.js         the board as text\n\n## Rules\n\n- A change is a command: an object with `apply(board)` and `undo(board)`. A command is only ever undone\n  when the board is as it was right after it was applied.\n- `undo` takes back the latest change that is still in place, and can be used again and again until\n  nothing is left. `redo` makes the changes that were taken back again, one at a time, the latest undone\n  first, until all of them are back.\n- Making a new change ends that: whatever was undone before it can't be redone any more.\n- A command that can't be applied throws and leaves everything as it was: the board, and also what can be\n  undone and redone.\n- Undoing puts every card back exactly where it was.\n\n## Tests\n\n    node --test\n"
+  },
+  {
+   "path": "tests/archive.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { archiveFinished } = require(\"../board/archive\");\nconst { Board } = require(\"../board/board\");\nconst { addCard, finishCard } = require(\"../board/commands\");\nconst { History } = require(\"../board/history\");\n\n/** A board from text: `[\"a* b\", \"c\"]` has two columns, and a is finished. */\nfunction boardWith(...columns) {\n  const board = new Board(columns.map((_, i) => `Column ${i + 1}`));\n  const history = new History(board);\n  columns.forEach((text, i) => {\n    for (const word of text.split(\" \").filter(Boolean)) {\n      history.run(addCard(`Column ${i + 1}`, word.replace(\"*\", \"\")));\n      if (word.endsWith(\"*\")) history.run(finishCard(board.nextId - 1));\n    }\n  });\n  const titles = (cards) => cards.map((card) => card.title).join(\" \");\n  return { board, history, state: () => [...board.columns.map((column) => titles(column.cards)), `archive: ${titles(board.archive)}`] };\n}\n\ndescribe(\"archive\", () => {\n  test(\"finished cards go to the archive\", () => {\n    const { history, state } = boardWith(\"a* b c*\", \"d e*\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"b\", \"d\", \"archive: a c e\"]);\n  });\n\n  test(\"undo puts a card back where it was\", () => {\n    const { history, state } = boardWith(\"a b* c\", \"d*\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"a c\", \"\", \"archive: b d\"]);\n    history.undo();\n    assert.deepEqual(state(), [\"a b c\", \"d\", \"archive: \"]);\n  });\n\n  test(\"redo archives them again\", () => {\n    const { history, state } = boardWith(\"a* b\");\n    history.run(archiveFinished());\n    history.undo();\n    history.redo();\n    assert.deepEqual(state(), [\"b\", \"archive: a\"]);\n  });\n\n  test(\"nothing is finished\", () => {\n    const { history, state } = boardWith(\"a b\");\n    history.run(archiveFinished());\n    assert.deepEqual(state(), [\"a b\", \"archive: \"]);\n    history.undo();\n    assert.deepEqual(state(), [\"a b\", \"archive: \"]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/duplicates.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { describe, test } = require(\"node:test\");\nconst { Board } = require(\"../board/board\");\nconst { duplicateTitles } = require(\"../board/duplicates\");\n\nfunction boardWith(...columns) {\n  const board = new Board(columns.map((_, i) => `Column ${i + 1}`));\n  columns.forEach((titles, i) => {\n    board.columns[i].cards = titles.map((title) => ({ id: board.nextId++, title, done: false }));\n  });\n  return board;\n}\nconst cpuSeconds = () => process.cpuUsage().user / 1e6;\n\ndescribe(\"duplicates\", () => {\n  test(\"no title twice\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"Food\"], [\"Cake\"])), []);\n  });\n\n  test(\"the same title in two columns\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"Food\"], [\"Cake\", \"Music\"])), [{ title: \"Music\", ids: [1, 4] }]);\n  });\n\n  test(\"titles have to be exactly equal\", () => {\n    assert.deepEqual(duplicateTitles(boardWith([\"Music\", \"music\", \"Music \"])), []);\n  });\n\n  test(\"the group whose first card comes first is first\", () => {\n    const groups = duplicateTitles(boardWith([\"Music\", \"Cake\"], [\"Cake\", \"Music\"]));\n    assert.deepEqual(groups, [{ title: \"Music\", ids: [1, 4] }, { title: \"Cake\", ids: [2, 3] }]);\n  });\n\n  test(\"a board with many cards is fast\", () => {\n    const board = boardWith(Array.from({ length: 30_000 }, (_, n) => `Card ${n}`), [\"Card 29999\"]);\n    const began = cpuSeconds();\n    const groups = duplicateTitles(board);\n    assert.ok(cpuSeconds() - began < 0.5, \"it took too long\");\n    assert.deepEqual(groups, [{ title: \"Card 29999\", ids: [30_000, 30_001] }]);\n  });\n});\n"
+  },
+  {
+   "path": "tests/history.test.js",
+   "content": "\"use strict\";\nconst assert = require(\"node:assert/strict\");\nconst { beforeEach, describe, test } = require(\"node:test\");\nconst { Board } = require(\"../board/board\");\nconst { addCard, finishCard, moveCard, removeCard, renameCard } = require(\"../board/commands\");\nconst { BadChange, UnknownCard, UnknownColumn } = require(\"../board/errors\");\nconst { History } = require(\"../board/history\");\nconst { progress, toText } = require(\"../board/text\");\n\ndescribe(\"history\", () => {\n  let board;\n  let history;\n  beforeEach(() => {\n    board = new Board([\"To do\", \"Doing\"]);\n    history = new History(board);\n    history.run(addCard(\"To do\", \"Invitations\"));\n    history.run(addCard(\"To do\", \"Music\"));\n  });\n  const titles = () => board.columns.map((column) => column.cards.map((card) => card.title));\n\n  test(\"changes show up on the board\", () => {\n    history.run(moveCard(1, \"Doing\"));\n    history.run(finishCard(2));\n    assert.equal(toText(board), \"To do: 2 Music (done)\\nDoing: 1 Invitations\");\n    assert.deepEqual(progress(board)[0], { name: \"To do\", cards: 1, done: 1 });\n  });\n\n  test(\"undo takes changes back one by one\", () => {\n    history.run(renameCard(1, \"Letters\"));\n    history.run(moveCard(2, \"To do\", 0));\n    assert.deepEqual(titles(), [[\"Music\", \"Letters\"], []]);\n    history.undo();\n    assert.deepEqual(titles(), [[\"Letters\", \"Music\"], []]);\n    history.undo();\n    assert.deepEqual(titles(), [[\"Invitations\", \"Music\"], []]);\n  });\n\n  test(\"redo makes a change again\", () => {\n    history.run(removeCard(1));\n    history.undo();\n    assert.equal(history.redo(), true);\n    assert.deepEqual(titles(), [[\"Music\"], []]);\n    assert.equal(history.redo(), false);\n  });\n\n  test(\"a new change after an undo leaves nothing to redo\", () => {\n    history.run(renameCard(1, \"Letters\"));\n    history.undo();\n    history.run(removeCard(1));\n    assert.equal(history.canRedo, false);\n    assert.equal(history.redo(), false);\n    assert.deepEqual(titles(), [[\"Music\"], []]);\n  });\n\n  test(\"with nothing left to undo\", () => {\n    assert.deepEqual([history.undo(), history.undo(), history.undo()], [true, true, false]);\n    assert.equal(history.canUndo, false);\n  });\n\n  test(\"changes that cannot be made\", () => {\n    assert.throws(() => history.run(renameCard(9, \"x\")), UnknownCard);\n    assert.throws(() => history.run(renameCard(1, \" \")), BadChange);\n    assert.throws(() => history.run(moveCard(1, \"Done\")), UnknownColumn);\n    assert.deepEqual(titles(), [[\"Invitations\", \"Music\"], []]);\n  });\n});\n"
+  },
+  {
+   "path": "board/history.js",
+   "content": "\"use strict\";\n\n/** Makes changes to a board and remembers them. The README has the rules. */\nclass History {\n  constructor(board) {\n    this.board = board;\n    this.made = []; // the latest at the end\n    this.undone = [];\n  }\n\n  /** Make a change. Throws whatever the command throws. */\n  run(command) {\n    command.apply(this.board);\n    this.made.push(command);\n    this.undone = [];\n  }\n\n  /** Take the latest change back. Returns false when there is nothing to undo. */\n  undo() {\n    const command = this.made.pop();\n    if (!command) return false;\n    command.undo(this.board);\n    this.undone.push(command);\n    return true;\n  }\n\n  /** Make the change that was undone last again. Returns false when there is nothing to redo. */\n  redo() {\n    const command = this.undone.pop();\n    if (!command) return false;\n    command.apply(this.board);\n    this.made.push(command);\n    return true;\n  }\n\n  get canUndo() {\n    return this.made.length > 0;\n  }\n\n  get canRedo() {\n    return this.undone.length > 0;\n  }\n}\n\nmodule.exports = { History };\n"
+  },
+  {
+   "path": "board/archive.js",
+   "content": "\"use strict\";\n\n/**\n * A command that moves every finished card from the board to the end of `board.archive`, in the order of\n * `board.cards()`: column by column from the left, and from top to bottom. The other cards stay in their\n * columns, in the same order.\n *\n * Undoing it takes those cards off the archive and puts each back exactly where it was: from a column with\n * a, b, c and d, of which a and c are finished, b and d stay, and undo makes it a, b, c and d again. Like\n * every command it can be redone after that. When no card is finished, applying it changes nothing.\n */\nfunction archiveFinished() {\n  let before; // each column's cards as they were\n  let moved;\n  return {\n    apply(board) {\n      before = board.columns.map((column) => column.cards);\n      moved = board.cards().filter((card) => card.done);\n      for (const column of board.columns) column.cards = column.cards.filter((card) => !card.done);\n      board.archive.push(...moved);\n    },\n    undo(board) {\n      board.columns.forEach((column, i) => (column.cards = before[i]));\n      board.archive.splice(board.archive.length - moved.length);\n    },\n  };\n}\n\nmodule.exports = { archiveFinished };\n"
+  }
+ ]
+}

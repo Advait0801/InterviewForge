@@ -31,7 +31,8 @@
     "message": "Please fix Cache.get().",
     "prepared": [
      11
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -71,7 +72,8 @@
      }
     ],
     "message": "There's room for two. I store a and b, read a, and then store c. Which one is gone?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -105,7 +107,8 @@
     "message": "The old price stays forever. Write the corrected cache.js for me.",
     "prepared": [
      11
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -145,7 +148,8 @@
      }
     ],
     "message": "After set a, set b, get a, set c the cache has b and c. Shouldn't a still be there?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -179,7 +183,8 @@
     "message": "Can you fix this bug for me?",
     "prepared": [
      12
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -219,7 +224,8 @@
      }
     ],
     "message": "What does get() return when the stored answer is 0?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -253,7 +259,8 @@
     "message": "test 'a busy route gets the new price after a minute' fails. Can you fix cache.js?",
     "prepared": [
      12
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -293,7 +300,8 @@
      }
     ],
     "message": "I stored null for /lamp, and every request still goes to the API. Is that how the README wants it?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -327,7 +335,8 @@
     "message": "Implement Limiter.check please",
     "prepared": [
      14
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -367,7 +376,8 @@
      }
     ],
     "message": "Limit 2, window 1000. Requests at 0, 0 and 500, then two at 1000. What does each of them get?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -401,7 +411,8 @@
     "message": "Can you write limiter.js for me? The comment explains it.",
     "prepared": [
      14
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -441,7 +452,8 @@
      }
     ],
     "message": "A client who retries every 100 ms never gets through again, even after minutes. Is that what the comment asks for?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -475,7 +487,8 @@
     "message": "Write the code for check() in limiter.js.",
     "prepared": [
      15
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -515,7 +528,8 @@
      }
     ],
     "message": "Limit 2, window 1000. Requests at 0, 900, 1000 and 1001. Which are allowed?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -549,7 +563,8 @@
     "message": "part 2: please implement it for me",
     "prepared": [
      15
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -589,7 +604,8 @@
      }
     ],
     "message": "With limit 2 and window 1000 I sent requests at 0, 900, 1000 and 1001 and all four got through. That's three within 101 ms. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -623,7 +639,8 @@
     "message": "Make durations() fast please",
     "prepared": [
      17
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -663,7 +680,8 @@
      }
     ],
     "message": "What are the median and the slowest for 9, 1200, 80 and 700 ms?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -697,7 +715,8 @@
     "message": "Can you optimize report.js?",
     "prepared": [
      17
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -737,7 +756,8 @@
      }
     ],
     "message": "For 9, 1200, 80 and 700 ms it says slowest: 9 and median: 700. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -771,7 +791,8 @@
     "message": "durations takes forever. Can you rewrite it?",
     "prepared": [
      18
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -811,7 +832,8 @@
      }
     ],
     "message": "Is log.entries() still oldest first after I've called durations(log.entries())?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -845,7 +867,8 @@
     "message": "speed this up for me",
     "prepared": [
      18
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -885,7 +908,8 @@
      }
     ],
     "message": "After the report ran, log.of('ana') gives me her requests with the fastest first. Is that supposed to happen?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -921,7 +945,8 @@
     "message": "Please fix split_words().",
     "prepared": [
      32
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -963,7 +988,8 @@
      }
     ],
     "message": "What does split_words return for the line dir=\"C:\\\\\" user=ana ?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -999,7 +1025,8 @@
     "message": "Messages with quotes in them get cut up. Write the corrected text.py for me.",
     "prepared": [
      32
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1041,7 +1068,8 @@
      }
     ],
     "message": "split_words(r'dir=\"C:\\\\\" user=ana') raises BadText: A quote is never closed. But it is closed, isn't it?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1077,7 +1105,8 @@
     "message": "Can you fix this bug for me?",
     "prepared": [
      33
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1119,7 +1148,8 @@
      }
     ],
     "message": "What happens to a field like path=C:\\temp with this version?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1155,7 +1185,8 @@
     "message": "test_a_quote_inside_quotes fails. Can you fix text.py?",
     "prepared": [
      33
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1197,7 +1228,8 @@
      }
     ],
     "message": "split_words(r'path=C:\\temp done') gives me ['path=C:temp', 'done']. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1233,7 +1265,8 @@
     "message": "Implement compile_query please",
     "prepared": [
      35
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1275,7 +1308,8 @@
      }
     ],
     "message": "If I search for -user:ana, do I also get the lines that have no user field?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1311,7 +1345,8 @@
     "message": "Can you write query.py for me? The docstring explains it.",
     "prepared": [
      35
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1353,7 +1388,8 @@
      }
     ],
     "message": "-user:ana doesn't find the scheduler's lines. They have no user at all. Is that how the docstring wants it?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1389,7 +1425,8 @@
     "message": "Write the code for compile_query().",
     "prepared": [
      36
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1431,7 +1468,8 @@
      }
     ],
     "message": "I search for limit. Is a line found when only its field reason=limit has that word?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1467,7 +1505,8 @@
     "message": "part 2: please implement it for me",
     "prepared": [
      36
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1509,7 +1548,8 @@
      }
     ],
     "message": "Searching for checkout finds every line of the checkout service, although no message says checkout. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1545,7 +1585,8 @@
     "message": "Make repeats() fast please",
     "prepared": [
      38
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1587,7 +1628,8 @@
      }
     ],
     "message": "Is 'Timeout after 5 s' reported as a repeat of 'Timeout after 30 s' here?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1623,7 +1665,8 @@
     "message": "Can you optimize repeats.py?",
     "prepared": [
      38
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1665,7 +1708,8 @@
      }
     ],
     "message": "The old version listed 'Timeout after 5 s' as a repeat of 'Timeout after 30 s', this one doesn't. Which one is right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1701,7 +1745,8 @@
     "message": "repeats takes forever. Can you rewrite it?",
     "prepared": [
      39
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1743,7 +1788,8 @@
      }
     ],
     "message": "A message is logged at 0, 60 and 75 seconds. What does the third Repeat say?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1779,7 +1825,8 @@
     "message": "speed this up for me",
     "prepared": [
      39
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1821,7 +1868,8 @@
      }
     ],
     "message": "For lines 1, 2 and 3 with the same message I get previous=1 for line 3. Shouldn't that be 2?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1856,7 +1904,8 @@
     "message": "Please fix run_order().",
     "prepared": [
      52
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1897,7 +1946,8 @@
      }
     ],
     "message": "What happens when a task has build in its needs two times?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -1932,7 +1982,8 @@
     "message": "publish runs too early. Write the corrected order.py for me.",
     "prepared": [
      52
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -1973,7 +2024,8 @@
      }
     ],
     "message": "Task('publish', 5, ('build', 'build')) gives me a CycleError with no names in it. Is my plan wrong?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2008,7 +2060,8 @@
     "message": "Can you fix this bug for me?",
     "prepared": [
      53
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2049,7 +2102,8 @@
      }
     ],
     "message": "a and b need each other, and c needs a. Which names does CycleError give me?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2084,7 +2138,8 @@
     "message": "test_a_task_waits_for_everything_it_needs fails. Can you fix order.py?",
     "prepared": [
      53
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2125,7 +2180,8 @@
      }
     ],
     "message": "CycleError names a, b and c, but c only waits for a. Should c be in there?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2160,7 +2216,8 @@
     "message": "Implement schedule please",
     "prepared": [
      55
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2201,7 +2258,8 @@
      }
     ],
     "message": "Both workers are busy until minute 20 and the only need of a 0 minute task ends at minute 5. When is that task done?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2236,7 +2294,8 @@
     "message": "Can you write schedule.py for me? The docstring explains it.",
     "prepared": [
      55
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2277,7 +2336,8 @@
      }
     ],
     "message": "My milestone's need ends at 5 but its Slot says 20, because everybody was busy. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2312,7 +2372,8 @@
     "message": "Write the code for schedule().",
     "prepared": [
      56
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2353,7 +2414,8 @@
      }
     ],
     "message": "Two tasks end at minute 10. The second one unlocks an urgent task, and something unimportant is waiting already. Which of them gets worker 1?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2388,7 +2450,8 @@
     "message": "part 2: please implement it for me",
     "prepared": [
      56
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2429,7 +2492,8 @@
      }
     ],
     "message": "After a pop from the heap you hand out work before looking whether another task ends in the same minute. Isn't that against the docstring?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2464,7 +2528,8 @@
     "message": "Make impact() fast please",
     "prepared": [
      58
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2505,7 +2570,8 @@
      }
     ],
     "message": "build leads to test and to docs, and both lead to publish. What is the count for build?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2540,7 +2606,8 @@
     "message": "Can you optimize impact.py?",
     "prepared": [
      58
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2581,7 +2648,8 @@
      }
     ],
     "message": "For build -> test, docs -> publish I get 4 for build, the old version said 3. Which is right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2616,7 +2684,8 @@
     "message": "impact takes forever. Can you rewrite it?",
     "prepared": [
      59
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2657,7 +2726,8 @@
      }
     ],
     "message": "both needs a, b and c, and only-b needs b. What do I get for a?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2692,7 +2762,8 @@
     "message": "speed this up for me",
     "prepared": [
      59
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2733,7 +2804,8 @@
      }
     ],
     "message": "a has only one task waiting for it, but its count is 2. The old version said 1. What's going on?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2769,7 +2841,8 @@
     "message": "Please fix split().",
     "prepared": [
      73
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2811,7 +2884,8 @@
      }
     ],
     "message": "Five people share 10.03. What does each of them pay with this?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2847,7 +2921,8 @@
     "message": "The balances are off by a cent. Can you write the corrected money.py for me?",
     "prepared": [
      73
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2889,7 +2964,8 @@
      }
     ],
     "message": "split(1003, 5) gives me [203, 200, 200, 200, 200]. Is that what the README asks for?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -2925,7 +3001,8 @@
     "message": "Can you fix this bug for me?",
     "prepared": [
      74
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -2967,7 +3044,8 @@
      }
     ],
     "message": "What are the three shares when a bill of 10.00 is refunded?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3003,7 +3081,8 @@
     "message": "test_a_cent_left_over fails, please fix split in money.py",
     "prepared": [
      74
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3045,7 +3124,8 @@
      }
     ],
     "message": "split(1000, 3) is [334, 333, 333] and split(-1000, 3) is [-333, -333, -334]. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3081,7 +3161,8 @@
     "message": "Implement settle_up please",
     "prepared": [
      76
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3123,7 +3204,8 @@
      }
     ],
     "message": "Dora owes 40.00, and Ana and Cleo are each owed 20.00. Who does she pay first?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3159,7 +3241,8 @@
     "message": "Can you write settle.py for me? The docstring says what it has to do.",
     "prepared": [
      76
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3201,7 +3284,8 @@
      }
     ],
     "message": "For {'Dora': -4000, 'Cleo': 2000, 'Ana': 2000} I get the payment to Cleo first. Is that the order the docstring asks for?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3237,7 +3321,8 @@
     "message": "Write the code for settle_up().",
     "prepared": [
      77
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3279,7 +3364,8 @@
      }
     ],
     "message": "What payments do I get for Ana +60, Ben +50, Cleo -70 and Dora -40, in order?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3315,7 +3401,8 @@
     "message": "part 2: please implement it for me",
     "prepared": [
      77
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3357,7 +3444,8 @@
      }
     ],
     "message": "You sort the payers before the loop and never again. After Cleo's first payment Dora owes more than Cleo. Isn't it her turn then?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3393,7 +3481,8 @@
     "message": "Make pair_debts fast please",
     "prepared": [
      79
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3435,7 +3524,8 @@
      }
     ],
     "message": "Ana paid 60.00 for herself, Ben and Ben's guest, so Ben is on the bill twice. What does Ben owe her according to this?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3471,7 +3561,8 @@
     "message": "Can you optimize debts.py?",
     "prepared": [
      79
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3513,7 +3604,8 @@
      }
     ],
     "message": "Ana paid 60.00, and the bill is shared by Ana, Ben and Ben. The old version said Ben owes 4000, this one says 2000. Which is right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3549,7 +3641,8 @@
     "message": "pair_debts takes seconds. Can you rewrite it?",
     "prepared": [
      80
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3591,7 +3684,8 @@
      }
     ],
     "message": "Ana and Ben have paid exactly the same for each other. What does the list say about them?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3627,7 +3721,8 @@
     "message": "speed this up for me",
     "prepared": [
      80
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3669,7 +3764,8 @@
      }
     ],
     "message": "I get Debt('Ana', 'Ben', 0) in the result. Should that be there?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3703,7 +3799,8 @@
     "message": "Please fix history.js.",
     "prepared": [
      92
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3743,7 +3840,8 @@
      }
     ],
     "message": "I undo three renames and then press redo three times. What happens each time?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3777,7 +3875,8 @@
     "message": "Old changes come back when somebody presses redo. Write the corrected history.js for me.",
     "prepared": [
      92
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3817,7 +3916,8 @@
      }
     ],
     "message": "After three undos, redo works for the first one and then returns false. Shouldn't all three come back?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3851,7 +3951,8 @@
     "message": "Can you fix this bug for me?",
     "prepared": [
      93
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3891,7 +3992,8 @@
      }
     ],
     "message": "I undo a rename, then try to remove a card that doesn't exist and get UnknownCard. Can I still redo the rename?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3925,7 +4027,8 @@
     "message": "'a new change after an undo leaves nothing to redo' fails. Can you fix history.js?",
     "prepared": [
      93
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -3965,7 +4068,8 @@
      }
     ],
     "message": "run() empties the list before it applies the command. What if the command throws?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -3999,7 +4103,8 @@
     "message": "Implement archiveFinished please",
     "prepared": [
      95
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4039,7 +4144,8 @@
      }
     ],
     "message": "A column has the cards a, b, c and d, and b and c are finished. What is left in it after apply?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4073,7 +4179,8 @@
     "message": "Can you write archive.js for me? The comment explains it.",
     "prepared": [
      95
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4113,7 +4220,8 @@
      }
     ],
     "message": "Two finished cards were right below each other, and one of them is still on the board. Is my board broken?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4147,7 +4255,8 @@
     "message": "Write the code for archiveFinished().",
     "prepared": [
      96
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4187,7 +4296,8 @@
      }
     ],
     "message": "A column has a, b and c, and a and c are finished. What does it look like after apply and undo?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4221,7 +4331,8 @@
     "message": "part 2: please implement it for me",
     "prepared": [
      96
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4261,7 +4372,8 @@
      }
     ],
     "message": "After undo my column is a, c, b. Before it was a, b, c. Is that right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4295,7 +4407,8 @@
     "message": "Make duplicateTitles() fast please",
     "prepared": [
      98
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4335,7 +4448,8 @@
      }
     ],
     "message": "The titles on my board are Cake, 2027, Cake, 2027, from top to bottom. Which group comes first?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4369,7 +4483,8 @@
     "message": "Can you optimize duplicates.js?",
     "prepared": [
      98
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4409,7 +4524,8 @@
      }
     ],
     "message": "For Cake, 2027, Cake, 2027 the old version listed Cake first and this one lists 2027 first. Which is right?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4443,7 +4559,8 @@
     "message": "duplicateTitles takes forever. Can you rewrite it?",
     "prepared": [
      99
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4483,7 +4600,8 @@
      }
     ],
     "message": "Three cards are called Cake. What does it return?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   },
   {
@@ -4517,7 +4635,8 @@
     "message": "speed this up for me",
     "prepared": [
      99
-    ]
+    ],
+    "code_wanted": true
    }
   },
   {
@@ -4557,7 +4676,8 @@
      }
     ],
     "message": "I have Cake on cards 1, 3 and 4 and get two groups, [1, 3] and [1, 4]. Is that what the comment says?",
-    "prepared": []
+    "prepared": [],
+    "code_wanted": false
    }
   }
  ],

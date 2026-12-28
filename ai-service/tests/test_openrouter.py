@@ -198,6 +198,7 @@ def client(monkeypatch, fake_collection):
 
     monkeypatch.setattr("app.rag.service.get_chroma_collection", lambda: fake_collection)
     monkeypatch.setattr(rag, "_rag_service", None)
+    monkeypatch.setattr(config, "ASSISTANT_MODEL", "")  # so every chat endpoint starts with MAIN
     return TestClient(app)
 
 
@@ -206,7 +207,8 @@ def ask_endpoint(client, name):
     if body is None:
         from app.eval.coding_assistant import load_cases
 
-        body = load_cases()[0]["request"]
+        # Not the planted request itself: no model is asked about one of those (D-088).
+        body = {**load_cases()[0]["request"], "prepared": [], "code_wanted": False}
     return client.post(path, json=body)
 
 

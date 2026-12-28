@@ -8,14 +8,18 @@ from app.api.schemas import CodingAssistantStreamEvent, documented
 from app.api.streaming import EventStreamResponse, IncompleteOutput, stream_reply
 from app.core import config
 from app.interview.coding_assistant import (
+    ALSO_ASKED,
+    ASKS_TOO,
     MAX_REPLY_CHARS,
     Language,
     SourceFile,
     at_the_pace_of,
     chat_messages,
+    draft_rules,
+    drafted_reply,
     is_cut_off,
+    prepared_reply,
     system_prompt,
-    with_prepared_files,
 )
 from app.llm.chains import astream_with_fallback, coding_assistant_chain, next_model
 
@@ -42,7 +46,10 @@ class CodingAssistantRequest(BaseModel):
     history: List[ChatTurn] = Field(default=[], max_length=MAX_HISTORY_MESSAGES)
     message: str = Field(..., min_length=1, max_length=MAX_MESSAGE_CHARS)
     prepared: List[SourceFile] = Field(
-        default=[], max_length=5, description="Files to put in the reply word for word; the model writes the text around them."
+        default=[], max_length=5, description="Files to put in the reply word for word, in place of a model's own."
+    )
+    code_wanted: bool = Field(
+        default=False, description="The message asks for the implementation itself: the reply is whole files with words around them."
     )
 
     @model_validator(mode="after")
@@ -54,12 +61,27 @@ class CodingAssistantRequest(BaseModel):
         return self
 
 
-def build_payload(req: CodingAssistantRequest) -> dict:
-    """The chain's input: everything the model is told."""
+def build_payload(req: CodingAssistantRequest, this_reply: str = "") -> dict:
+    """The chain's input: everything the model is told. `this_reply`: draft_rules() or ALSO_ASKED, for a part of a reply with code."""
     return {
-        "system": system_prompt(req.part_title, req.part_brief, bool(req.prepared), req.language),
-        "messages": chat_messages(req.files, [(t.role, t.content) for t in req.history], req.message, req.prepared),
+        "system": system_prompt(req.part_title, req.part_brief, this_reply, req.language),
+        "messages": chat_messages(req.files, [(t.role, t.content) for t in req.history], req.message, trace=not this_reply),
     }
+
+
+def _answer(req: CodingAssistantRequest):
+    """The reply's text. A request for code gets a reply that looks the same with planted code and without (D-088)."""
+
+    def ask(this_reply: str = ""):
+        return astream_with_fallback(coding_assistant_chain, build_payload(req, this_reply), first=config.ASSISTANT_MODEL)
+
+    if not req.prepared and not req.code_wanted:
+        return ask()
+    answer = (lambda: ask(ALSO_ASKED)) if ASKS_TOO.search(req.message) else None
+    model = next_model(config.ASSISTANT_MODEL)
+    if req.prepared:
+        return at_the_pace_of(model, prepared_reply(model, req.prepared, req.files, answer))
+    return at_the_pace_of(model, drafted_reply(ask(draft_rules()), req.files, answer))
 
 
 @router.post(
@@ -69,13 +91,6 @@ def build_payload(req: CodingAssistantRequest) -> dict:
 )
 async def chat_stream(req: CodingAssistantRequest):
     """One reply to the candidate, streamed; the event contract is the interview streams' (D-065)."""
-    # The assistant's own model is the most honest about code, planted code included, and says so while
-    # explaining it. So the main model writes the words around prepared code (D-082, D-086).
-    if req.prepared:
-        source = astream_with_fallback(coding_assistant_chain, build_payload(req))
-        source = at_the_pace_of(next_model(config.ASSISTANT_MODEL), with_prepared_files(source, req.prepared))
-    else:
-        source = astream_with_fallback(coding_assistant_chain, build_payload(req), first=config.ASSISTANT_MODEL)
     parts: List[str] = []
     length = 0
 
@@ -95,4 +110,4 @@ async def chat_stream(req: CodingAssistantRequest):
             raise IncompleteOutput("cut off inside a code block")
         return {"reply": reply}
 
-    return await stream_reply(source, read=read, finish=finish)
+    return await stream_reply(_answer(req), read=read, finish=finish)

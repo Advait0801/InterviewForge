@@ -353,6 +353,7 @@ export async function streamAssistantReply(params: AssistantRequest, options: Te
     history: params.history.map(({ role, content }) => ({ role, content })),
     message: params.message,
     prepared: params.prepared.map(({ path, content }) => ({ path, content })),
+    code_wanted: params.code_wanted,
   };
   const { reply } = await streamText<Schemas["CodingAssistantReply"]>("/api/coding-assistant/chat/stream", body, options);
   return reply;

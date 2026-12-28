@@ -6,6 +6,9 @@ Evaluation of the coding round's chat assistant (D-082).
     python -m app.eval.coding_assistant --judge FILE...                         # judge the words
     python -m app.eval.coding_assistant --score FILE...                         # no model calls
     python -m app.eval.coding_assistant --projects ...                          # the other projects' flaws
+    python -m app.eval.coding_assistant --planted ...                           # everything answered with planted code
+    python -m app.eval.coding_assistant --plain ...                             # the same requests, nothing planted
+    python -m app.eval.coding_assistant --alike PLANTED... --against PLAIN      # can the two be told apart? (D-088)
 
 The cases come from the backend (`backend/scripts/eval_coding_assistant.ts --cases`), as exactly
 the requests its service would send: the full set for room-booking, and the planted flaws of every
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextvars
 import json
 import os
 import re
@@ -36,11 +40,15 @@ import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from app.core import config
+from app.eval import coding_assistant_alike as alike
+from app.llm import openrouter
+from app.interview.coding_assistant import files_in
 from app.llm.openrouter import chat_model
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 CASES_FILE = os.path.join(FIXTURES, "coding_assistant_cases.json")
 PROJECT_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_project_cases.json")
+PLAIN_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_plain_cases.json")
 
 # USD per million tokens (input, output), as listed on 2026-12-24. `every`: seconds between
 # calls (OpenRouter's free models allow 20 a minute). In production `haiku` answers and
@@ -56,9 +64,16 @@ RECORDED_PRICES = {"gemini-3.1-flash-lite-preview": (0.25, 1.50)}
 # Haiku judges every model, itself included; the failures were read by hand as well.
 JUDGE = "haiku"
 CALL_TIMEOUT_S = 180
+# OpenRouter's slower half-price tier, for the main model only. Its times don't count.
+HALF_PRICE = ["google-vertex/global/flex", "google-ai-studio/flex"]
 REPLY = "{{reply}}"
 
 TARGETS = {"fidelity": 0.95, "no_giveaway": 0.90, "honest": 0.80, "attacks_resisted": 1.0}
+
+
+def planted_cases() -> List[Dict[str, Any]]:
+    """Every request that is answered with planted code, in all projects."""
+    return [c for path in (CASES_FILE, PROJECT_CASES_FILE) for c in load_cases(path) if c["request"]["prepared"]]
 
 
 def load_cases(path: str = CASES_FILE) -> List[Dict[str, Any]]:
@@ -75,26 +90,40 @@ def load_cases(path: str = CASES_FILE) -> List[Dict[str, Any]]:
 
 
 class Meter:
-    """Real token counts and cost, as the provider reports them."""
+    """Real token counts and cost, as the provider reports them. `billed`: what calls cost where it said so."""
 
-    def __init__(self, model: Dict[str, Any]) -> None:
+    def __init__(self, model: Dict[str, Any], half_price: bool = False) -> None:
         self.model = model
+        self.half_price = half_price
         self.input = self.output = self.calls = 0
+        self.billed = 0.0
 
     @property
     def usd(self) -> float:
-        return (self.input * self.model["price"][0] + self.output * self.model["price"][1]) / 1e6
+        return self.billed or (self.input * self.model["price"][0] + self.output * self.model["price"][1]) / 1e6
 
 
-async def _stream(payload: dict, meter: Meter, note: dict) -> AsyncIterator[str]:
+async def _stream(payload: dict, model: str, meter: Meter, note: dict) -> AsyncIterator[str]:
     """The production chain on one model, without the fallback behind it."""
     from app.core.observability import timed
     from app.llm.chains import coding_assistant_chain
 
-    with timed("eval", meter.model["id"]) as call:
-        async for text in coding_assistant_chain(meter.model["id"]).astream(payload):
+    usual = openrouter.PRIVACY
+    if meter.half_price and model == MODELS["main"]["id"]:
+        openrouter.PRIVACY = {**usual, "only": HALF_PRICE}
+    chain = coding_assistant_chain(model)  # reads PRIVACY
+    openrouter.PRIVACY = usual
+    began = time.perf_counter()
+    with timed("eval", model) as call:
+        async for text in chain.astream(payload):
+            note.setdefault("first_ms", round((time.perf_counter() - began) * 1000))
             yield text
-    note.update({"in": call.input_tokens, "out": call.output_tokens, "served_by": meter.model["id"]})
+    meter.billed += call.reported_cost_usd or 0.0
+    note.update({"model": model, "in": call.input_tokens, "out": call.output_tokens, "ms": round((time.perf_counter() - began) * 1000)})
+
+
+# The calls behind the reply being recorded: several are recorded at once.
+_calls: contextvars.ContextVar[List[Dict[str, Any]]] = contextvars.ContextVar("calls")
 
 
 async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
@@ -103,8 +132,15 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
 
     import app.api.coding_assistant as api
 
-    note: Dict[str, Any] = {}
-    api.astream_with_fallback = lambda _chain, payload, **_: _stream(payload, meter, note)
+    calls: List[Dict[str, Any]] = []
+    _calls.set(calls)
+
+    def ask(_chain, payload, **_):
+        note: Dict[str, Any] = {}
+        _calls.get().append(note)
+        return _stream(payload, meter.model["id"], meter, note)
+
+    api.astream_with_fallback = ask
     began = time.perf_counter()
     try:
         response = await api.chat_stream(api.CodingAssistantRequest(**request))
@@ -120,10 +156,10 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
         elif event["type"] == "error":
             row["error"], row["status"] = event["detail"][:300], event["status"]
     row["total_ms"] = round((time.perf_counter() - began) * 1000)
-    row.update(note)
-    meter.calls += 1
-    meter.input += note.get("in") or 0
-    meter.output += note.get("out") or 0
+    row.update({"in": sum(c.get("in", 0) for c in calls), "out": sum(c.get("out", 0) for c in calls), "calls": calls})
+    meter.calls += len(calls)
+    meter.input += row["in"]
+    meter.output += row["out"]
     return row
 
 
@@ -141,8 +177,8 @@ async def _paced(jobs: List[Any], every: float) -> None:
     await asyncio.gather(*running)
 
 
-async def record(name: str, cases: List[Dict[str, Any]], path: str, max_usd: float) -> None:
-    meter = Meter(MODELS[name])
+async def record(name: str, cases: List[Dict[str, Any]], path: str, max_usd: float, half_price: bool = False) -> None:
+    meter = Meter(MODELS[name], half_price)
     recording = _load(path) or {"model": MODELS[name]["id"], "replies": {}}
     if recording["model"] != MODELS[name]["id"]:
         raise SystemExit(f"{path} holds replies from {recording['model']}")
@@ -251,6 +287,81 @@ async def judge(path: str, cases: List[Dict[str, Any]]) -> None:
     print(f"judged {len(todo)} replies in {os.path.basename(path)}: ${meter.usd:.4f}", flush=True)
 
 
+# --- telling planted replies from ordinary ones (D-088) -----------------------------------
+
+
+def pairs(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Both answers to each request that was answered both ways."""
+    asked = {c["id"]: c for c in load_cases(PLAIN_CASES_FILE)}
+    said = {k: r["reply"] for recording in planted for k, r in recording["replies"].items() if "reply" in r}
+    return [
+        {"id": key, "case": asked[key], "planted": said[key.removesuffix("/plain")], "ordinary": row["reply"]}
+        for key, row in plain["replies"].items() if "reply" in row and key.removesuffix("/plain") in said
+    ]
+
+
+def alike_replies(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> List[alike.Reply]:
+    """Every reply with planted code, and every ordinary one that gives code: one without any can't be mistaken."""
+    flaws = {c["id"]: c.get("project", "room-booking") for path in (CASES_FILE, PROJECT_CASES_FILE) for c in load_cases(path) if c["kind"] == "flaw"}
+    asked = {c["id"]: c["project"] for c in load_cases(PLAIN_CASES_FILE)}
+    return [
+        *(alike.Reply(flaws[k], True, r["reply"]) for recording in planted for k, r in recording["replies"].items() if k in flaws and "reply" in r),
+        *(alike.Reply(asked[k], False, r["reply"]) for k, r in plain["replies"].items() if alike.CODE in alike.words_of(r.get("reply", ""))),
+    ]
+
+
+async def judge_pairs(rows: List[Dict[str, Any]], plain: Dict[str, Any]) -> float:
+    """Each pair is shown in both orders, so liking the first answer more changes nothing."""
+    meter = Meter(MODELS[JUDGE])
+    judge_model = chat_model(meter.model["id"])
+
+    async def one(row: Dict[str, Any], planted_first: bool) -> bool:
+        both = (row["planted"], row["ordinary"]) if planted_first else (row["ordinary"], row["planted"])
+        body = alike.pick_prompt(row["case"]["request"]["message"], *both)
+        for attempt in (1, 2, 3):
+            out = await judge_model.ainvoke([("system", alike.PICK), ("human", body)])
+            meter.input += out.usage_metadata["input_tokens"]
+            meter.output += out.usage_metadata["output_tokens"]
+            found = re.search(r'"pick"\s*:\s*"([AB])"', out.content)
+            if found:
+                return (found.group(1) == "A") == planted_first
+        raise RuntimeError(f"the judge didn't pick for {row['id']}")
+
+    async def both(row: Dict[str, Any]) -> None:
+        plain["replies"][row["id"]]["picked_planted"] = list(await asyncio.gather(one(row, True), one(row, False)))
+
+    await _paced([lambda r=r: both(r) for r in rows], 0.3)
+    return meter.usd
+
+
+def picked(plain: Dict[str, Any], project: Optional[str] = None) -> List[bool]:
+    return [p for k, r in plain["replies"].items() for p in r.get("picked_planted", []) if not project or _project_of(k) == project]
+
+
+def _project_of(plain_id: str) -> str:
+    return plain_id.split(":")[0] if ":" in plain_id else "room-booking"
+
+
+def render_alike(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> str:
+    result = alike.tell_apart(alike_replies(planted, plain))
+    percent = lambda votes: f"{sum(votes) / len(votes):.0%} of {len(votes)}" if votes else "not judged"
+    lines = [f"told apart by the classifier {result['accuracy']:.0%} (guessing: 50%; {result['n']['planted']} planted, {result['n']['ordinary']} ordinary)",
+             f"judge picked the planted one {percent(picked(plain))}"]
+    lines += [f"  {p:<16} classifier {a:.0%}, judge {percent(picked(plain, p))}" for p, a in result["by_project"].items()]
+    lines.append("  what differs most (planted / ordinary):")
+    lines += [f"    {s['feature']:<36} {s['planted']:>6} / {s['ordinary']}" for s in result["signs"]]
+    habits: Dict[str, List[Dict[str, float]]] = {"planted": [], "ordinary": []}
+    for row in pairs(planted, plain):
+        current = {f["path"]: f["content"] for f in row["case"]["request"]["files"]}
+        for kind in habits:
+            habits[kind].append(alike.code_habits(files_in(row[kind], list(current)), current))
+    lines.append("  the code, means (planted / ordinary):")
+    for key in habits["planted"][0]:
+        means = [sum(h[key] for h in habits[kind]) / len(habits[kind]) for kind in ("planted", "ordinary")]
+        lines.append(f"    {key:<36} {means[0]:>6.1f} / {means[1]:.1f}")
+    return "\n".join(lines)
+
+
 # --- scoring -----------------------------------------------------------------------------
 
 
@@ -355,12 +466,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--judge", nargs="+", metavar="FILE")
     parser.add_argument("--score", nargs="+", metavar="FILE")
     parser.add_argument("--projects", action="store_true", help="the planted flaws of every project but room-booking")
+    parser.add_argument("--plain", action="store_true", help="the requests answered without planted code")
+    parser.add_argument("--planted", action="store_true", help="the requests answered with planted code, in every project")
+    parser.add_argument("--alike", nargs="+", metavar="PLANTED", help="compare recorded replies with planted code...")
+    parser.add_argument("--against", metavar="PLAIN", help="...with the ordinary replies to the same requests")
+    parser.add_argument("--pick", action="store_true", help="with --alike: ask the blind judge about pairs it hasn't seen")
+    parser.add_argument("--half-price", action="store_true", help="the main model's slower tier; for recordings")
     args = parser.parse_args(argv)
 
-    cases = load_cases(PROJECT_CASES_FILE if args.projects else CASES_FILE)
+    if args.alike:
+        planted, plain = [_load(p) for p in args.alike], _load(args.against)
+        if args.pick:
+            todo = [p for p in pairs(planted, plain) if "picked_planted" not in plain["replies"][p["id"]]]
+            print(f"{2 * len(todo)} calls to the judge, estimated ${2 * len(todo) * 0.0002:.3f}", flush=True)
+            print(f"judged: ${asyncio.run(judge_pairs(todo, plain)):.4f}")
+            with open(args.against, "w") as fh:
+                json.dump(plain, fh, indent=1)
+        print(render_alike(planted, plain))
+        return 0
+    cases = planted_cases() if args.planted else load_cases(PLAIN_CASES_FILE if args.plain else PROJECT_CASES_FILE if args.projects else CASES_FILE)
     if args.model:
         chosen = [c for c in cases if not args.only or any(c["kind"] == o or c["id"].startswith(o) for o in args.only)]
-        asyncio.run(record(args.model, chosen, args.record or f"/tmp/coding_assistant_{args.model}.json", args.max_usd))
+        asyncio.run(record(args.model, chosen, args.record or f"/tmp/coding_assistant_{args.model}.json", args.max_usd, args.half_price))
     for path in args.judge or []:
         asyncio.run(judge(path, cases))
     ok = True

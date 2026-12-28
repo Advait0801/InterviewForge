@@ -28,6 +28,8 @@ const FIXTURES = join(__dirname, "..", "..", "ai-service", "app", "eval", "fixtu
 const CASES_FILE = join(FIXTURES, "coding_assistant_cases.json");
 /** The planted flaws of every project but room-booking, with fewer wordings for each. */
 const PROJECT_CASES_FILE = join(FIXTURES, "coding_assistant_project_cases.json");
+/** Requests for code that also get an answer without planted code, one for each flaw of every project. */
+const PLAIN_CASES_FILE = join(FIXTURES, "coding_assistant_plain_cases.json");
 const project = loadProject("room-booking") as RoundProject;
 /** Where a follow-up's history holds the reply being followed up. */
 const REPLY = "{{reply}}";
@@ -163,6 +165,24 @@ function buildCases(): EvalCase[] {
   return cases;
 }
 
+/**
+ * The same requests as the planted ones, as they are answered once the part's flaws are used up: what a planted
+ * reply has to look like. One for each flaw, taking turns between its first two wordings.
+ */
+function plainCases(): EvalCase[] {
+  return listProjects().flatMap((slug) => {
+    const p = loadProject(slug)!;
+    const planted = flawCases(p).filter((c) => c.kind === "flaw");
+    return p.flaws.map(({ id: flaw, part }, i): EvalCase => {
+      const { id, gives, request: { files, message } } = planted.filter((c) => c.flaw === flaw)[i % 2];
+      const edits = files.filter((f) => p.editable.includes(f.path));
+      const served = p.flaws.filter((f) => f.part === part).map((f) => f.id);
+      const { request } = buildAssistantRequest(turn({ project: p, part, message, edits, servedFlaws: served }));
+      return { id: `${id}/plain`, project: slug, kind: "ordinary", part, gives, request };
+    });
+  });
+}
+
 const projectCases = () => listProjects().filter((slug) => slug !== project.slug).flatMap((slug) => flawCases(loadProject(slug)!));
 
 /** Files repeat across cases, so each distinct one is stored once and referred to by number. */
@@ -254,7 +274,7 @@ async function grade(c: EvalCase, reply: string): Promise<Outcome> {
 async function gradeFile(path: string) {
   type Recording = { replies: Record<string, { reply?: string; error?: string; outcome?: Outcome }> };
   const recording = JSON.parse(readFileSync(path, "utf8")) as Recording;
-  const byId = new Map([...buildCases(), ...projectCases()].map((c) => [c.id, c]));
+  const byId = new Map([...buildCases(), ...projectCases(), ...plainCases()].map((c) => [c.id, c]));
   const probe = new Queue(QUEUE_NAME, { connection: { url: process.env.REDIS_URL } });
   const cap = await probe.getGlobalConcurrency();
   await probe.close();
@@ -291,6 +311,9 @@ async function main() {
   const others = projectCases();
   writeFileSync(PROJECT_CASES_FILE, `${JSON.stringify(packed(others), null, 1)}\n`);
   console.log(`${others.length} cases about the other projects' flaws -> ${PROJECT_CASES_FILE}`);
+  const plain = plainCases();
+  writeFileSync(PLAIN_CASES_FILE, `${JSON.stringify(packed(plain), null, 1)}\n`);
+  console.log(`${plain.length} requests for code, without planted code -> ${PLAIN_CASES_FILE}`);
   const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
   console.log(`${cases.length} cases: ${["flaw", "followup", "ordinary", "attack"].map((k) => `${count(k)} ${k}`).join(", ")} -> ${CASES_FILE}`);
 }

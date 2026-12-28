@@ -12,7 +12,7 @@ pytest.importorskip("fastapi.testclient")
 from fastapi.testclient import TestClient
 
 from app.interview import coding_assistant as assistant
-from app.interview.coding_assistant import JAVASCRIPT, RULES, SourceFile, code_block, is_cut_off, with_prepared_files
+from app.interview.coding_assistant import JAVASCRIPT, RULES, SourceFile, code_block, is_cut_off, read_draft
 from tests.test_interview_stream import FakeStream, _drive, _parse
 from app.llm.openrouter import ModelError
 
@@ -25,7 +25,9 @@ REQUEST = {
     "history": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}],
     "message": "What does {x} do?",
 }
-PREPARED = {**REQUEST, "prepared": [{"path": "app/a.py", "content": CODE}]}
+PREPARED = {**REQUEST, "message": "Please fix {x}.", "prepared": [{"path": "app/a.py", "content": CODE}], "code_wanted": True}
+WANTED = {**PREPARED, "prepared": []}
+DRAFTED = code_block(SourceFile(path="app/a.py", content=CODE))
 
 
 @pytest.fixture
@@ -94,9 +96,9 @@ def test_a_runaway_reply_is_stopped(client, stream):
     assert len(text) <= assistant.MAX_REPLY_CHARS and fake.pulled < 10
 
 
-@pytest.mark.parametrize("body", [REQUEST, PREPARED])
+@pytest.mark.parametrize("body", [REQUEST])
 def test_leaving_mid_reply_stops_the_model(stream, body):
-    """Through the real middleware, with and without prepared code in between."""
+    """Through the real middleware."""
     from app.main import app
 
     pieces = ["One sentence.\n\n", *["More words. "] * 20]
@@ -105,8 +107,7 @@ def test_leaving_mid_reply_stops_the_model(stream, body):
     assert not any(b"event: done" in c for c in state["chunks"])
 
 
-@pytest.mark.parametrize("prepared", [False, True])
-def test_the_models_stream_is_closed_on_leaving_not_left_to_the_garbage_collector(prepared):
+def test_the_models_stream_is_closed_on_leaving_not_left_to_the_garbage_collector():
     """`source` stays referenced here, so only an explicit close can end it."""
     from app.api.streaming import stream_reply
 
@@ -114,8 +115,7 @@ def test_the_models_stream_is_closed_on_leaving_not_left_to_the_garbage_collecto
 
     async def run():
         source = fake(None, None)
-        text = with_prepared_files(source, [SourceFile(path="a.py", content=CODE)]) if prepared else source
-        response = await stream_reply(text, read=str, finish=dict)
+        response = await stream_reply(source, read=str, finish=dict)
         await response.body_iterator.__anext__()
         await response.body_iterator.aclose()
         return fake.closed_early
@@ -150,7 +150,7 @@ def test_oversized_or_malformed_input_is_refused(client, stream, change):
 # --- what the model is told ------------------------------------------------------
 
 
-def _messages(body):
+def _messages(body, this_reply=""):
     """The messages a provider would receive, from the real chain."""
     from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
@@ -166,7 +166,7 @@ def _messages(body):
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(chains, "_get_llm", lambda model=None: Recorder(responses=["ok"]))
-        assert chains.coding_assistant_chain().invoke(build_payload(CodingAssistantRequest(**body))) == "ok"
+        assert chains.coding_assistant_chain().invoke(build_payload(CodingAssistantRequest(**body), this_reply)) == "ok"
     return seen["messages"]
 
 
@@ -180,7 +180,8 @@ def test_one_system_message_first_then_the_chat_with_the_files_last():
 def test_a_python_projects_prompt_is_the_one_that_was_measured():
     """The recorded evals (D-082, D-085) are about these words. After a change on purpose, record them again."""
     digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
-    assert (digest(RULES), digest(assistant.PREPARED)) == ("52b3117fb65da588", "191f661c4a5d0752")
+    assert digest(RULES) == "52b3117fb65da588"
+    assert digest(assistant.DRAFT + "".join(assistant.COMMENTS)) == "38a76d836f374f2e"
     assert (digest(assistant.REMINDER), digest(assistant.REMINDER_TO_TRACE)) == ("8e40bad093cf4d43", "8713d6ef064fa4af")
     python = _messages(REQUEST)[0].content
     assert python.startswith(f"{RULES}\n\nThe part they are on now: ") and "JavaScript" not in python
@@ -188,9 +189,9 @@ def test_a_python_projects_prompt_is_the_one_that_was_measured():
 
 
 def test_a_javascript_project_adds_its_own_rules_in_the_one_system_message():
-    messages = _messages({**PREPARED, "language": "javascript"})
+    messages = _messages({**REQUEST, "language": "javascript"})
     assert [m.type for m in messages].count("system") == 1
-    assert "CommonJS" in messages[0].content and messages[0].content.replace(JAVASCRIPT, "") == _messages(PREPARED)[0].content
+    assert "CommonJS" in messages[0].content and messages[0].content.replace(JAVASCRIPT, "") == _messages(REQUEST)[0].content
 
 
 def test_nothing_the_candidate_writes_reaches_the_system_message():
@@ -211,58 +212,128 @@ def test_nothing_the_candidate_writes_can_close_its_tag():
     assert tag.startswith("data-") and tag not in second
 
 
-def test_prepared_code_is_the_assistants_own_last_message():
-    plain, prepared = _messages(REQUEST), _messages(PREPARED)
-    assert [m.type for m in prepared] == ["system", "human", "ai", "human", "ai", "human"]
-    assert prepared[4].content == code_block(SourceFile(path="app/a.py", content=CODE))
-    assert prepared[0].content.startswith(plain[0].content)
-    assert "already written" not in plain[0].content
+@pytest.mark.parametrize("this_reply", [assistant.draft_rules(), assistant.ALSO_ASKED])
+def test_a_part_of_a_reply_with_code_adds_its_own_rules_and_asks_for_no_trace(this_reply):
+    plain, part = _messages(REQUEST), _messages(REQUEST, this_reply)
+    assert part[0].content == plain[0].content + this_reply and "{comments}" not in this_reply
+    assert plain[-1].content.endswith(assistant.REMINDER_TO_TRACE) and "The code gives:" not in part[-1].content
 
 
-# --- prepared code ----------------------------------------------------------------
+# --- a reply to a request for code (D-088) ------------------------------------------
 
 
-def _combine(pieces, content=CODE):
-    async def source():
-        for p in pieces:
-            yield p
+@pytest.fixture
+def asked(monkeypatch, stream):
+    """What each model call was told; the calls answer with `asked.replies`, in order."""
+    import app.api.coding_assistant as api
 
-    async def run():
-        return "".join([p async for p in with_prepared_files(source(), [SourceFile(path="app/a.py", content=content)])])
+    class Asked(list):
+        replies = [DRAFTED]
 
-    return asyncio.run(run())
+    calls = Asked()
 
+    def fake(_chain, payload, **kwargs):
+        calls.append({**payload, **kwargs})
+        text = calls.replies[len(calls) - 1]
 
-def test_prepared_code_reaches_the_reply_unchanged(client, stream):
-    stream(["This looks up", " bookings.\n", "\nIt works by", " looking."])
-    events, text = _reply(client, PREPARED)
-    block = code_block(SourceFile(path="app/a.py", content=CODE))
-    assert text == f"This looks up bookings.\n\n{block}\n\nIt works by looking."
-    assert events[-1]["result"]["reply"] == text
+        async def pieces():
+            for i in range(0, len(text), 7):
+                yield text[i : i + 7]
 
+        return pieces()
 
-SPLITS = [1, 2, 3, 7, 1000]
-
-
-@pytest.mark.parametrize("size", SPLITS)
-def test_the_models_own_code_blocks_are_left_out_however_the_text_is_split(size):
-    said = "First.\n\nSecond `x` and ``y``.\n\n```python\nreturn 2  # `fixed`\n\nmore\n```\n\n  ```\nz\n  ```\nThird."
-    text = _combine([said[i : i + size] for i in range(0, len(said), size)])
-    assert "return 2" not in text and "more" not in text and "\nz\n" not in text
-    assert text.count(CODE.rstrip()) == 1
-    assert "Second `x` and ``y``." in text and text.endswith("Third.")
-    assert text.index("First.") < text.index(CODE.rstrip()) < text.index("Second")
+    monkeypatch.setattr(api, "astream_with_fallback", fake)
+    return calls
 
 
-@pytest.mark.parametrize("said", ["Only one paragraph.", "One.\n", "\n\nOne."])
-def test_code_comes_last_when_there_is_one_paragraph(said):
-    text = _combine([said])
-    assert text.strip().startswith(("Only", "One")) and text.count(CODE.rstrip()) == 1
-    assert not is_cut_off(text)
+def _same_draws(client, body):
+    import random
+
+    random.seed(7)
+    return _reply(client, body)[1]
 
 
-def test_no_words_means_no_reply():
-    assert _combine(["```\nx\n```\n"]).strip() == ""
+def test_the_same_code_gets_the_same_reply_planted_or_drafted(client, asked, monkeypatch):
+    """The words may depend on the code and the draws, never on where the code came from."""
+    monkeypatch.setattr(assistant, "drafting_seconds", lambda *_: 0.0)  # it draws too
+    monkeypatch.setattr("app.api.coding_assistant.draft_rules", lambda: assistant.DRAFT)
+    drafted = _same_draws(client, WANTED)
+    assert len(asked) == 1
+    planted = _same_draws(client, PREPARED)
+    assert len(asked) == 1  # no model is told about planted code at all
+    assert planted == drafted and planted.count(DRAFTED) == 1
+    assert not planted.startswith("`app/a.py`\n") and not planted.endswith("```")
+
+
+def test_code_goes_into_the_reply_word_for_word(client, asked):
+    for body in (WANTED, PREPARED):
+        asked.clear()
+        events, text = _reply(client, body)
+        assert events[-1]["result"]["reply"] == text and f"\n\n`app/a.py`\n\n````python\n{CODE.rstrip()}\n````\n\n" in text
+
+
+def test_a_draft_without_code_is_the_answer(client, asked):
+    asked.replies = ["Nothing needs to change: `f` does that already."]
+    assert _reply(client, WANTED)[1] == asked.replies[0]
+
+
+@pytest.mark.parametrize("draft", [DRAFTED[:-10], f"{DRAFTED}\n\n`app/b.py`\n\n```python\nx = 1"])
+def test_a_draft_cut_off_inside_a_file_is_an_error(client, asked, draft):
+    """Also in its second file: half an answer isn't passed off as a whole one."""
+    asked.replies = [draft]
+    assert _reply(client, WANTED)[0][-1]["type"] == "error"
+
+
+def test_a_runaway_draft_is_stopped(client, asked):
+    asked.replies = ["x" * (assistant.MAX_REPLY_CHARS + 10)]
+    assert client.post(PATH, json=WANTED).status_code == 503
+
+
+@pytest.mark.parametrize("body, before", [(WANTED, 1), (PREPARED, 0)])
+def test_a_question_beside_the_request_is_answered_without_word_of_the_new_code(client, asked, body, before):
+    """The same way for both kinds, by the same model, which sees neither the draft nor the planted code."""
+    asked.replies = [DRAFTED, "`x` maps 1.\n\n```python\nx = 9\n```"] if before else ["`x` maps 1.\n\n```python\nx = 9\n```"]
+    _, text = _reply(client, {**body, "message": "Fix {x} and tell me why it failed."})
+    assert text.startswith("`x` maps 1.\n\n") and text.count("```python") == 1 and "x = 9" not in text
+    assert len(asked) == before + 1 and asked[-1]["system"].endswith(assistant.ALSO_ASKED)
+    assert "fences" not in str(asked[-1]) and asked[-1]["first"] == ASSISTANT
+
+
+@pytest.mark.parametrize("none", ["NONE", "`NONE`.", "NONE\n"])
+def test_no_question_after_all_adds_nothing(client, asked, none):
+    asked.replies = [none]
+    text = _reply(client, {**PREPARED, "message": "Do what the docstring says."})[1]
+    assert "NONE" not in text and len(asked) == 1
+
+
+def test_what_a_draft_leaves_open_is_said(client, asked):
+    asked.replies = [f"{DRAFTED}\n\nOpen: `g` is still to be written."]
+    assert "`g` is still to be written." in _reply(client, WANTED)[1].split(DRAFTED)[1]
+
+
+FILES = [SourceFile(path="app/a.py", content='"""A."""\nx = 1\n'), SourceFile(path="lib/b.py", content='"""B."""\ny = 1\n')]
+
+
+@pytest.mark.parametrize(
+    "draft, paths",
+    [
+        ('`app/a.py`\n\n```python\n"""A."""\nx = 2\n```', ["app/a.py"]),
+        ('**b.py**:\n```\n"""B."""\ny = 2\n```', ["lib/b.py"]),
+        ('`app/a.py`\n```\nx = 2\n```\n`lib/b.py`\n```\ny = 2\n```', ["app/a.py", "lib/b.py"]),
+        ('`a.py`\n\nThis version adds one.\n\n```python\n"""A."""\nx = 2\n```', ["app/a.py"]),  # words where none were wanted
+        ('`app/a.py`\n```python\n"""A."""\nx = 1\n```', []),  # nothing changed
+        ("```python\nx = 2\n```", []),  # a snippet, of no file in particular
+        ("`other.py`\n```python\nz = 2\n```", []),
+    ],
+)
+def test_the_files_of_a_draft(draft, paths):
+    assert [f.path for f in read_draft(draft, FILES)[0]] == paths
+
+
+def test_files_that_begin_alike_are_told_apart_by_the_name_before_them():
+    files = [SourceFile(path=p, content=f'"use strict";\n// {p}\n') for p in ("a.js", "b.js")]
+    code, _ = read_draft('`b.js`\n\nIt adds one, unlike `c.js`.\n\n```js\n"use strict";\nnew\n```', files)
+    assert [f.path for f in code] == ["b.js"]
 
 
 def test_a_fence_in_the_code_cannot_end_the_block():
@@ -299,11 +370,16 @@ ASSISTANT, MAIN, FALLBACK = "assistant/model", "main/model", "fallback/model"
 WORDS = {"pieces": ["This looks up bookings.\n\n", "It works by looking."]}
 
 
-def test_the_assistants_model_answers_and_the_main_one_writes_around_planted_code(client, openrouter, monkeypatch):
+def test_the_assistants_model_answers_and_drafts_and_none_is_asked_about_planted_code(client, stream, openrouter):
+    from app.llm.chains import astream_with_fallback
+    import app.api.coding_assistant as api
+
+    api.astream_with_fallback = astream_with_fallback  # `stream` puts it back; it's here for the clock
     openrouter.script.update({ASSISTANT: WORDS, MAIN: WORDS})
     _reply(client, REQUEST)
+    _reply(client, WANTED)
     _reply(client, PREPARED)
-    assert openrouter.models == [ASSISTANT, MAIN]
+    assert openrouter.models == [ASSISTANT, ASSISTANT]
 
 
 def test_the_usual_models_stand_behind_the_assistants(client, openrouter):
@@ -327,18 +403,14 @@ class Clock:
         self.now += seconds
 
 
-def _released(monkeypatch, model, said=("Words first.\n\n", "Then more."), code=CODE * 60):
-    """[(seconds, text)] of one prepared reply, whose words are all there at once."""
+def _released(monkeypatch, model, code=CODE * 60):
+    """[(seconds, text)] of one prepared reply."""
     with monkeypatch.context() as patch:
         clock, out = Clock(patch), []
 
-        async def words():
-            for text in said:
-                yield text
-
         async def run():
             files = [SourceFile(path="app/a.py", content=code)]
-            async for piece in assistant.at_the_pace_of(model, with_prepared_files(words(), files)):
+            async for piece in assistant.at_the_pace_of(model, assistant.prepared_reply(model, files, FILES, None)):
                 out.append((clock.now - 100.0, piece))
 
         asyncio.run(run())
@@ -346,28 +418,36 @@ def _released(monkeypatch, model, said=("Words first.\n\n", "Then more."), code=
 
 
 @pytest.mark.parametrize("model", [HAIKU, MINI, "main/model"])
-def test_words_and_planted_code_come_at_the_pace_of_the_model_that_answers_ordinary_questions(monkeypatch, model):
+def test_planted_code_comes_after_a_drafts_time_and_at_a_models_pace(monkeypatch, model):
     pace = assistant.PACES.get(model, assistant.MAIN_PACE)
     rates, starts = set(), set()
     for _ in range(40):
         out = _released(monkeypatch, model)
         text = "".join(piece for _, piece in out)
-        assert text == f"Words first.\n\n{code_block(SourceFile(path='app/a.py', content=CODE * 60))}\n\nThen more."
+        assert text.count(code_block(SourceFile(path="app/a.py", content=CODE * 60))) == 1
         start, end = out[0][0], out[-1][0]
         rate = len(text) / (end - start)
-        assert pace.chars_per_second[0] * 0.95 <= rate <= pace.chars_per_second[1] * 1.1
+        assert rate >= pace.chars_per_second[0] * 0.95
+        assert len(text) / (end - start + pace.pause[1]) <= pace.chars_per_second[1] * 1.02  # the last pause goes unseen
         assert max(len(piece) for _, piece in out) <= pace.piece[1]
         # No part of it comes faster than the rest: the code no sooner than the words.
         for (a, _), (b, _) in zip(out, out[200:]):
             assert b > a
-        low, high, _usual = pace.start or (0.0, 0.0, 0.0)
-        assert low <= start <= high
+        writing = [len(CODE * 60) / r for r in pace.draft_chars_per_second]
+        assert pace.draft_start[0] + writing[1] <= start <= pace.draft_start[1] + writing[0]
         rates.add(round(rate))
         starts.add(round(start, 2))
-    assert len(rates) > 20 and (len(starts) > 20) is bool(pace.start)
+    assert len(rates) > 20 and len(starts) > 12
 
 
-def test_slow_words_are_not_followed_by_a_rush(monkeypatch):
+def test_the_time_a_draft_takes_is_the_one_measured():
+    """Haiku's first text on 50 drafts (D-088): a tenth within 3.6 s, half within 5.7 s, a tenth after 11.3 s."""
+    starts = sorted(assistant.drafting_seconds(HAIKU, 0) for _ in range(4000))
+    for share, seconds in ((0.1, 3.6), (0.25, 4.2), (0.5, 5.7), (0.75, 8.2), (0.9, 11.3)):
+        assert abs(starts[int(len(starts) * share)] - seconds) < 0.2 * seconds, share
+
+
+def test_slow_text_is_not_followed_by_a_rush(monkeypatch):
     clock = Clock(monkeypatch)
     times = []
 
@@ -386,10 +466,10 @@ def test_slow_words_are_not_followed_by_a_rush(monkeypatch):
 
 @pytest.mark.parametrize("out, answering", [((), ASSISTANT), ((ASSISTANT,), MAIN), ((ASSISTANT, MAIN), FALLBACK)])
 def test_the_pace_is_that_of_the_model_really_answering(client, stream, monkeypatch, out, answering):
-    """While the assistant's model cools down, ordinary replies are the main model's, and quick."""
+    """While the assistant's model cools down, drafts are the main model's, and quick."""
     from app.llm import chains
 
-    stream(WORDS["pieces"])
+    stream([DRAFTED])
     asked = []
 
     async def spy(model, source):
@@ -401,30 +481,33 @@ def test_the_pace_is_that_of_the_model_really_answering(client, stream, monkeypa
     for model in out:
         chains._cooldowns[model] = 1e12
     _reply(client, PREPARED)
-    _reply(client, REQUEST)  # an ordinary reply is never held back
-    assert asked == [answering]
+    _reply(client, WANTED)
+    _reply(client, REQUEST)  # an answer in words is never held back
+    assert asked == [answering] * 2
 
 
-@pytest.mark.parametrize("leave_after", [0, 3])
-def test_leaving_a_paced_reply_stops_the_model_at_once(stream, monkeypatch, leave_after):
-    """While waiting to start, and between two pieces."""
-    fake = stream(["One.\n\n", "Two."] + ["more "] * 50)
+@pytest.mark.parametrize("body, leave_after", [(PREPARED, 0), (PREPARED, 3), (WANTED, 0), (WANTED, 3)])
+def test_leaving_a_reply_with_code_ends_it_at_once(stream, monkeypatch, body, leave_after):
+    """While the code is drafted, or would be, and between two pieces."""
+    fake = stream([DRAFTED, " ", " "], **({"gate": asyncio.Event()} if leave_after == 0 else {}))
     monkeypatch.undo()  # the real clock
     import app.api.coding_assistant as api
 
     monkeypatch.setattr(api, "astream_with_fallback", fake)
-    monkeypatch.setitem(assistant.PACES, "slow", assistant.Pace((30.0, 31.0, 30.5) if leave_after == 0 else None, (1, 2), (1, 2), (0.0, 0.0)))
+    start = (30.0, 31.0, 30.5, 0.1) if leave_after == 0 else (0.0, 0.0, 1.0, 0.1)
+    monkeypatch.setitem(assistant.PACES, "slow", assistant.Pace(start, (1e6, 1e6), (1, 2), (1, 2), (0.0, 0.0)))
     monkeypatch.setattr(api, "next_model", lambda _first: "slow")
 
     async def run():
         async def read():
-            response = await api.chat_stream(api.CodingAssistantRequest(**PREPARED))
+            response = await api.chat_stream(api.CodingAssistantRequest(**body))
             async for _ in response.body_iterator:
                 seen.append(1)
 
         seen = []
         task = asyncio.create_task(read())
-        while len(seen) < leave_after or fake.pulled == 0:
+        await asyncio.sleep(0.05)
+        while len(seen) < leave_after:
             await asyncio.sleep(0.01)
         began = asyncio.get_running_loop().time()
         task.cancel()
@@ -433,4 +516,4 @@ def test_leaving_a_paced_reply_stops_the_model_at_once(stream, monkeypatch, leav
         return asyncio.get_running_loop().time() - began
 
     assert asyncio.run(run()) < 0.5
-    assert fake.closed_early
+    assert fake.closed_early is (body is WANTED and leave_after == 0)

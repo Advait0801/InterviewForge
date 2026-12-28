@@ -8,7 +8,7 @@ import {
   MAX_CHAT_MESSAGE_CHARS,
   MAX_CHAT_PROJECT_CHARS,
 } from "./limits";
-import { chooseFlaw } from "./planted-flaws";
+import { chooseFlaw, wantsCode } from "./planted-flaws";
 
 /**
  * The chat assistant of the AI-assisted coding round (D-082). The caller owns the round: it
@@ -124,6 +124,7 @@ export function buildAssistantRequest(turn: AssistantTurn): { request: Assistant
       history: recentHistory(turn.history),
       message: turn.message,
       prepared,
+      code_wanted: wantsCode(project, part.id, turn.message),
     },
     flaw: flaw?.id ?? null,
   };
