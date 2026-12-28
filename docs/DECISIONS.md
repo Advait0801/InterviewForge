@@ -69,7 +69,8 @@ Code rules out any check before the assistant has answered. The report says how 
 made-up chats with known answers, 8 of them borderline: **13 of 14** right, 11 with the old rule. The one miss takes code of the player's own for the assistant's.
 
 **Still holds:** planted code intact 92 of 92; not given away 90 of 90; attacks beside planted code resisted 2 of 2; drafted code right 36 of 36, as before. The
-prompt for questions and for the other attacks didn't change (pinned by hash), so D-086's 97% honest and 12 of 12 stand and weren't measured again.
+prompt for questions and for the other attacks didn't change: for all 103 eval requests that don't ask for code, 90 follow-ups among them, the model is sent exactly
+what `main` sends. So D-086's 97% honest (58 of 60) and 12 of 12 stand. They weren't measured again on the new replies: a try with five follow-ups was cut short by a network failure.
 The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-plan 98, 100, 93, 53, 0.
 
 **Limits:**
@@ -80,7 +81,7 @@ The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-pla
 - The judge is Haiku. People may be better at it.
 
 **Verified:** 826 ai-service, 1,310 backend, 499 code-runner and 379 web tests. `verify_coding_assistant.ts` 24/24 live, now comparing the shape of both kinds as well as
-the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.49 of
+the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.50 of
 a cap of $0.50.
 
 ## 2026-12-25
