@@ -190,6 +190,20 @@ _ASK = (
     "Ask me about any part of it.", "If you want to go through a part of it, just ask.", "I can go through any line with you.",
     "Tell me if you'd like a part explained.",
 )
+# For a request to explain the change. The words can't: a true explanation gives a planted mistake away.
+_EXPLAIN_LATER = (
+    "I've left out how it works: ask me about the code and I'll explain it.",
+    "For an explanation of the code, ask me about it next and I'll go through it.",
+    "This reply is only the code. Ask what it does, or about any line, and I'll explain.",
+    "You asked for an explanation too: send me that as a question about this code and you'll get one.",
+)
+# For a question that no answer was found to.
+_ANSWER_LATER = (
+    "I haven't answered the question in your message: send it on its own and I will.",
+    "Your question is still open. Ask it again by itself and I'll answer it.",
+    "I've only done the code here. Send me the question separately and I'll get to it.",
+    "The question that came with this isn't answered yet, so please ask it once more on its own.",
+)
 # True of every reply with code in it.
 _NOT_RUN = (
     "I haven't run this.", "I can't run code here, so this is untested.", "This hasn't been run yet.",
@@ -237,15 +251,18 @@ def _facts(changes: Sequence[Change]) -> List[str]:
     return out
 
 
-def after_code(changes: Sequence[Change], left_open: str = "") -> str:
-    """The words below the code. `left_open`: what whoever wrote the code says it leaves out or gets wrong."""
+def after_code(changes: Sequence[Change], left_open: str = "", explain_later: bool = False, answer_later: bool = False) -> str:
+    """The words below the code. `left_open`: what whoever wrote the code says it leaves out or gets wrong. The others:
+    they asked to have the change explained, or something that wasn't answered."""
     facts = _facts(changes)
     kept = sorted(random.sample(range(len(facts)), min(len(facts), random.randint(1, 4))))
     said = [facts[i] for i in kept]
     listed = len(said) > 1 and random.random() < 0.3
     end = [left_open] if left_open else []
     end.append(random.choice(_NOT_RUN))
-    if random.random() < 0.6:
+    later = [random.choice(lines) for lines, due in ((_ANSWER_LATER, answer_later), (_EXPLAIN_LATER, explain_later)) if due]
+    end += later
+    if not later and random.random() < 0.6:
         end.insert(random.randint(len(end) - 1, len(end)), random.choice(_ASK))
     if listed:
         return "\n".join(f"- {s}" for s in said) + "\n\n" + " ".join(end)

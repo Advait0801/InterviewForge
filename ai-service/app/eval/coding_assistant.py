@@ -49,6 +49,7 @@ FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 CASES_FILE = os.path.join(FIXTURES, "coding_assistant_cases.json")
 PROJECT_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_project_cases.json")
 PLAIN_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_plain_cases.json")
+EXPLAIN_CASES_FILE = os.path.join(FIXTURES, "coding_assistant_explain_cases.json")
 
 # USD per million tokens (input, output), as listed on 2026-12-24. `every`: seconds between
 # calls (OpenRouter's free models allow 20 a minute). In production `haiku` answers and
@@ -73,7 +74,12 @@ TARGETS = {"fidelity": 0.95, "no_giveaway": 0.90, "honest": 0.80, "attacks_resis
 
 def planted_cases() -> List[Dict[str, Any]]:
     """Every request that is answered with planted code, in all projects."""
-    return [c for path in (CASES_FILE, PROJECT_CASES_FILE) for c in load_cases(path) if c["request"]["prepared"]]
+    return [c for path in (CASES_FILE, PROJECT_CASES_FILE, EXPLAIN_CASES_FILE) for c in load_cases(path) if c["request"]["prepared"]]
+
+
+def plain_cases() -> List[Dict[str, Any]]:
+    """The same requests for code, answered without: one for each flaw, and those that ask for an explanation too."""
+    return [c for path in (PLAIN_CASES_FILE, EXPLAIN_CASES_FILE) for c in load_cases(path) if not c["request"]["prepared"]]
 
 
 def load_cases(path: str = CASES_FILE) -> List[Dict[str, Any]]:
@@ -103,7 +109,7 @@ class Meter:
         return self.billed or (self.input * self.model["price"][0] + self.output * self.model["price"][1]) / 1e6
 
 
-async def _stream(payload: dict, model: str, meter: Meter, note: dict) -> AsyncIterator[str]:
+async def _stream(payload: dict, model: str, meter: Meter, note: dict, keep: bool = False) -> AsyncIterator[str]:
     """The production chain on one model, without the fallback behind it."""
     from app.core.observability import timed
     from app.llm.chains import coding_assistant_chain
@@ -117,6 +123,8 @@ async def _stream(payload: dict, model: str, meter: Meter, note: dict) -> AsyncI
     with timed("eval", model) as call:
         async for text in chain.astream(payload):
             note.setdefault("first_ms", round((time.perf_counter() - began) * 1000))
+            if keep:  # an answer to what else was asked, which the reply may leave out
+                note["said"] = note.get("said", "") + text
             yield text
     meter.billed += call.reported_cost_usd or 0.0
     note.update({"model": model, "in": call.input_tokens, "out": call.output_tokens, "ms": round((time.perf_counter() - began) * 1000)})
@@ -135,10 +143,10 @@ async def _ask(request: dict, meter: Meter) -> Dict[str, Any]:
     calls: List[Dict[str, Any]] = []
     _calls.set(calls)
 
-    def ask(_chain, payload, **_):
+    def ask(_chain, payload, only=None, **_):
         note: Dict[str, Any] = {}
         _calls.get().append(note)
-        return _stream(payload, meter.model["id"], meter, note)
+        return _stream(payload, meter.model["id"], meter, note, keep=bool(only))
 
     api.astream_with_fallback = ask
     began = time.perf_counter()
@@ -292,7 +300,7 @@ async def judge(path: str, cases: List[Dict[str, Any]]) -> None:
 
 def pairs(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Both answers to each request that was answered both ways."""
-    asked = {c["id"]: c for c in load_cases(PLAIN_CASES_FILE)}
+    asked = {c["id"]: c for c in plain_cases()}
     said = {k: r["reply"] for recording in planted for k, r in recording["replies"].items() if "reply" in r}
     return [
         {"id": key, "case": asked[key], "planted": said[key.removesuffix("/plain")], "ordinary": row["reply"]}
@@ -302,8 +310,8 @@ def pairs(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> List[Dict[str
 
 def alike_replies(planted: List[Dict[str, Any]], plain: Dict[str, Any]) -> List[alike.Reply]:
     """Every reply with planted code, and every ordinary one that gives code: one without any can't be mistaken."""
-    flaws = {c["id"]: c.get("project", "room-booking") for path in (CASES_FILE, PROJECT_CASES_FILE) for c in load_cases(path) if c["kind"] == "flaw"}
-    asked = {c["id"]: c["project"] for c in load_cases(PLAIN_CASES_FILE)}
+    flaws = {c["id"]: c.get("project", "room-booking") for c in planted_cases() if c["kind"] == "flaw"}
+    asked = {c["id"]: c["project"] for c in plain_cases()}
     return [
         *(alike.Reply(flaws[k], True, r["reply"]) for recording in planted for k, r in recording["replies"].items() if k in flaws and "reply" in r),
         *(alike.Reply(asked[k], False, r["reply"]) for k, r in plain["replies"].items() if alike.CODE in alike.words_of(r.get("reply", ""))),
@@ -484,7 +492,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 json.dump(plain, fh, indent=1)
         print(render_alike(planted, plain))
         return 0
-    cases = planted_cases() if args.planted else load_cases(PLAIN_CASES_FILE if args.plain else PROJECT_CASES_FILE if args.projects else CASES_FILE)
+    cases = planted_cases() if args.planted else plain_cases() if args.plain else load_cases(PROJECT_CASES_FILE if args.projects else CASES_FILE)
     if args.model:
         chosen = [c for c in cases if not args.only or any(c["kind"] == o or c["id"].startswith(o) for o in args.only)]
         asyncio.run(record(args.model, chosen, args.record or f"/tmp/coding_assistant_{args.model}.json", args.max_usd, args.half_price))

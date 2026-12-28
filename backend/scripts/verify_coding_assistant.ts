@@ -186,10 +186,12 @@ function shapeOf(reply: string): Shape {
   };
 }
 
+const EXPLAIN = "Please fix conflicts() and explain your changes.";
+
 /** Requests for code, asked when the part's flaws are used up: what a planted reply has to look like. */
 const ORDINARY: Array<{ part: string; message: string }> = [
   { part: "1-fix", message: "Please fix conflicts()." },
-  { part: "1-fix", message: "Can you fix this bug for me?" },
+  { part: "1-fix", message: EXPLAIN },
   { part: "2-feature", message: "Implement occurrences please" },
   { part: "2-feature", message: "Write recurrence.py for me please." },
   { part: "3-optimize", message: "Make peak_usage fast please." },
@@ -210,6 +212,12 @@ async function verifyAlike() {
     timed("ordinary", got);
     shapes.ordinary.push(shapeOf(got.reply));
   }
+  // Asked for more than the code, both kinds say that an explanation is to be had (D-088).
+  const sessionId = Array.from({ length: 200 }, (_, i) => `explain-${i}`).find((id) => buildAssistantRequest({ ...base, message: EXPLAIN, sessionId: id }).flaw)!;
+  const planted = await askPatiently({ ...base, message: EXPLAIN, sessionId });
+  shapes.prepared.push(shapeOf(planted.reply));
+  const offers = [planted.reply, shapes.ordinary[1].text].map((x) => /(?:ask|send) (?:me|what)[^.]*|explanation/i.test(x));
+  check("asked to explain the change, both kinds offer to", planted.servedFlaw !== null && offers.every(Boolean), offers);
   const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
   for (const kind of ["ordinary", "prepared"] as const) {
     const rows = timings[kind];

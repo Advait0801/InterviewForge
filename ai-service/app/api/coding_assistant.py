@@ -9,7 +9,6 @@ from app.api.streaming import EventStreamResponse, IncompleteOutput, stream_repl
 from app.core import config
 from app.interview.coding_assistant import (
     ALSO_ASKED,
-    ASKS_TOO,
     MAX_REPLY_CHARS,
     Language,
     SourceFile,
@@ -72,16 +71,17 @@ def build_payload(req: CodingAssistantRequest, this_reply: str = "") -> dict:
 def _answer(req: CodingAssistantRequest):
     """The reply's text. A request for code gets a reply that looks the same with planted code and without (D-088)."""
 
-    def ask(this_reply: str = ""):
-        return astream_with_fallback(coding_assistant_chain, build_payload(req, this_reply), first=config.ASSISTANT_MODEL)
+    def ask(this_reply: str = "", **models):
+        return astream_with_fallback(coding_assistant_chain, build_payload(req, this_reply), **(models or {"first": config.ASSISTANT_MODEL}))
 
     if not req.prepared and not req.code_wanted:
         return ask()
-    answer = (lambda: ask(ALSO_ASKED)) if ASKS_TOO.search(req.message) else None
     model = next_model(config.ASSISTANT_MODEL)
+    # Only the assistant's own model may answer what else they ask: the main one writes a fix of its own instead.
+    answer = (lambda: ask(ALSO_ASKED, only=model)) if model == config.ASSISTANT_MODEL else None
     if req.prepared:
-        return at_the_pace_of(model, prepared_reply(model, req.prepared, req.files, answer))
-    return at_the_pace_of(model, drafted_reply(ask(draft_rules()), req.files, answer))
+        return at_the_pace_of(model, prepared_reply(model, req.prepared, req.files, req.message, answer))
+    return at_the_pace_of(model, drafted_reply(ask(draft_rules()), req.files, req.message, answer))
 
 
 @router.post(

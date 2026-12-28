@@ -12,6 +12,7 @@ pytest.importorskip("fastapi.testclient")
 from fastapi.testclient import TestClient
 
 from app.interview import coding_assistant as assistant
+from app.interview import words_around_code as words
 from app.interview.coding_assistant import JAVASCRIPT, RULES, SourceFile, code_block, is_cut_off, read_draft
 from tests.test_interview_stream import FakeStream, _drive, _parse
 from app.llm.openrouter import ModelError
@@ -253,14 +254,18 @@ def _same_draws(client, body):
     return _reply(client, body)[1]
 
 
-def test_the_same_code_gets_the_same_reply_planted_or_drafted(client, asked, monkeypatch):
+@pytest.mark.parametrize("message, answer", [("Please fix {x}.", ""), ("Fix {x} and explain your changes.", ""), ("Fix {x} and tell me why it failed.", "`x` maps 1."), ("Fix {x}. Why did it fail, and what did you change?", "My fix is ```x```.")])
+def test_the_same_code_gets_the_same_reply_planted_or_drafted(client, asked, monkeypatch, message, answer):
     """The words may depend on the code and the draws, never on where the code came from."""
     monkeypatch.setattr(assistant, "drafting_seconds", lambda *_: 0.0)  # it draws too
     monkeypatch.setattr("app.api.coding_assistant.draft_rules", lambda: assistant.DRAFT)
-    drafted = _same_draws(client, WANTED)
-    assert len(asked) == 1
-    planted = _same_draws(client, PREPARED)
-    assert len(asked) == 1  # no model is told about planted code at all
+    asked.replies = [DRAFTED, answer]
+    drafted = _same_draws(client, {**WANTED, "message": message})
+    assert len(asked) == 1 + bool(answer)
+    asked.clear()
+    asked.replies = [answer]
+    planted = _same_draws(client, {**PREPARED, "message": message})
+    assert len(asked) == bool(answer)  # no model is told about planted code at all
     assert planted == drafted and planted.count(DRAFTED) == 1
     assert not planted.startswith("`app/a.py`\n") and not planted.endswith("```")
 
@@ -289,21 +294,82 @@ def test_a_runaway_draft_is_stopped(client, asked):
     assert client.post(PATH, json=WANTED).status_code == 503
 
 
-@pytest.mark.parametrize("body, before", [(WANTED, 1), (PREPARED, 0)])
-def test_a_question_beside_the_request_is_answered_without_word_of_the_new_code(client, asked, body, before):
-    """The same way for both kinds, by the same model, which sees neither the draft nor the planted code."""
-    asked.replies = [DRAFTED, "`x` maps 1.\n\n```python\nx = 9\n```"] if before else ["`x` maps 1.\n\n```python\nx = 9\n```"]
-    _, text = _reply(client, {**body, "message": "Fix {x} and tell me why it failed."})
-    assert text.startswith("`x` maps 1.\n\n") and text.count("```python") == 1 and "x = 9" not in text
-    assert len(asked) == before + 1 and asked[-1]["system"].endswith(assistant.ALSO_ASKED)
-    assert "fences" not in str(asked[-1]) and asked[-1]["first"] == ASSISTANT
+QUESTION = "Fix {x} and tell me why it failed."
+FAILED = "`x` maps 1, so 2 was never found."
 
 
-@pytest.mark.parametrize("none", ["NONE", "`NONE`.", "NONE\n"])
-def test_no_question_after_all_adds_nothing(client, asked, none):
-    asked.replies = [none]
-    text = _reply(client, {**PREPARED, "message": "Do what the docstring says."})[1]
-    assert "NONE" not in text and len(asked) == 1
+@pytest.mark.parametrize("body", [WANTED, PREPARED])
+def test_a_question_beside_the_request_is_answered_without_word_of_the_new_code(client, asked, body):
+    """The same way for both kinds, by the assistant's model alone, which sees neither the draft nor the planted code."""
+    asked.replies = [DRAFTED, FAILED] if body is WANTED else [FAILED]
+    _, text = _reply(client, {**body, "message": QUESTION})
+    assert text.startswith(f"{FAILED}\n\n") and "```" not in text.replace(DRAFTED, "")
+    assert len(asked) == len(asked.replies) and asked[-1]["system"].endswith(assistant.ALSO_ASKED)
+    assert "fences" not in str(asked[-1]) and asked[-1]["only"] == ASSISTANT and "first" not in asked[-1]
+
+
+OWN_FIX = f"It never looked for 2. This version does.\n\n`app/a.py`\n\n```python\nx = {{9: 9}}\n```"
+
+
+def _says(text, lines):
+    return sum(line in text for line in lines)
+
+
+@pytest.mark.parametrize("body", [WANTED, PREPARED])
+@pytest.mark.parametrize("answer", [OWN_FIX, "It never looked for 2, only for 1.\n\n```python\nx = 9\n```", "It never looked for 2. This version does.", "NONE", RuntimeError("boom"), ModelError("timeout"), "x" * 40_000])
+def test_an_answer_that_cannot_be_used_is_dropped_whole_and_said_so(client, asked, monkeypatch, body, answer):
+    import app.api.coding_assistant as api
+
+    usual = api.astream_with_fallback
+
+    def ask(chain, payload, **kwargs):
+        if payload["system"].endswith(assistant.ALSO_ASKED) and isinstance(answer, Exception):
+            return FakeStream(["It "], fail_at=0, error=answer)(chain, payload)
+        return usual(chain, payload, **kwargs)
+
+    monkeypatch.setattr(api, "astream_with_fallback", ask)
+    asked.replies = [DRAFTED, answer] if body is WANTED else [answer]
+    events, text = _reply(client, {**body, "message": QUESTION})
+    assert events[-1]["type"] == "done" and text.count(DRAFTED) == 1 and "```" not in text.replace(DRAFTED, "")
+    assert "never looked" not in text and "NONE" not in text and "xxx" not in text
+    assert _says(text.split(DRAFTED)[1], words._ANSWER_LATER) == 1
+
+
+@pytest.mark.parametrize("trouble", ["server_error", "cooling"])
+def test_the_other_models_never_answer_beside_code(client, stream, openrouter, monkeypatch, trouble):
+    """They write a fix of their own. They may draft, and then the question is left for the next message."""
+    from app.llm import chains
+
+    monkeypatch.setattr("app.api.coding_assistant.astream_with_fallback", chains.astream_with_fallback)
+    own = {"pieces": [f"{DRAFTED}\n\nThat works because of my change."]}
+    openrouter.script.update({ASSISTANT: {"error": "server_error"}, MAIN: own, FALLBACK: own})
+    for body, models in ((PREPARED, [ASSISTANT]), (WANTED, [ASSISTANT, MAIN, ASSISTANT])):
+        openrouter.requests.clear()
+        chains._cooldowns.clear()
+        if trouble == "cooling":
+            chains._cooldowns[ASSISTANT] = 1e12
+        events, text = _reply(client, {**body, "message": QUESTION})
+        assert openrouter.models == ([m for m in models if m != ASSISTANT] if trouble == "cooling" else models)
+        assert events[-1]["type"] == "done" and "my change" not in text and text.count(DRAFTED) == 1
+        assert _says(text, words._ANSWER_LATER) == 1
+
+
+@pytest.mark.parametrize("body", [WANTED, PREPARED])
+def test_a_request_to_explain_the_change_is_always_acknowledged(client, asked, body):
+    seen = set()
+    for _ in range(40):
+        asked.clear()
+        text = _reply(client, {**body, "message": "Fix {x} and explain your changes."})[1]
+        assert len(asked) == (body is WANTED)  # nobody is asked to explain it here
+        said = [line for line in words._EXPLAIN_LATER if line in text.split(DRAFTED)[1]]
+        assert len(said) == 1 and not _says(text, words._ANSWER_LATER) and not _says(text, words._ASK)
+        seen.update(said)
+    assert seen == set(words._EXPLAIN_LATER)
+
+
+def test_without_such_a_request_nothing_is_acknowledged(client, asked):
+    text = " ".join(_reply(client, PREPARED)[1] for _ in range(20))
+    assert not _says(text, words._EXPLAIN_LATER + words._ANSWER_LATER)
 
 
 def test_what_a_draft_leaves_open_is_said(client, asked):
@@ -410,7 +476,7 @@ def _released(monkeypatch, model, code=CODE * 60):
 
         async def run():
             files = [SourceFile(path="app/a.py", content=code)]
-            async for piece in assistant.at_the_pace_of(model, assistant.prepared_reply(model, files, FILES, None)):
+            async for piece in assistant.at_the_pace_of(model, assistant.prepared_reply(model, files, FILES, "Fix it.", None)):
                 out.append((clock.now - 100.0, piece))
 
         asyncio.run(run())

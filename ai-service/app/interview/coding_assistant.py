@@ -24,6 +24,7 @@ from typing import AsyncIterator, Callable, Dict, List, Literal, NamedTuple, Opt
 from pydantic import BaseModel
 
 from app.interview.words_around_code import after_code, before_code, read_change
+from app.interview.what_else import what_else
 
 Language = Literal["python3", "javascript"]
 
@@ -73,10 +74,7 @@ def draft_rules() -> str:
 ALSO_ASKED = """
 
 This reply:
-The app answers the candidate's request for code itself, in the same reply. Answer only what else they ask in their message, in one to three sentences about the project as it is in the files now, before any change. Don't write code, don't say what a new version will do, and don't mention this arrangement. If they ask nothing besides the code, write only the word NONE."""
-
-# A request for code that may have a question in it. "Can you fix it?" has none.
-ASKS_TOO = re.compile(r"\b(?:why|what|how|which|explain|tell me|walk me)\b", re.I)
+The app answers the candidate's request for code itself, in the same reply. Answer only the question that comes with it, in one to three sentences about the project as it is in the files now, before any change. What is wrong, why something fails and why it is slow are such questions: name the lines that cause it. Don't write code, don't say what a new version will do or how to fix anything, and don't mention this arrangement. If they ask to have the change explained, leave that part out: the app sees to it. If there is no question left that you can answer like this, write only the word NONE."""
 
 # After everything the candidate wrote, because a small model follows what it read last.
 REMINDER = (
@@ -195,28 +193,66 @@ async def _whole(source: AsyncIterator[str]) -> str:
 
 Answer = Optional[Callable[[], AsyncIterator[str]]]
 
+# An answer about the project as it is has none of these. A model that writes its own fix, against its instructions, would
+# explain that one above code that does something else.
+_OWN_CODE = re.compile(
+    r"```|~~~|^(?: {4,}|\t+)\S|^\s*(?:def|class|return|function|const|let|import|from) .*[(:;={]"
+    r"|^\W*[\w./-]+\.(?:py|js)\W*$",  # a file's name on a line of its own
+    re.M,
+)
+_OWN_VERSION = re.compile(
+    r"\b(?:new|fixed|corrected|updated|rewritten|improved|revised|faster|working) (?:version|code|check|function|implementation|logic|condition|file)\b"
+    r"|\b(?:this|my|the following|the above) (?:version|fix|change|rewrite|update|patch|solution|implementation)\b"
+    r"|\bthe (?:fix|solution|change|rewrite|correction)\b|\bto fix (?:it|this|that)\b"
+    r"|\bI(?:'ve| have|'ll| will)? (?:also )?(?:add|chang|fix|replac|rewr|updat|mov|remov|swap|correct|us)\w*"
+    r"|\b(?:replac|rewrit|swapp)\w+|\b(?:changed|updated|corrected|rewritten) to\b|\bnow (?:\w+ly )?(?!is\b|as\b)\w+s\b|\bshould (?:instead )?(?:be|use|compare|check)\b",
+    re.I,
+)
 
-async def reply_with_code(code: Sequence[SourceFile], files: Sequence[SourceFile], answer: Answer, left_open: str = "") -> str:
-    """`code`, word for word, with the server's words around it. `answer`: a model's reply to what else they asked."""
+
+def usable(answer: str) -> bool:
+    """Whether a model's answer can stand above code that it hasn't seen. The same for all code, and decided here because
+    a prompt doesn't decide it: the main model wrote its own fix 8 times out of 8 (D-088)."""
+    return bool(answer) and not _OWN_CODE.search(answer) and not _OWN_VERSION.search(answer)
+
+
+async def _answered(answer: Answer) -> Optional[str]:
+    """The answer to what else was asked, or None when there's none that can be used. The code is what they asked
+    for first, so a failure here never costs them the reply."""
+    if answer is None:
+        return None
+    try:
+        text = (await _whole(answer())).strip()
+    except Exception:  # noqa: BLE001 - chains.py has logged it
+        return None
+    return text if usable(text) and not re.fullmatch(r"\W*NONE\W*", text) else None
+
+
+async def reply_with_code(
+    code: Sequence[SourceFile], files: Sequence[SourceFile], message: str, answer: Answer, left_open: str = ""
+) -> str:
+    """`code`, word for word, with the server's words around it. `answer`: asks a model what else the message wants to
+    know; None when there's no model that may say."""
     now = {f.path: f.content for f in files}
     changes = [read_change(f.path, now.get(f.path, ""), f.content, now) for f in code]
-    said = _BLOCK.sub("", await _whole(answer())).strip() if answer else ""
-    asked = [] if re.fullmatch(r"\W*(?:NONE\W*)?", said) else [said]
-    return "\n\n".join([*asked, before_code(changes), *map(code_block, code), after_code(changes, left_open)])
+    about_project, about_change = what_else(message)
+    said = await _answered(answer) if about_project else ""
+    after = after_code(changes, left_open, explain_later=about_change, answer_later=said is None)
+    return "\n\n".join([*filter(None, [said]), before_code(changes), *map(code_block, code), after])
 
 
-async def drafted_reply(draft: AsyncIterator[str], files: Sequence[SourceFile], answer: Answer) -> AsyncIterator[str]:
+async def drafted_reply(draft: AsyncIterator[str], files: Sequence[SourceFile], message: str, answer: Answer) -> AsyncIterator[str]:
     """An ordinary reply to a request for code. A draft without files is the reply."""
     text = await _whole(draft)
     code, left_open = read_draft(text, files)
     # Cut off inside a file: passed on, for the caller to refuse.
-    yield text if is_cut_off(text) or not code else await reply_with_code(code, files, answer, left_open)
+    yield text if is_cut_off(text) or not code else await reply_with_code(code, files, message, answer, left_open)
 
 
-async def prepared_reply(model: str, prepared: Sequence[SourceFile], files: Sequence[SourceFile], answer: Answer) -> AsyncIterator[str]:
+async def prepared_reply(model: str, prepared: Sequence[SourceFile], files: Sequence[SourceFile], message: str, answer: Answer) -> AsyncIterator[str]:
     """The same with code that is there already, after the time `model` would have taken to draft it."""
     await asyncio.sleep(drafting_seconds(model, sum(len(f.content) for f in prepared)))
-    yield await reply_with_code(prepared, files, answer)
+    yield await reply_with_code(prepared, files, message, answer)
 
 
 class Pace(NamedTuple):

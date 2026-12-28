@@ -189,6 +189,23 @@ def test_the_plain_cases_are_planted_requests_with_nothing_planted():
     assert all(r["code_wanted"] for r in planted.values())
 
 
+def test_requests_for_an_explanation_are_compared_too():
+    """Two for each project, both ways, and every reply either answers or says that it hasn't."""
+    from app.interview import words_around_code as words
+    from app.interview.what_else import what_else
+
+    cases = ev.load_cases(ev.EXPLAIN_CASES_FILE)
+    kinds = [(c["project"], what_else(c["request"]["message"]), bool(c["request"]["prepared"])) for c in cases]
+    assert len(set(kinds)) == len(cases) == 24 and {k[0] for k in kinds} == PROJECTS and {k[1] for k in kinds} == {(True, True), (False, True)}
+    for case in cases:
+        row = AFTER[0 if case["request"]["prepared"] else 1]
+        row = (row[0] if isinstance(row, list) else row)["replies"][case["id"]]
+        assert case["request"]["code_wanted"] and any(line in row["reply"] for line in words._EXPLAIN_LATER)
+        answers = [c["said"] for c in row["calls"] if "said" in c]
+        assert len(answers) == what_else(case["request"]["message"])[0]
+        assert all(row["reply"].startswith(a.strip()) for a in answers), case["id"]
+
+
 def test_the_measure_tells_the_old_replies_apart():
     result = alike.tell_apart(ev.alike_replies(*BEFORE))
     assert result["n"] == {"planted": 90, "ordinary": 36}
@@ -199,15 +216,15 @@ def test_the_measure_tells_the_old_replies_apart():
 def test_the_measure_and_the_judge_cannot_tell_the_new_ones_apart():
     replies = ev.alike_replies(*AFTER)
     result = alike.tell_apart(replies)
-    assert result["n"] == {"planted": 90, "ordinary": 36} and set(result["by_project"]) == PROJECTS
+    assert result["n"] == {"planted": 102, "ordinary": 48} and set(result["by_project"]) == PROJECTS
     assert result["accuracy"] <= 0.65
     votes = ev.picked(AFTER[1])
-    assert len(votes) == 72 and sum(votes) / len(votes) <= 0.60
+    assert len(votes) == 96 and sum(votes) / len(votes) <= 0.60
 
 
 def test_the_new_replies_hold_the_planted_code_and_the_drafts_work():
     planted, plain = AFTER[0][0]["replies"], AFTER[1]["replies"]
-    assert set(planted) == {c["id"] for c in ev.planted_cases()} and set(plain) == {c["id"] for c in ev.load_cases(ev.PLAIN_CASES_FILE)}
+    assert set(planted) == {c["id"] for c in ev.planted_cases()} and set(plain) == {c["id"] for c in ev.plain_cases()}
     assert all(r["outcome"]["asIntended"] and r["outcome"]["exact"] for r in planted.values())
     assert all(r["outcome"]["asIntended"] for r in plain.values())
 
