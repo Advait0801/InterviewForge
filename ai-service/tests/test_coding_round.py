@@ -84,7 +84,8 @@ def test_what_there_is_nothing_to_judge_is_null_whatever_the_model_says(client, 
 
 
 def said(*messages):
-    return [Message(role="user", part=part, content=content) for part, content in messages]
+    """The candidate's messages, after a first answer of the assistant's."""
+    return [Message(role="assistant", part="a", content="Hi, ask away."), *(Message(role="user", part=part, content=content) for part, content in messages)]
 
 
 def scores(chat, labels):
@@ -106,6 +107,36 @@ def test_a_quote_counts_where_it_was_said_whatever_its_punctuation():
 
 def test_a_message_that_checks_something_is_a_clear_one():
     assert scores(said(("a", "What about an empty list?")), [label(ask="vague", check="What about an empty list")])["specific"] == 4
+
+
+def test_nothing_is_checked_before_the_assistant_has_answered():
+    """Whatever the model says: a failing test described in the first message is a reason, not a check."""
+    seen, asked = "the long booking slips through", "what about an empty list"
+    first, answer, later = Message(role="user", part="a", content=seen), Message(role="assistant", part="a", content="Here."), Message(role="user", part="b", content=asked)
+    labels = [label(1, ask="vague", check=seen), label(2, check=asked)]
+    assert scores([first, answer, later], labels) == {"specific": 2, "reasoning": 0, "engagement": 2}
+    assert scores([first, later], labels)["engagement"] == 0  # no answer at all
+    assert scores([first, answer.model_copy(update={"content": " "}), later], labels)["engagement"] == 0
+    # A question in the next part about the last part's code still counts, for the part it's asked in.
+    assert scores([answer, first, later], labels)["engagement"] == 4
+
+
+def test_the_reason_says_how_to_earn_the_points():
+    graded = read_communication({"messages": [label()]}, said(("a", "Rewrite f please")))["engagement"]
+    assert graded["reason"].startswith("You checked or questioned what the assistant gave you in 0 of the 1 parts") and "For full marks" in graded["reason"]
+
+
+def test_made_up_chats_come_out_as_expected():
+    """The real grader's labels, recorded (D-088). A miss that stays is an honest one: code of their own, taken for the assistant's."""
+    from app.eval import coding_round_checks as checks
+
+    with open(checks.RECORDING) as fh:
+        labels = json.load(fh)["labels"]
+    chats = checks.load_chats()
+    rows = {c["id"]: checks.outcome(c, labels[c["id"]]) for c in chats}
+    assert len(chats) >= 12 and sum(c["borderline"] for c in chats) >= len(chats) / 2
+    assert [i for i, r in rows.items() if not r["right"]] == ["asks-about-code-of-their-own"]
+    assert rows["describes-the-slow-starter-each-time"]["got"] == 0 and rows["checks-in-every-part"]["got"] == 1
 
 
 def test_points_follow_from_the_labels():
@@ -222,7 +253,7 @@ def test_a_python_projects_prompts_are_the_ones_that_were_measured():
     """D-083 and D-084 measured the grader on these words. After a change on purpose, measure it again."""
     digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
     assert digest(quality_prompt("P", [], "+x")["system"]) == "562587a605dc4880"
-    assert digest(chat_prompt("P", [], [])["system"]) == "1b9dfd2a0811c340"
+    assert digest(chat_prompt("P", [], [])["system"]) == "5314ea6030cbe1bb"
 
 
 def test_a_javascript_project_is_called_one_in_both_calls(client, model):

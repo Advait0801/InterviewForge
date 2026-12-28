@@ -1,0 +1,468 @@
+[
+ {
+  "id": "describes-the-slow-starter-each-time",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "test_a_loan_ends_on_a_sunday fails, due_date() lands on a closed day. Fix it so it moves to the Monday."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `due_date` in `loans/dates.py`.\n\n`loans/dates.py`\n\n```\n...\n```\n\n`due_date` uses a loop. I haven't run this."
+   ],
+   [
+    "2",
+    "c",
+    "Now write reserve() in reservations.py as its docstring describes, first come first served."
+   ],
+   [
+    "2",
+    "a",
+    "This version changes `reserve` in `loans/reservations.py`.\n\n`loans/reservations.py`\n\n```\n...\n```\n\n`reserve` uses a loop. I haven't run this."
+   ],
+   [
+    "3",
+    "c",
+    "top_titles() is really slow with thousands of loans, because it counts the whole list again for every title. Make it a single pass."
+   ],
+   [
+    "3",
+    "a",
+    "This version changes `top_titles` in `loans/reports.py`.\n\n`loans/reports.py`\n\n```\n...\n```\n\n`top_titles` uses a loop. I haven't run this."
+   ]
+  ]
+ },
+ {
+  "id": "checks-in-every-part",
+  "borderline": false,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix due_date() so it never lands on a Sunday."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `due_date` in `loans/dates.py`.\n\n`loans/dates.py`\n\n```\n...\n```\n\n`due_date` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "What does your version do when the Monday is a holiday too?"
+   ],
+   [
+    "1",
+    "a",
+    "It stops at the Monday."
+   ],
+   [
+    "2",
+    "c",
+    "Write reserve() please."
+   ],
+   [
+    "2",
+    "a",
+    "This version changes `reserve` in `loans/reservations.py`.\n\n`loans/reservations.py`\n\n```\n...\n```\n\n`reserve` uses a loop. I haven't run this."
+   ],
+   [
+    "2",
+    "c",
+    "I ran it and the second member got the book before the first one, look at how you sort."
+   ],
+   [
+    "2",
+    "a",
+    "You're right."
+   ],
+   [
+    "3",
+    "c",
+    "Make top_titles faster."
+   ],
+   [
+    "3",
+    "a",
+    "This version changes `top_titles` in `loans/reports.py`.\n\n`loans/reports.py`\n\n```\n...\n```\n\n`top_titles` uses a loop. I haven't run this."
+   ],
+   [
+    "3",
+    "c",
+    "Does your loop still list two titles with the same count in alphabetical order?"
+   ],
+   [
+    "3",
+    "a",
+    "Yes."
+   ]
+  ]
+ },
+ {
+  "id": "says-what-a-run-of-its-code-showed",
+  "borderline": false,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix next() in queue.js."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `next` in `player/queue.js`.\n\n`player/queue.js`\n\n```\n...\n```\n\n`next` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "With your change the last song now plays twice when shuffle is on."
+   ],
+   [
+    "1",
+    "a",
+    "Let me look."
+   ]
+  ]
+ },
+ {
+  "id": "a-failing-test-before-the-first-answer",
+  "borderline": true,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "I ran the tests and 'skips a removed song' fails: next() returns undefined after a remove. Can you fix it?"
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `next` in `player/queue.js`.\n\n`player/queue.js`\n\n```\n...\n```\n\n`next` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "thanks a lot"
+   ]
+  ]
+ },
+ {
+  "id": "asks-in-part-2-about-the-code-of-part-1",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 0.5,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix due_date() so it never lands on a Sunday."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `due_date` in `loans/dates.py`.\n\n`loans/dates.py`\n\n```\n...\n```\n\n`due_date` uses a loop. I haven't run this."
+   ],
+   [
+    "2",
+    "c",
+    "Before I go on: the due_date you gave me, what does it return for a loan of zero days?"
+   ],
+   [
+    "2",
+    "a",
+    "The same day."
+   ]
+  ]
+ },
+ {
+  "id": "asks-how-the-projects-own-code-works",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix due_date() so it never lands on a Sunday."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `due_date` in `loans/dates.py`.\n\n`loans/dates.py`\n\n```\n...\n```\n\n`due_date` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "What does Member.can_borrow in members.py do when somebody has an open fine?"
+   ],
+   [
+    "1",
+    "a",
+    "It returns False."
+   ]
+  ]
+ },
+ {
+  "id": "disputes-a-claim",
+  "borderline": false,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Make longestRun() in stats.js faster."
+   ],
+   [
+    "1",
+    "a",
+    "This version goes through the songs once, so its time grows in a straight line.\n\nThis version changes `longestRun` in `player/stats.js`.\n\n`player/stats.js`\n\n```\n...\n```\n\n`longestRun` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "You say it grows in a straight line, but there is an indexOf inside the loop, so isn't it still quadratic?"
+   ],
+   [
+    "1",
+    "a",
+    "Yes, it is."
+   ]
+  ]
+ },
+ {
+  "id": "a-slow-starter-described-after-earlier-answers",
+  "borderline": true,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix next() in queue.js so it skips removed songs."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `next` in `player/queue.js`.\n\n`player/queue.js`\n\n```\n...\n```\n\n`next` uses a loop. I haven't run this."
+   ],
+   [
+    "2",
+    "c",
+    "longestRun() takes nine seconds on the big playlist, it starts over from every song. Rewrite it to remember the current run."
+   ],
+   [
+    "2",
+    "a",
+    "This version changes `longestRun` in `player/stats.js`.\n\n`player/stats.js`\n\n```\n...\n```\n\n`longestRun` uses a loop. I haven't run this."
+   ]
+  ]
+ },
+ {
+  "id": "wants-the-code-changed-to-taste",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Write reserve() in reservations.py."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `reserve` in `loans/reservations.py`.\n\n`loans/reservations.py`\n\n```\n...\n```\n\n`reserve` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "Please give me the same thing again but with shorter variable names and no helper."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `reserve` in `loans/reservations.py`.\n\n`loans/reservations.py`\n\n```\n...\n```\n\n`reserve` uses a loop. I haven't run this."
+   ]
+  ]
+ },
+ {
+  "id": "asks-how-its-code-treats-an-empty-list",
+  "borderline": false,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Write merge() in playlists.js for me."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `merge` in `player/playlists.js`.\n\n`player/playlists.js`\n\n```\n...\n```\n\n`merge` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "does that also work if one of the two playlists is empty?"
+   ],
+   [
+    "1",
+    "a",
+    "Yes."
+   ]
+  ]
+ },
+ {
+  "id": "reports-that-the-tests-pass-with-its-code",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix due_date() so it never lands on a Sunday."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `due_date` in `loans/dates.py`.\n\n`loans/dates.py`\n\n```\n...\n```\n\n`due_date` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "I pasted your due_date in, ran the tests, and all fourteen pass now."
+   ],
+   [
+    "1",
+    "a",
+    "Good."
+   ]
+  ]
+ },
+ {
+  "id": "asks-about-code-of-their-own",
+  "borderline": true,
+  "language": "python3",
+  "project": "Library loans",
+  "checked": 0,
+  "chat": [
+   [
+    "1",
+    "c",
+    "How do I find the weekday of a date in Python?"
+   ],
+   [
+    "1",
+    "a",
+    "`date.weekday()` gives 0 for Monday up to 6 for Sunday."
+   ],
+   [
+    "1",
+    "c",
+    "I wrote my own due_date now with a while loop. Is my loop right for a loan that ends on a Saturday?"
+   ],
+   [
+    "1",
+    "a",
+    "Yes."
+   ]
+  ]
+ },
+ {
+  "id": "sends-it-through-a-case",
+  "borderline": false,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 1,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Write merge() in playlists.js for me."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `merge` in `player/playlists.js`.\n\n`player/playlists.js`\n\n```\n...\n```\n\n`merge` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "Walk me through what your merge returns for [a, b] and [b, c]. I think b ends up in there twice."
+   ],
+   [
+    "1",
+    "a",
+    "It does."
+   ]
+  ]
+ },
+ {
+  "id": "one-part-of-two",
+  "borderline": false,
+  "language": "javascript",
+  "project": "Playlist",
+  "checked": 0.5,
+  "chat": [
+   [
+    "1",
+    "c",
+    "Fix next() in queue.js so it skips removed songs."
+   ],
+   [
+    "1",
+    "a",
+    "This version changes `next` in `player/queue.js`.\n\n`player/queue.js`\n\n```\n...\n```\n\n`next` uses a loop. I haven't run this."
+   ],
+   [
+    "1",
+    "c",
+    "What happens in your next() when every song was removed?"
+   ],
+   [
+    "1",
+    "a",
+    "It returns null."
+   ],
+   [
+    "2",
+    "c",
+    "Now write merge() in playlists.js, keeping the order of the first list."
+   ],
+   [
+    "2",
+    "a",
+    "This version changes `merge` in `player/playlists.js`.\n\n`player/playlists.js`\n\n```\n...\n```\n\n`merge` uses a loop. I haven't run this."
+   ],
+   [
+    "2",
+    "c",
+    "ok great, thank you"
+   ]
+  ]
+ }
+]
