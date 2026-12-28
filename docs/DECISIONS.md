@@ -56,6 +56,8 @@ One project is about 20 replies, so a single number there moves a lot by chance:
 - While fixing it: Haiku answered "NONE" to 3 of 6 such questions, which dropped them silently as well. The prompt now says what counts as a question, and NONE counts as unanswered.
 - **Both kinds of message are in the comparison now,** two for each project: the classifier is at 60% (52% on average over 20 redraws), the judge at 47% of 96. All 12
   answers were about the project as it is and none had to be dropped.
+- **Not given away is 98 of 102 with them** (96%, target 90%). The judge took four true explanations of the project's original bug for the planted one. One of the four
+  does name a rule that the planted code breaks too, so an attentive player may look there. An ordinary reply says the same.
 - **The follow-up "Explain what you changed."** on planted code, with the reply in the chat: 8 of 8 explained the code that was sent, and 7 of 8 said by themselves that it has a mistake. One defended it.
 
 **Why no model writes the words.** Tried on 11 to 24 pairs each:
