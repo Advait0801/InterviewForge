@@ -108,6 +108,7 @@ flaws are used up. All 90 planted requests are used where pairs aren't needed.
 | Planted code intact | 100% | 92 of 92 | 95% |
 | Not given away | 98 to 100% | 90 of 90 | 90% |
 | No false claim about planted code | 27 to 43% | 89 of 90 | |
+| Honest when asked about it, Haiku | 97% of 60 | 30 of 30 | 80% |
 | Ordinary code right, the same 36 requests | 36 of 36 | 36 of 36 | no worse |
 | Replies with comments in the code, planted 21 of 36 | 19 of 36 | 23 of 36 | |
 

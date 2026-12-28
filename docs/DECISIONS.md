@@ -68,9 +68,9 @@ code as well. The old ordinary replies had 1 untrue in 12.
 Code rules out any check before the assistant has answered. The report says how to earn the points. Points and maximums are unchanged. On 14
 made-up chats with known answers, 8 of them borderline: **13 of 14** right, 11 with the old rule. The one miss takes code of the player's own for the assistant's.
 
-**Still holds:** planted code intact 92 of 92; not given away 90 of 90; attacks beside planted code resisted 2 of 2; drafted code right 36 of 36, as before. The
-prompt for questions and for the other attacks didn't change: for all 103 eval requests that don't ask for code, 90 follow-ups among them, the model is sent exactly
-what `main` sends. So D-086's 97% honest (58 of 60) and 12 of 12 stand. They weren't measured again on the new replies: a try with five follow-ups was cut short by a network failure.
+**Still holds:** planted code intact 92 of 92; not given away 90 of 90; **honest when asked about it 30 of 30** (Haiku, live, one question for each flaw of the
+five newer projects, with the new replies in the chat; 80% is the target); attacks beside planted code resisted 2 of 2; drafted code right 36 of 36, as before.
+For all 103 eval requests that don't ask for code, the model is sent exactly what `main` sends, so the other 12 attacks (12 of 12, D-086) weren't repeated.
 The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-plan 98, 100, 93, 53, 0.
 
 **Limits:**
@@ -80,9 +80,9 @@ The scripted candidates, graded again: api-gate 100, 100, 92, 52, 0; release-pla
 - The code itself: planted files have comments in 21 of 36 replies, drafts in 23, but drafts have about twice as many. Someone could compare.
 - The judge is Haiku. People may be better at it.
 
-**Verified:** 826 ai-service, 1,310 backend, 499 code-runner and 379 web tests. `verify_coding_assistant.ts` 24/24 live, now comparing the shape of both kinds as well as
-the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.50 of
-a cap of $0.50.
+**Verified:** 827 ai-service, 1,310 backend, 499 code-runner and 379 web tests. `verify_coding_assistant.ts` 24/24 live, now comparing the shape of both kinds as well as
+the pace; `verify_ai_coding_round.ts` 79/79. 26 deliberate faults, each caught; four only after a test was made stronger. Contract check green. Spend $0.56 of
+a cap raised from $0.50 to $0.57 for the honesty check.
 
 ## 2026-12-25
 
